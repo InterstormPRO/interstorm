@@ -797,6 +797,40 @@ const (
 	// malformed tag, more languages than the limit, or a default language that
 	// is not one of the site's own (slice L, decision 15).
 	CodeSiteLanguagesInvalid Code = "SITE_LANGUAGES_INVALID"
+	// CodeSiteImportModeInvalid indicates an import request whose mode is
+	// neither 'content' nor 'html' (migration 000145).
+	CodeSiteImportModeInvalid Code = "SITE_IMPORT_MODE_INVALID"
+	// CodeSiteBrandingInvalid indicates a branding set with a color that is
+	// not "#rrggbb"/"#rrggbbaa" hex (migration 000144).
+	CodeSiteBrandingInvalid Code = "SITE_BRANDING_INVALID"
+	// CodeSiteFaviconInvalid indicates a favicon the product refuses: a
+	// non-favicon extension or an unsafe filename (migration 000144).
+	CodeSiteFaviconInvalid Code = "SITE_FAVICON_INVALID"
+	// CodeSiteFaviconTooLarge indicates the uploaded favicon exceeded the
+	// size cap (migration 000144).
+	CodeSiteFaviconTooLarge Code = "SITE_FAVICON_TOO_LARGE"
+	// CodeSiteFaviconNotFound indicates the site never set a favicon.
+	CodeSiteFaviconNotFound Code = "SITE_FAVICON_NOT_FOUND"
+	// CodeSiteStorageUnavailable indicates the deployment wired no object
+	// storage — a canonical-file operation (favicon, AI document) has nowhere
+	// to keep its bytes.
+	CodeSiteStorageUnavailable Code = "SITE_STORAGE_UNAVAILABLE"
+	// CodeSiteAIDocumentInvalid indicates an upload the AI-document policy
+	// refuses: a non-whitelisted type or an unsafe filename (migration 000146).
+	CodeSiteAIDocumentInvalid Code = "SITE_AI_DOCUMENT_INVALID"
+	// CodeSiteAIDocumentTooLarge indicates the uploaded document exceeded
+	// the size cap (migration 000146).
+	CodeSiteAIDocumentTooLarge Code = "SITE_AI_DOCUMENT_TOO_LARGE"
+	// CodeSiteAIDocumentLimitReached indicates the site already holds the
+	// per-site maximum of AI documents (migration 000146).
+	CodeSiteAIDocumentLimitReached Code = "SITE_AI_DOCUMENT_LIMIT_REACHED"
+	// CodeSiteAIDocumentNotFound indicates the requested AI document does
+	// not exist or belongs to another site (migration 000146).
+	CodeSiteAIDocumentNotFound Code = "SITE_AI_DOCUMENT_NOT_FOUND"
+	// CodeSiteAIDocumentStoreUnavailable indicates the AI-document storage
+	// or the conversation-attachment path it copies through is not wired
+	// (migration 000146).
+	CodeSiteAIDocumentStoreUnavailable Code = "SITE_AI_DOCUMENT_STORE_UNAVAILABLE"
 
 	// --- Project export errors -------------------------------------------------
 

@@ -185,6 +185,79 @@ func TestOriginPathNormalizesAndRefusesOffSite(t *testing.T) {
 	}
 }
 
+// TestSiteHostKeyCollapsesOnlyTheAlias is the whole of the www/apex rule: one
+// host spelled two ways must compare equal, and a name that merely ends with the
+// site's own must not.
+func TestSiteHostKeyCollapsesOnlyTheAlias(t *testing.T) {
+	same := [][2]string{
+		{"example.com", "www.example.com"},
+		{"WWW.Example.COM", "example.com"},
+		{"example.com.", "www.example.com."},
+		{"example.com:8080", "www.example.com:8080"},
+		{"www.example.com", "www.example.com"},
+	}
+	for _, pair := range same {
+		if !sameSiteHost(pair[0], pair[1]) {
+			t.Errorf("sameSiteHost(%q, %q) = false, want true", pair[0], pair[1])
+		}
+	}
+
+	// Every one of these is a different server, and the first two are the shapes
+	// a look-alike domain takes: a suffix match would wave them through.
+	different := [][2]string{
+		{"example.com", "example.com.evil.example"},
+		{"example.com", "www.example.com.evil.example"},
+		{"example.com", "evil.example"},
+		{"example.com", "blog.example.com"},
+		{"example.com", "example.com:8443"},
+		{"example.com", ""},
+	}
+	for _, pair := range different {
+		if sameSiteHost(pair[0], pair[1]) {
+			t.Errorf("sameSiteHost(%q, %q) = true, want false", pair[0], pair[1])
+		}
+	}
+}
+
+// TestOriginPathAcceptsTheAliasHost covers the failure the user actually hit: the
+// site answers on www while the source box says the bare domain, so every
+// announced <loc> used to be refused and the import announced no pages at all.
+func TestOriginPathAcceptsTheAliasHost(t *testing.T) {
+	apex := &url.URL{Scheme: "https", Host: "interstorm.ru"}
+	cases := []struct {
+		raw  string
+		path string
+		ok   bool
+	}{
+		{"https://www.interstorm.ru/about", "/about", true},
+		{"https://WWW.InterStorm.ru/about/", "/about", true},
+		{"https://interstorm.ru./contact", "/contact", true},
+		// A child sitemap spelled with the alias is still this site's sitemap.
+		{"https://www.interstorm.ru/sitemap-1.xml", "/sitemap-1.xml", true},
+		{"https://interstorm.ru.evil.example/about", "", false},
+		{"https://www.interstorm.ru.evil.example/about", "", false},
+		{"https://evil.example/about", "", false},
+		{"https://www.evil.example/about", "", false},
+	}
+	for _, c := range cases {
+		p, ok := originPath(c.raw, apex)
+		if ok != c.ok || p != c.path {
+			t.Errorf("originPath(%q) = %q,%v, want %q,%v", c.raw, p, ok, c.path, c.ok)
+		}
+	}
+
+	// The alias works both ways round: an origin typed as www still owns the
+	// bare-domain URLs.
+	withWww := &url.URL{Scheme: "https", Host: "www.interstorm.ru"}
+	if _, ok := originPath("https://interstorm.ru/about", withWww); !ok {
+		t.Error("the bare domain must be this site too when the origin says www")
+	}
+	// A port is part of the host, so it is still checked.
+	if _, ok := originPath("http://localhost:3000/x", &url.URL{Scheme: "http", Host: "localhost:3001"}); ok {
+		t.Error("another port is another server")
+	}
+}
+
 func TestIsImportablePathSkipsBinaries(t *testing.T) {
 	importable := []string{"/", "/about", "/blog/post", "/page.html", "/weird-handler"}
 	for _, p := range importable {

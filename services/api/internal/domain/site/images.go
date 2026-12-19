@@ -1,5 +1,12 @@
 package sitedom
 
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+)
+
 // Site image library (slice J — the cherry-pick of astroadmin's image
 // library). The library is the site's public/images directory inside its
 // workspace: uploaded files land there (served by Astro at /images/<name>)
@@ -68,4 +75,28 @@ type SiteImageMetadataPatch struct {
 	// Keys records which keys the patch carries (alt, focalPoint, crop) —
 	// an absent key is left untouched, a present one is written or nulled.
 	Keys map[string]bool
+}
+
+// SiteImagesDump is the cached library listing (site_images_cache, migration
+// 000143): exactly what images-list.mjs answered the last time it ran, one row
+// per site. The listing is a directory walk inside the site's environment, so it
+// costs a round trip that no user is waiting for when the answer is already
+// known to be young; DumpedAt is what decides that.
+type SiteImagesDump struct {
+	Images   []SiteImage
+	DumpedAt time.Time
+}
+
+// SiteImagesCacheRepository stores the library listing cache. Unlike the schema
+// dump it is pure cache: nothing outside the site's own workspace writes it, and
+// every mutation of the library drops the row rather than rewriting it, so a
+// cached listing can only ever be young or missing — never wrong.
+type SiteImagesCacheRepository interface {
+	// GetSiteImagesCache returns the site's cached listing,
+	// ErrSiteImagesCacheMissing when there is none.
+	GetSiteImagesCache(ctx context.Context, siteID uuid.UUID) (*SiteImagesDump, error)
+	// PutSiteImagesCache upserts the cached listing.
+	PutSiteImagesCache(ctx context.Context, siteID uuid.UUID, dump *SiteImagesDump) error
+	// DeleteSiteImagesCache drops the row so the next read re-lists.
+	DeleteSiteImagesCache(ctx context.Context, siteID uuid.UUID) error
 }

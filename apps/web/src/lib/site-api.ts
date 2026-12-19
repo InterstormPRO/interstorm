@@ -62,6 +62,13 @@ export interface Site {
 	// default_locale, "/<tag>/" for the rest) and the CMS picker offers.
 	locales: string[];
 	default_locale: string;
+	// The site's identity (migration 000144): the five branding colors, the
+	// auto/light/dark theme switch and the favicon's preview URL — the API
+	// route serving the stored bytes, null until one is set (the storage key
+	// itself never travels).
+	branding: SiteBranding;
+	themes_enabled: boolean;
+	favicon_url: string | null;
 	// Rebuild and ship on every push to the site's Git repository once the
 	// first manual deploy succeeded (growth-plan slice G); toggled through
 	// updateSite.
@@ -151,6 +158,13 @@ export async function createSite(
 		slug: string;
 		starter?: SiteStarter;
 		repository_id?: string;
+		// The creation wizard's language and theme choices (block 3 of the
+		// branding plan): locales land on the row and the provisioner's
+		// first pass writes them like the languages panel does; themes_enabled
+		// switches the auto/light/dark toggle on before the site ever served.
+		locales?: string[];
+		default_locale?: string;
+		themes_enabled?: boolean;
 	},
 ): Promise<Site> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<Site>>(
@@ -369,6 +383,13 @@ export async function saveContentEntry(
 	return data.data;
 }
 
+// The collection list is the CMS's first paint: the server answers it from its own
+// cache of the workspace schema dump (see content_service.go), and the panel that
+// needs it is opened, closed and opened again many times a session. staleTime keeps
+// a read that is still young from going back to the network at all, and
+// placeholderData keeps the previous list on screen across the refetch that happens
+// once it is old — a sidebar that blanks to a spinner for a second is what reads as
+// "the site is lagging" even when the request is fast.
 export const contentCollectionsQueryOptions = (
 	projectId: string,
 	siteId: string,
@@ -381,8 +402,13 @@ export const contentCollectionsQueryOptions = (
 			"collections",
 		] as const,
 		queryFn: () => listContentCollections(projectId, siteId),
+		staleTime: 30_000,
+		placeholderData: (previous) => previous,
 	});
 
+// An entry's body is what a person edits, so it is cached far more briefly than the
+// list that links to it: 5s only absorbs the remounts of one panel (opening the
+// editor, switching tabs), never a second visit minutes later.
 export const contentEntryQueryOptions = (
 	projectId: string,
 	siteId: string,
@@ -399,6 +425,7 @@ export const contentEntryQueryOptions = (
 			path,
 		] as const,
 		queryFn: () => getContentEntry(projectId, siteId, collection, path),
+		staleTime: 5_000,
 		enabled: path.length > 0,
 	});
 
@@ -520,10 +547,20 @@ export async function getSiteImageContent(
 	return data.data.content_base64;
 }
 
+// The image library lists the site's public/images directory, which the server walks
+// inside the site's environment — the slowest read in the sites UI, and the one the
+// library panel fires every time it is opened. staleTime is the whole fix for
+// remounts; placeholderData keeps the grid on screen while an older listing is being
+// replaced. A fresh upload still shows up immediately, because the panels that change
+// the library invalidate this key (site-images-panel.tsx,
+// site-image-generate-dialog.tsx) and an invalidation refetches however young the
+// data is.
 export const siteImagesQueryOptions = (projectId: string, siteId: string) =>
 	queryOptions({
 		queryKey: [...sitesKey(projectId), siteId, "images"] as const,
 		queryFn: () => listSiteImages(projectId, siteId),
+		staleTime: 30_000,
+		placeholderData: (previous) => previous,
 	});
 
 // generateSiteImage draws a picture with the instance's image provider
@@ -586,16 +623,27 @@ export interface SiteImportPage {
 
 // One page's line in the ledger's report: entry_path is the content file the
 // pass wrote, blocks/images say what came through, and error marks a page the
-// rest of the import survived.
+// rest of the import survived. html_path/assets/rendered belong to the html
+// mode (migration 000145): the workspace file the page landed at, the
+// same-origin resources localized into public/paca-imported, and whether a
+// headless Chromium render produced the page's HTML.
 export interface SiteImportPageResult {
 	source_url: string;
 	entry_path?: string;
 	title?: string;
 	blocks?: number;
 	images?: number;
+	html_path?: string;
+	assets?: number;
+	rendered?: boolean;
 	warning?: string;
 	error?: string;
 }
+
+// The import kind (migration 000145): "content" writes collection entries
+// under the starter's design, "html" mirrors raw pages with their scripts on
+// the same routes.
+export type SiteImportMode = "content" | "html";
 
 // Mirrors dto.SiteImportResponse — one row of the site's import history.
 // collection is the one the pass resolved (an empty request means "the site's
@@ -605,6 +653,7 @@ export interface SiteImport {
 	site_id: string;
 	source_url: string;
 	collection: string;
+	mode: SiteImportMode;
 	status: SiteImportStatus;
 	total_count: number;
 	imported_count: number;
@@ -643,11 +692,17 @@ export async function discoverSiteImport(
 // status pending): the crawl-plus-write pass runs off the request path because
 // the API server's write timeout is far shorter than a crawl. The row is polled
 // like a deploy. pages are the absolute URLs or site paths the user checked, in
-// the order they should be written.
+// the order they should be written. mode picks the import kind (omitted — the
+// content default); an unknown one is refused with SITE_IMPORT_MODE_INVALID.
 export async function startSiteImport(
 	projectId: string,
 	siteId: string,
-	body: { source_url: string; pages: string[]; collection?: string },
+	body: {
+		source_url: string;
+		pages: string[];
+		collection?: string;
+		mode?: SiteImportMode;
+	},
 ): Promise<SiteImport> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<SiteImport>>(
 		`/projects/${projectId}/sites/${siteId}/imports`,
@@ -1007,6 +1062,270 @@ export async function updateSiteLanguages(
 	>(`/projects/${projectId}/sites/${siteId}/languages`, payload);
 	return data.data;
 }
+
+// ── Branding, themes and favicon (migration 000144) ──────────────────────────
+
+// The five identity colors — "#rrggbb" or "" (empty leaves the starter's own
+// palette in play). Mirrors sitedom.SiteBranding's json shape.
+export interface SiteBranding {
+	background: string;
+	surface: string;
+	text: string;
+	brand: string;
+	brand_secondary: string;
+}
+
+/** An empty set — what a site the panel has never touched carries. */
+export const EMPTY_SITE_BRANDING: SiteBranding = {
+	background: "",
+	surface: "",
+	text: "",
+	brand: "",
+	brand_secondary: "",
+};
+
+// The favicon's ceiling the service enforces (maxSiteFaviconBytes) — the
+// picker refuses a bigger file before any byte travels.
+export const SITE_FAVICON_MAX_BYTES = 512 * 1024;
+
+// Mirrors dto.SiteBrandingResponse: the set is always persisted; `applied`
+// says whether the workspace was configured by the same call, `reason` why
+// it was not — the same tokens the languages result uses.
+export interface SiteBrandingResult {
+	site: Site;
+	applied: boolean;
+	reason: SiteLanguagesReason | "";
+	detail: string;
+}
+
+// The probe's suggestion (dto.BrandingProposalResponse — colors flat beside
+// favicon_urls/source_url): nothing is persisted until the panel's Save puts
+// the set through updateSiteBranding.
+export interface SiteBrandingProposal {
+	colors: SiteBranding;
+	favicon_urls: string[];
+	source_url: string;
+}
+
+// updateSiteBranding submits the site's whole branding set, not a patch —
+// the panel always sends what it shows, including the theme switch.
+export async function updateSiteBranding(
+	projectId: string,
+	siteId: string,
+	payload: { branding: SiteBranding; themes_enabled: boolean },
+): Promise<SiteBrandingResult> {
+	const { data } = await apiClient.instance.put<
+		SuccessEnvelope<SiteBrandingResult>
+	>(`/projects/${projectId}/sites/${siteId}/branding`, payload);
+	return data.data;
+}
+
+// proposeSiteBranding renders the URL inside the site's environment and
+// answers with the colors and favicon candidates it found — SITE_NOT_READY
+// (409) until the site has a workspace to render in.
+export async function proposeSiteBranding(
+	projectId: string,
+	siteId: string,
+	url: string,
+): Promise<SiteBrandingProposal> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<{
+			background: string;
+			surface: string;
+			text: string;
+			brand: string;
+			brand_secondary: string;
+			favicon_urls: string[];
+			source_url: string;
+		}>
+	>(`/projects/${projectId}/sites/${siteId}/branding/propose`, { url });
+	return {
+		colors: {
+			background: data.data.background,
+			surface: data.data.surface,
+			text: data.data.text,
+			brand: data.data.brand,
+			brand_secondary: data.data.brand_secondary,
+		},
+		favicon_urls: data.data.favicon_urls ?? [],
+		source_url: data.data.source_url,
+	};
+}
+
+// uploadSiteFavicon stores one icon (png/ico/svg/webp ≤ SITE_FAVICON_MAX_BYTES)
+// as base64 JSON — the same posture the image library's upload takes. A bad
+// name, content or size is refused with SITE_FAVICON_INVALID /
+// SITE_FAVICON_TOO_LARGE; a missing object store answers SITE_STORAGE_UNAVAILABLE.
+export async function uploadSiteFavicon(
+	projectId: string,
+	siteId: string,
+	payload: { name: string; content_base64: string; content_type?: string },
+): Promise<Site> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<Site>>(
+		`/projects/${projectId}/sites/${siteId}/favicon`,
+		payload,
+	);
+	return data.data;
+}
+
+// setSiteFaviconFromURL downloads the icon from an absolute http(s) address
+// through the service's SSRF-safe client.
+export async function setSiteFaviconFromURL(
+	projectId: string,
+	siteId: string,
+	url: string,
+): Promise<Site> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<Site>>(
+		`/projects/${projectId}/sites/${siteId}/favicon/from-url`,
+		{ url },
+	);
+	return data.data;
+}
+
+// clearSiteFavicon removes the row's favicon; the workspace copy follows on
+// the next branding apply.
+export async function clearSiteFavicon(
+	projectId: string,
+	siteId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/projects/${projectId}/sites/${siteId}/favicon`,
+	);
+}
+
+// siteFaviconContentUrl is the favicon's raw-bytes route — the cookie-
+// authorized <img src> (same pattern the conversation attachments' preview
+// takes). The site row's favicon_url already carries this absolute path.
+export function siteFaviconContentUrl(
+	projectId: string,
+	siteId: string,
+): string {
+	return `/api/v1/projects/${projectId}/sites/${siteId}/favicon`;
+}
+
+// ── AI documents (migration 000146 — the materials the site's AI editing receives)
+
+// One uploaded material's metadata view (dto.SiteAIDocumentResponse): the
+// storage key never travels, extracted_text is a ≤200 KB preview and
+// extract_error says why an extraction failed.
+export interface SiteAIDocument {
+	id: string;
+	site_id: string;
+	name: string;
+	content_type: string;
+	size_bytes: number;
+	extract_status: "extracted" | "skipped" | "failed";
+	extract_error: string | null;
+	extracted_text: string | null;
+	created_by: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+/** sitedom.maxSiteAIDocuments — how many materials one site can hold. */
+export const SITE_AI_DOCUMENTS_MAX = 20;
+
+/** The service's per-document ceiling (maxSiteDocumentBytes, 25 MiB). */
+export const SITE_AI_DOCUMENT_MAX_BYTES = 25 * 1024 * 1024;
+
+export interface SiteAIDocumentPage {
+	items: SiteAIDocument[];
+	page_size: number;
+	page: number;
+}
+
+// listSiteAIDocuments pages the site's materials, newest first.
+export async function listSiteAIDocuments(
+	projectId: string,
+	siteId: string,
+	opts: { page?: number; pageSize?: number } = {},
+): Promise<SiteAIDocumentPage> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<SiteAIDocumentPage>
+	>(`/projects/${projectId}/sites/${siteId}/ai-documents`, {
+		params: { page: opts.page ?? 1, page_size: opts.pageSize ?? 30 },
+	});
+	return data.data;
+}
+
+// uploadSiteAIDocument lands one material (multipart, like the conversation
+// composer's upload): the policy refusals are SITE_AI_DOCUMENT_INVALID /
+// SITE_AI_DOCUMENT_TOO_LARGE / SITE_AI_DOCUMENT_LIMIT_REACHED (409) /
+// SITE_AI_DOCUMENT_STORE_UNAVAILABLE. An extraction failure is never a
+// rejected upload — it rides the row's status.
+export async function uploadSiteAIDocument(
+	projectId: string,
+	siteId: string,
+	file: File,
+): Promise<SiteAIDocument> {
+	const form = new FormData();
+	form.append("file", file);
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<SiteAIDocument>
+	>(`/projects/${projectId}/sites/${siteId}/ai-documents`, form);
+	return data.data;
+}
+
+/** One document's metadata — the text-preview dialog's read. */
+export async function getSiteAIDocument(
+	projectId: string,
+	siteId: string,
+	documentId: string,
+): Promise<SiteAIDocument> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<SiteAIDocument>
+	>(`/projects/${projectId}/sites/${siteId}/ai-documents/${documentId}`);
+	return data.data;
+}
+
+/** The document's raw-bytes route — cookie-authorized, like the favicon's. */
+export function siteAIDocumentContentUrl(
+	projectId: string,
+	siteId: string,
+	documentId: string,
+): string {
+	return `/api/v1/projects/${projectId}/sites/${siteId}/ai-documents/${documentId}/content`;
+}
+
+// deleteSiteAIDocument removes the row and, best effort, its stored bytes.
+export async function deleteSiteAIDocument(
+	projectId: string,
+	siteId: string,
+	documentId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/projects/${projectId}/sites/${siteId}/ai-documents/${documentId}`,
+	);
+}
+
+// attachSiteDocument copies the material's bytes into a conversation as an
+// attachment — the id sendChatMessage's attachment_ids carry, so the agent's
+// turn gets both the prompt-side text and the file in the sandbox.
+export async function attachSiteDocument(
+	projectId: string,
+	siteId: string,
+	documentId: string,
+	conversationId: string,
+): Promise<string> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<{ attachment_id: string }>
+	>(
+		`/projects/${projectId}/sites/${siteId}/ai-documents/${documentId}/attach`,
+		{ conversation_id: conversationId },
+	);
+	return data.data.attachment_id;
+}
+
+export const siteAIDocumentsQueryOptions = (
+	projectId: string,
+	siteId: string,
+) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), siteId, "ai-documents"] as const,
+		queryFn: () => listSiteAIDocuments(projectId, siteId),
+		staleTime: 30_000,
+		placeholderData: (previous) => previous,
+	});
 
 // ── Leads (a lead is a task — slice D) ────────────────────────────────────────
 

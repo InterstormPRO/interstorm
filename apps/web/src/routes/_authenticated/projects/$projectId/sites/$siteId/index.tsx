@@ -1,9 +1,11 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
 	ArrowLeft,
 	CopyPlus,
+	FolderOpen,
 	Globe,
+	Play,
 	RotateCcw,
 	Server,
 	Trash2,
@@ -12,6 +14,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SiteAiPanel } from "@/components/projects/sites/site-ai-panel";
+import { SiteBrandingPanel } from "@/components/projects/sites/site-branding-panel";
 import { SiteContentEditor } from "@/components/projects/sites/site-content-editor";
 import { SiteDeployPanel } from "@/components/projects/sites/site-deploy-panel";
 import { SiteDuplicateDialog } from "@/components/projects/sites/site-duplicate-dialog";
@@ -39,12 +42,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
+import { environmentsKey, startEnvironment } from "@/lib/environment-api";
 import { gitRepositoriesQueryOptions } from "@/lib/git-api";
 import {
 	deleteSite,
 	retrySite,
 	SITE_STATUS_COLORS,
 	siteQueryOptions,
+	sitesKey,
 } from "@/lib/site-api";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +63,7 @@ function SiteDetailPage() {
 	const { t } = useTranslation("projects");
 	const { projectId, siteId } = Route.useParams();
 	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const { hasProjectPermission, isLoading: isPermissionsLoading } =
 		useProjectPermissions(projectId);
 	const canWrite = hasProjectPermission("sites:write");
@@ -98,6 +104,26 @@ function SiteDetailPage() {
 				to: "/projects/$projectId/sites",
 				params: { projectId },
 				search: { create: false },
+			});
+		},
+	});
+
+	// Most provisioning failures are the site's environment being unreachable
+	// rather than the scaffold being wrong, and "Retry provisioning" alone walks
+	// back into the same broken environment. Starting it is the step that unblocks
+	// the retry, so the error banner offers it directly whenever the site has an
+	// environment — the API's own waitEnvironmentRunning now does the same for a
+	// retry, which is why the button is a shortcut and not the only way out.
+	const restartEnvMutation = useMutation({
+		meta: { success: "started", subject: "environment", silent: true },
+		mutationFn: (environmentId: string) =>
+			startEnvironment(projectId, environmentId),
+		onSuccess: (_environment, environmentId) => {
+			void queryClient.invalidateQueries({
+				queryKey: [...environmentsKey(projectId), environmentId],
+			});
+			void queryClient.invalidateQueries({
+				queryKey: [...sitesKey(projectId), siteId],
 			});
 		},
 	});
@@ -169,6 +195,9 @@ function SiteDetailPage() {
 	const repository = site.repository_id
 		? repositories?.find((r) => r.id === site.repository_id)
 		: undefined;
+	// A local copy, because the restart button's onClick closes over the id and a
+	// property narrowing would not survive into that callback.
+	const environmentId = site.environment_id;
 
 	return (
 		<div className="flex flex-col">
@@ -221,6 +250,17 @@ function SiteDetailPage() {
 							>
 								{t(`sites.status.${site.status}`)}
 							</Badge>
+							{/* The AI materials page (migration 000146) — a
+							    sub-page of the site, linked from the header so
+							    the library is one click from anywhere here. */}
+							<Link
+								to="/projects/$projectId/sites/$siteId/ai-files"
+								params={{ projectId, siteId }}
+								className="inline-flex items-center gap-1.5 rounded-md border border-border/60 px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
+							>
+								<FolderOpen className="size-3.5" />
+								{t("sites.detail.aiFiles.title")}
+							</Link>
 							{/* Only a ready site has a workspace to copy from, and
 							    the copy is a write (growth-plan slice L). */}
 							{canWrite && site.status === "ready" && (
@@ -242,10 +282,21 @@ function SiteDetailPage() {
 			<div className="p-6 space-y-4 max-w-3xl">
 				{/* Provisioning state */}
 				{(site.status === "creating" || site.status === "provisioning") && (
-					<div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-5 py-4">
-						<Spinner aria-hidden="true" className="size-4 text-primary" />
-						<p className="text-sm text-muted-foreground">
-							{t("sites.detail.provisioning")}
+					<div className="rounded-xl border border-border/60 bg-card px-5 py-4 space-y-1.5">
+						<div className="flex items-center gap-3">
+							<Spinner aria-hidden="true" className="size-4 text-primary" />
+							<p className="text-sm text-muted-foreground">
+								{t("sites.detail.provisioning")}
+							</p>
+						</div>
+						{/* The worker stamps updated_at on every stage it writes, so the
+						    time is what tells a slow provision apart from a stalled one —
+						    without it the only signal is a spinner that never changes. */}
+						<p className="text-xs text-muted-foreground">
+							{t("sites.detail.provisioningStage", {
+								status: t(`sites.status.${site.status}`),
+								time: new Date(site.updated_at).toLocaleString(),
+							})}
 						</p>
 					</div>
 				)}
@@ -255,22 +306,42 @@ function SiteDetailPage() {
 							{t("sites.detail.error.title")}
 						</p>
 						{site.error_message && (
-							<p className="text-xs text-muted-foreground font-mono">
+							<p className="text-xs text-muted-foreground font-mono whitespace-pre-wrap break-words">
 								{site.error_message}
 							</p>
 						)}
 						{canWrite && (
-							<Button
-								size="sm"
-								variant="outline"
-								onClick={() => retryMutation.mutate()}
-								disabled={retryMutation.isPending}
-							>
-								<RotateCcw className="size-4 mr-1.5" />
-								{retryMutation.isPending
-									? t("sites.detail.error.retrying")
-									: t("sites.detail.error.retry")}
-							</Button>
+							<div className="flex flex-wrap items-center gap-2">
+								<Button
+									size="sm"
+									variant="outline"
+									onClick={() => retryMutation.mutate()}
+									disabled={retryMutation.isPending}
+								>
+									<RotateCcw className="size-4 mr-1.5" />
+									{retryMutation.isPending
+										? t("sites.detail.error.retrying")
+										: t("sites.detail.error.retry")}
+								</Button>
+								{environmentId && (
+									<Button
+										size="sm"
+										variant="outline"
+										onClick={() => restartEnvMutation.mutate(environmentId)}
+										disabled={restartEnvMutation.isPending}
+									>
+										<Play className="size-4 mr-1.5" />
+										{restartEnvMutation.isPending
+											? t("sites.detail.error.restartingEnv")
+											: t("sites.detail.error.restartEnv")}
+									</Button>
+								)}
+							</div>
+						)}
+						{restartEnvMutation.error && (
+							<p className="text-xs text-destructive">
+								{t("sites.detail.error.restartEnvFailed")}
+							</p>
 						)}
 					</div>
 				)}
@@ -373,6 +444,22 @@ function SiteDetailPage() {
 						{t("sites.detail.languages.title")}
 					</h2>
 					<SiteLanguagesPanel
+						projectId={projectId}
+						siteId={siteId}
+						site={site}
+						canWrite={canWrite}
+					/>
+				</div>
+
+				{/* Branding & themes (migration 000144): the identity colors,
+				    the favicon and the auto/light/dark switch. Like the
+				    languages it shows before the workspace exists — the
+				    choice is kept and provisioning applies it. */}
+				<div className="space-y-2">
+					<h2 className="text-sm font-medium">
+						{t("sites.detail.branding.title")}
+					</h2>
+					<SiteBrandingPanel
 						projectId={projectId}
 						siteId={siteId}
 						site={site}

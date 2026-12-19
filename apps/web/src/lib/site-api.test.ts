@@ -20,12 +20,16 @@ vi.mock("./api-client", () => ({
 import type { Site } from "./site-api";
 import {
 	collectionRelativeEntry,
+	contentCollectionsQueryOptions,
+	contentEntryQueryOptions,
 	duplicateSlug,
+	EMPTY_SITE_BRANDING,
 	ensureSiteWorkspaceFolder,
 	isReservedSiteSlug,
 	isValidSiteSlug,
 	SITE_SLUG_MAX_LENGTH,
 	SITE_WORKSPACE_DIR,
+	siteImagesQueryOptions,
 	siteWorkspaceDir,
 	slugifySiteName,
 } from "./site-api";
@@ -148,6 +152,9 @@ function siteFixture(overrides: Partial<Site> = {}): Site {
 		public_url: null,
 		locales: [],
 		default_locale: "en",
+		branding: EMPTY_SITE_BRANDING,
+		themes_enabled: false,
+		favicon_url: null,
 		auto_deploy: false,
 		ingest_node_id: null,
 		error_message: null,
@@ -251,5 +258,40 @@ describe("ensureSiteWorkspaceFolder", () => {
 		).resolves.toBeNull();
 		expect(mockGet).not.toHaveBeenCalled();
 		expect(mockPost).not.toHaveBeenCalled();
+	});
+});
+
+// Both reads walk the site's environment on the server, so a panel that remounts
+// them must not pay for a fresh one: the cache window is the fix, and the
+// placeholder is what keeps the old list on screen while a new one arrives.
+describe("site content and image query options", () => {
+	it("serves the collection list and the image library from cache for 30s", () => {
+		const collections = contentCollectionsQueryOptions("proj-1", "site-1");
+		const images = siteImagesQueryOptions("proj-1", "site-1");
+
+		expect(collections.staleTime).toBe(30_000);
+		expect(images.staleTime).toBe(30_000);
+		expect(typeof collections.placeholderData).toBe("function");
+		expect(typeof images.placeholderData).toBe("function");
+
+		const keep = collections.placeholderData as (data: unknown) => unknown;
+		expect(keep(["posts"])).toEqual(["posts"]);
+		expect(keep(undefined)).toBeUndefined();
+	});
+
+	// An entry's body is what a person edits, so it is never held long enough to
+	// risk showing someone else's save.
+	it("caches an entry body only briefly", () => {
+		const entry = contentEntryQueryOptions(
+			"proj-1",
+			"site-1",
+			"posts",
+			"hello.md",
+		);
+		expect(entry.staleTime).toBe(5_000);
+		expect(entry.enabled).toBe(true);
+		expect(
+			contentEntryQueryOptions("proj-1", "site-1", "posts", "").enabled,
+		).toBe(false);
 	});
 });

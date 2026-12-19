@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { FolderOpen, Sparkles, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AUTO_AGENT_ID } from "@/components/projects/agents/agent-picker";
@@ -10,6 +10,7 @@ import {
 	chatSessionApiErrorMessage,
 } from "@/components/projects/agents/conversation-to-thread-messages";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import {
 	Select,
@@ -24,12 +25,17 @@ import {
 	conversationQueryOptions,
 	listAgents,
 	resolveAutoAgent,
+	sendChatMessage,
 	startChatSession,
 } from "@/lib/agent-api";
 import {
+	attachSiteDocument,
 	ensureSiteWorkspaceFolder,
 	type Site,
+	siteAIDocumentsQueryOptions,
+	sitesKey,
 	siteWorkspaceDir,
+	uploadSiteAIDocument,
 } from "@/lib/site-api";
 
 // «Edit with AI» (growth-plan slice K): the site's agent entry. It starts a
@@ -61,6 +67,11 @@ export function SiteAiPanel({
 	const navigate = useNavigate();
 	const [agentId, setAgentId] = useState<string>(AUTO_AGENT_ID);
 	const [instruction, setInstruction] = useState("");
+	// The materials the agent should receive with the first message (the
+	// site's AI-document library, migration 000146): checked ids travel as
+	// conversation attachments through the draft-session flow below.
+	const [selectedDocs, setSelectedDocs] = useState<Set<string>>(new Set());
+	const docUploadRef = useRef<HTMLInputElement | null>(null);
 
 	// A request handed over from elsewhere on the page (the editor's
 	// «Translate with AI») fills the composer and is reported back so the
@@ -82,6 +93,31 @@ export function SiteAiPanel({
 	// A site only has a workspace once provisioning reached "ready".
 	const workspaceReady = site.status === "ready" && !!site.environment_id;
 	const canSubmit = canWrite && workspaceReady && instruction.trim().length > 0;
+
+	// The site's material library — the same query the ai-files page uses, so
+	// an upload there shows up here without a refetch.
+	const docsQuery = useQuery(siteAIDocumentsQueryOptions(projectId, site.id));
+	const docs = docsQuery.data?.items ?? [];
+
+	const docUploadMutation = useMutation({
+		meta: { silent: true },
+		mutationFn: (file: File) => uploadSiteAIDocument(projectId, site.id, file),
+		onSuccess: () => {
+			void qc.invalidateQueries({
+				queryKey: [...sitesKey(projectId), site.id, "ai-documents"],
+			});
+			if (docUploadRef.current) docUploadRef.current.value = "";
+		},
+	});
+
+	const toggleDoc = (docId: string, checked: boolean) => {
+		setSelectedDocs((prev) => {
+			const next = new Set(prev);
+			if (checked) next.add(docId);
+			else next.delete(docId);
+			return next;
+		});
+	};
 
 	const startMutation = useMutation({
 		meta: { success: "created", subject: "chatSession", silent: true },
@@ -108,12 +144,46 @@ export function SiteAiPanel({
 			const folderId = await ensureSiteWorkspaceFolder(projectId, site).catch(
 				() => null,
 			);
-			return startChatSession(projectId, resolvedAgentId, {
-				message,
-				title: t("sites.detail.ai.sessionTitle", { name: site.name }),
-				environment_id: site.environment_id ?? undefined,
+			const title = t("sites.detail.ai.sessionTitle", { name: site.name });
+			const environmentId = site.environment_id ?? undefined;
+			const selectedIds = [...selectedDocs];
+			if (selectedIds.length === 0) {
+				return startChatSession(projectId, resolvedAgentId, {
+					message,
+					title,
+					environment_id: environmentId,
+					folder_id: folderId ?? undefined,
+				});
+			}
+			// Materials ride the first message: the session is created as a
+			// draft (no turn dispatched), each material is copied into the
+			// conversation as an attachment, and the message goes out with
+			// their ids — the composer's own pattern for a first message with
+			// files. The agent gets both the prompt-side text and the file.
+			const draft = await startChatSession(projectId, resolvedAgentId, {
+				draft: true,
+				title,
+				environment_id: environmentId,
 				folder_id: folderId ?? undefined,
 			});
+			const attachmentIds: string[] = [];
+			for (const docId of selectedIds) {
+				attachmentIds.push(
+					await attachSiteDocument(
+						projectId,
+						site.id,
+						docId,
+						draft.conversation.id,
+					),
+				);
+			}
+			const conversation = await sendChatMessage(
+				projectId,
+				resolvedAgentId,
+				draft.session.id,
+				{ message, attachment_ids: attachmentIds },
+			);
+			return { session: draft.session, conversation };
 		},
 		onSuccess: ({ conversation }) => {
 			// Seed the cache before navigating, so the conversation opens on its
@@ -126,6 +196,7 @@ export function SiteAiPanel({
 				queryKey: ["projects", projectId, "conversations"],
 			});
 			setInstruction("");
+			setSelectedDocs(new Set());
 			void navigate({
 				to: "/projects/$projectId/conversations/$conversationId",
 				params: { projectId, conversationId: conversation.id },
@@ -196,6 +267,84 @@ export function SiteAiPanel({
 					placeholder={t("sites.detail.ai.instructionPlaceholder")}
 					disabled={!canWrite || !workspaceReady}
 				/>
+			</div>
+
+			{/* Files for the agent — the site's material library, ticked rows
+			    travel as attachments of the first message (migration 000146). */}
+			<div className="space-y-1.5">
+				<div className="flex items-center justify-between gap-2">
+					<Label className="text-xs">{t("sites.detail.ai.filesLabel")}</Label>
+					<div className="flex items-center gap-2">
+						{canWrite && (
+							<>
+								<input
+									ref={docUploadRef}
+									type="file"
+									className="hidden"
+									onChange={(e) => {
+										const file = e.target.files?.[0];
+										if (file) docUploadMutation.mutate(file);
+									}}
+								/>
+								<Button
+									size="sm"
+									variant="ghost"
+									className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+									onClick={() => docUploadRef.current?.click()}
+									disabled={docUploadMutation.isPending}
+								>
+									{docUploadMutation.isPending ? (
+										<Spinner aria-hidden="true" className="mr-1.5" />
+									) : (
+										<Upload className="size-3.5 mr-1.5" />
+									)}
+									{t("sites.detail.ai.filesUpload")}
+								</Button>
+							</>
+						)}
+						<Link
+							to="/projects/$projectId/sites/$siteId/ai-files"
+							params={{ projectId, siteId: site.id }}
+							className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+						>
+							<FolderOpen className="size-3.5" />
+							{t("sites.detail.ai.filesAll")}
+						</Link>
+					</div>
+				</div>
+				{docs.length === 0 ? (
+					<p className="text-xs text-muted-foreground">
+						{t("sites.detail.ai.filesEmpty")}
+					</p>
+				) : (
+					<div className="max-h-40 overflow-y-auto rounded-md border border-border/60 divide-y divide-border/40">
+						{docs.map((doc) => (
+							<label
+								key={doc.id}
+								className="flex items-center gap-2 px-3 py-1.5 text-xs cursor-pointer hover:bg-muted/40"
+							>
+								<Checkbox
+									checked={selectedDocs.has(doc.id)}
+									disabled={!canWrite}
+									onCheckedChange={(checked) =>
+										toggleDoc(doc.id, checked === true)
+									}
+								/>
+								<span className="truncate">{doc.name}</span>
+								<span className="ml-auto text-muted-foreground shrink-0">
+									{doc.extract_status === "extracted"
+										? t("sites.detail.aiFiles.statusExtracted")
+										: doc.extract_status === "failed"
+											? t("sites.detail.aiFiles.statusFailed")
+											: t("sites.detail.aiFiles.statusSkipped")}
+								</span>
+							</label>
+						))}
+					</div>
+				)}
+				<p className="text-xs text-muted-foreground">
+					{t("sites.detail.ai.filesHint")}
+				</p>
 			</div>
 
 			{errorMessage && (

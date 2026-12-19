@@ -1124,6 +1124,532 @@ const raw = fs.readFileSync(path.join(dir, name));
 console.log(JSON.stringify({ ok: true, content: raw.toString('base64') }));
 `
 
+// -------------------------------------------------------------------------
+// Branding (migration 000144) — public/paca-brand.css, public/paca-theme.js,
+// the favicon copy and the head injection across src/**/*.astro and
+// src/**/*.html. The whole set travels as one base64 JSON argv; the favicon's
+// bytes ride the /tmp staging file (the service uploads them), never an exec
+// argument. Idempotent by construction: every write replaces what it owns,
+// the head block is marker-guarded.
+// -------------------------------------------------------------------------
+
+const brandScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const FAIL = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+const dir = process.cwd();
+const publicDir = path.join(dir, 'public');
+const staging = '/tmp/paca-favicon.b64';
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const EXT = /^[.][a-z0-9]+$/;
+const KEYS = ['background', 'surface', 'text', 'brand', 'brand_secondary'];
+const BEGIN = '<!-- paca:head begin -->';
+const END = '<!-- paca:head end -->';
+
+let input;
+try {
+  input = JSON.parse(Buffer.from(process.argv[2] || '', 'base64').toString('utf8'));
+} catch {
+  FAIL('bad-input');
+}
+if (!input || typeof input !== 'object') FAIL('bad-input');
+
+const branding = input.branding && typeof input.branding === 'object' ? input.branding : {};
+const themes = input.themes === true;
+const faviconExt = typeof input.favicon === 'string' && EXT.test(input.favicon) ? input.favicon.toLowerCase() : null;
+const locale = typeof input.defaultLocale === 'string' ? input.defaultLocale.toLowerCase() : '';
+
+function color(v) {
+  return typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : '';
+}
+
+// The curated neutral palettes: what a site gets when themes are on and no
+// color was chosen — the dark theme works out of the box.
+const LIGHT_DEFAULTS = { background: '#ffffff', surface: '#f5f5f7', text: '#18181b', brand: '#2563eb', brand_secondary: '#7c3aed' };
+const DARK_DEFAULTS = { background: '#0f0f11', surface: '#1c1c20', text: '#e4e4e7', brand: '#60a5fa', brand_secondary: '#a78bfa' };
+
+function hexToRgb(hex) {
+  return { r: parseInt(hex.slice(1, 3), 16), g: parseInt(hex.slice(3, 5), 16), b: parseInt(hex.slice(5, 7), 16) };
+}
+function rgbToHex(r, g, b) {
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return '#' + c(r) + c(g) + c(b);
+}
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l: l * 100 };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return { h: h * 60, s: s * 100, l: l * 100 };
+}
+function hslToRgb(h, s, l) {
+  h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255 };
+}
+function toHsl(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  return rgbToHsl(r, g, b);
+}
+function fromHsl(h, s, l) {
+  const { r, g, b } = hslToRgb(h, s, l);
+  return rgbToHex(r, g, b);
+}
+
+// The dark palette derived from the light one: the background and the text
+// trade lightness, the surface darkens below the background's, and the brand
+// colors are lifted until they read on the dark ground.
+function deriveDark(light) {
+  const bg = toHsl(light.background);
+  const tx = toHsl(light.text);
+  const br = toHsl(light.brand);
+  const br2 = toHsl(light.brand_secondary);
+  return {
+    background: fromHsl(bg.h, bg.s * 0.6, 10),
+    surface: fromHsl(bg.h, bg.s * 0.5, 16),
+    text: fromHsl(tx.h, Math.min(tx.s, 25), 90),
+    brand: fromHsl(br.h, br.s, Math.max(br.l, 55)),
+    brand_secondary: fromHsl(br2.h, br2.s, Math.max(br2.l, 60)),
+  };
+}
+
+const userLight = {};
+let hasColors = false;
+for (const k of KEYS) {
+  const v = color(branding[k]);
+  if (v) { userLight[k] = v; hasColors = true; }
+}
+const light = Object.assign({}, LIGHT_DEFAULTS, userLight);
+const dark = themes ? (hasColors ? deriveDark(light) : DARK_DEFAULTS) : null;
+
+function tokenBlock(p) {
+  return '  --paca-bg: ' + p.background + ';\n' +
+    '  --paca-surface: ' + p.surface + ';\n' +
+    '  --paca-text: ' + p.text + ';\n' +
+    '  --paca-brand: ' + p.brand + ';\n' +
+    '  --paca-brand-2: ' + p.brand_secondary + ';\n';
+}
+
+function buildCss(themed) {
+  let css = '/* paca:brand - generated by brand.mjs, do not edit by hand */\n';
+  css += ':root {\n' + tokenBlock(light) + '}\n';
+  css += 'body { background-color: var(--paca-bg); color: var(--paca-text); }\n';
+  css += 'a { color: var(--paca-brand); }\n';
+  css += 'button, [type="submit"], .btn { background-color: var(--paca-brand); color: var(--paca-bg); }\n';
+  if (themed) {
+    css += '[data-paca-theme="light"] {\n' + tokenBlock(light) + '}\n';
+    css += '[data-paca-theme="dark"] {\n' + tokenBlock(dark) + '}\n';
+    css += '@media (prefers-color-scheme: dark) {\n  :root:not([data-paca-theme]) {\n' + tokenBlock(dark) + '  }\n}\n';
+  }
+  return css;
+}
+
+// --- 1. the stylesheet ---
+let cssState = 'off';
+const cssPath = path.join(publicDir, 'paca-brand.css');
+if (hasColors || themes) {
+  fs.mkdirSync(publicDir, { recursive: true });
+  fs.writeFileSync(cssPath, buildCss(themes));
+  cssState = 'written';
+} else if (fs.existsSync(cssPath)) {
+  fs.unlinkSync(cssPath);
+  cssState = 'removed';
+}
+
+// --- 2. the theme switch ---
+function buildThemeJs() {
+  const labels = locale.indexOf('ru') === 0
+    ? { auto: 'Тема: как у системы', light: 'Светлая', dark: 'Тёмная' }
+    : { auto: 'Theme: system', light: 'Light', dark: 'Dark' };
+  const lines = [
+    '/* paca:theme - generated by brand.mjs */',
+    '(function () {',
+    '  var KEY = "paca-theme";',
+    '  var LABELS = ' + JSON.stringify(labels) + ';',
+    '  function apply(mode) {',
+    '    var root = document.documentElement;',
+    '    if (mode === "light" || mode === "dark") root.setAttribute("data-paca-theme", mode);',
+    '    else root.removeAttribute("data-paca-theme");',
+    '  }',
+    '  function current() {',
+    '    try { return localStorage.getItem(KEY) || "auto"; } catch (e) { return "auto"; }',
+    '  }',
+    '  function render() {',
+    '    var mode = current();',
+    '    apply(mode);',
+    '    var btn = document.getElementById("paca-theme-toggle");',
+    '    if (btn) btn.textContent = LABELS[mode] || LABELS.auto;',
+    '  }',
+    '  function cycle() {',
+    '    var mode = current();',
+    '    var next = mode === "auto" ? "light" : mode === "light" ? "dark" : "auto";',
+    '    try { localStorage.setItem(KEY, next); } catch (e) {}',
+    '    render();',
+    '  }',
+    '  function mount() {',
+    '    if (document.getElementById("paca-theme-toggle")) { render(); return; }',
+    '    var btn = document.createElement("button");',
+    '    btn.id = "paca-theme-toggle";',
+    '    btn.type = "button";',
+    '    btn.setAttribute("aria-label", "Toggle theme");',
+    '    btn.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:99999;padding:8px 14px;border-radius:999px;border:1px solid rgba(128,128,128,.4);background:var(--paca-surface,#fff);color:var(--paca-text,#111);font:500 13px/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.15);";',
+    '    btn.addEventListener("click", cycle);',
+    '    document.body.appendChild(btn);',
+    '    render();',
+    '  }',
+    '  window.addEventListener("storage", function (e) { if (!e.key || e.key === KEY) render(); });',
+    '  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);',
+    '  else mount();',
+    '})();',
+  ];
+  return lines.join('\n');
+}
+
+let themeState = 'off';
+const themePath = path.join(publicDir, 'paca-theme.js');
+if (themes) {
+  fs.mkdirSync(publicDir, { recursive: true });
+  fs.writeFileSync(themePath, buildThemeJs());
+  themeState = 'written';
+} else if (fs.existsSync(themePath)) {
+  fs.unlinkSync(themePath);
+  themeState = 'removed';
+}
+
+// --- 3. the favicon copy ---
+let faviconState = 'none';
+if (fs.existsSync(publicDir)) {
+  const keep = faviconExt ? 'paca-favicon' + faviconExt : '';
+  for (const ent of fs.readdirSync(publicDir)) {
+    if (ent.indexOf('paca-favicon.') === 0 && ent !== keep) {
+      try { fs.unlinkSync(path.join(publicDir, ent)); } catch {}
+    }
+  }
+}
+if (faviconExt) {
+  let raw = null;
+  try { raw = Buffer.from(fs.readFileSync(staging, 'utf8'), 'base64'); } catch {}
+  if (raw && raw.length) {
+    fs.mkdirSync(publicDir, { recursive: true });
+    fs.writeFileSync(path.join(publicDir, 'paca-favicon' + faviconExt), raw);
+    faviconState = 'written';
+    try { fs.unlinkSync(staging); } catch {}
+  } else {
+    faviconState = 'missing';
+  }
+} else {
+  faviconState = 'removed';
+}
+
+// --- 4. the head injection across src/**/*.astro and src/**/*.html ---
+const inject = faviconState === 'written' || hasColors || themes;
+const blockLines = [BEGIN];
+if (faviconState === 'written') blockLines.push('  <link rel="icon" href="/paca-favicon' + faviconExt + '" />');
+if (hasColors || themes) blockLines.push('  <link rel="stylesheet" href="/paca-brand.css" />');
+if (themes) blockLines.push('  <script src="/paca-theme.js" defer></script>');
+blockLines.push(END);
+const block = blockLines.join('\n');
+
+function walkFiles(root, out) {
+  if (!fs.existsSync(root)) return out;
+  for (const ent of fs.readdirSync(root, { withFileTypes: true })) {
+    const full = path.join(root, ent.name);
+    if (ent.isDirectory()) walkFiles(full, out);
+    else if (ent.isFile() && (ent.name.endsWith('.astro') || ent.name.endsWith('.html'))) out.push(full);
+  }
+  return out;
+}
+
+let patched = 0;
+let skipped = 0;
+for (const file of walkFiles(path.join(dir, 'src'), [])) {
+  const text = fs.readFileSync(file, 'utf8');
+  const b = text.indexOf(BEGIN);
+  const e = text.indexOf(END);
+  const close = text.lastIndexOf('</head>');
+  if (b >= 0 && e > b) {
+    // Replace the block the product owns, markers included.
+    const eol = text.indexOf('\n', e);
+    const cut = eol < 0 ? e + END.length : eol;
+    if (!inject) {
+      fs.writeFileSync(file, text.slice(0, b) + text.slice(cut));
+      patched++;
+      continue;
+    }
+    const next = text.slice(0, b) + block + text.slice(cut);
+    if (next !== text) {
+      fs.writeFileSync(file, next);
+      patched++;
+    }
+    continue;
+  }
+  if (!inject) continue;
+  if (close < 0) {
+    // A page without a head is a page the product cannot dress — counted,
+    // never guessed at.
+    skipped++;
+    continue;
+  }
+  fs.writeFileSync(file, text.slice(0, close) + '  ' + block + '\n' + text.slice(close));
+  patched++;
+}
+
+console.log(JSON.stringify({ ok: true, css: cssState, theme: themeState, favicon: faviconState, patched, skipped }));
+`
+
+// -------------------------------------------------------------------------
+// The renderer (block 3 of the branding plan) — headless Chromium inside the
+// site's environment: 'dom <url>' returns the rendered page for a JS source
+// the static fetch cannot read, 'probe <url>' reads the page's own identity
+// (colors, favicon candidates) for the branding proposal. Playwright ships in
+// the agent-server image; the module is reached through createRequire because
+// a global npm install is not on ESM's resolution path.
+// -------------------------------------------------------------------------
+
+const renderScript = `import { createRequire } from 'node:module';
+
+const FAIL = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+const mode = process.argv[2];
+const rawUrl = process.argv[3];
+if (!rawUrl) FAIL('no-url');
+
+function loadChromium() {
+  const bases = ['/usr/local/lib/node_modules/', process.cwd() + '/'];
+  for (const b of bases) {
+    try {
+      const pw = createRequire(b)('playwright');
+      if (pw && pw.chromium) return pw.chromium;
+    } catch {}
+  }
+  return null;
+}
+
+const LAUNCH = { headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] };
+
+async function renderDom(url) {
+  const chromium = loadChromium();
+  if (!chromium) FAIL('no-playwright');
+  let browser;
+  try {
+    browser = await chromium.launch(LAUNCH);
+    const page = await browser.newPage();
+    const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    try { await page.waitForLoadState('networkidle', { timeout: 4000 }); } catch {}
+    // Lazy content answers to scrolling: one pass to the bottom, a beat to
+    // let the observers fire, then the DOM is read.
+    try {
+      await page.evaluate(async () => {
+        window.scrollTo(0, document.body ? document.body.scrollHeight : 0);
+        await new Promise((r) => setTimeout(r, 400));
+      });
+    } catch {}
+    const html = await page.content();
+    const finalUrl = page.url();
+    const title = await page.title();
+    const status = resp ? resp.status() : 0;
+    let origin = '';
+    try { origin = new URL(finalUrl).origin; } catch {}
+    const links = await page.$$eval('a[href]', (anchors, o) => {
+      const out = [];
+      for (const a of anchors) {
+        try {
+          const u = new URL(a.getAttribute('href'), document.baseURI);
+          if ((u.protocol === 'http:' || u.protocol === 'https:') && u.origin === o) out.push(u.toString());
+        } catch {}
+      }
+      return out;
+    }, origin);
+    const uniq = Array.from(new Set(links));
+    const MAX = 3 * 1024 * 1024;
+    let body = html;
+    let truncated = false;
+    if (body.length > MAX) { body = body.slice(0, MAX); truncated = true; }
+    console.log(JSON.stringify({ ok: true, html: body, finalUrl, title, status, links: uniq, truncated }));
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}
+
+async function probePage(url) {
+  const chromium = loadChromium();
+  if (!chromium) FAIL('no-playwright');
+  let browser;
+  try {
+    browser = await chromium.launch(LAUNCH);
+    const page = await browser.newPage();
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    try { await page.waitForLoadState('networkidle', { timeout: 4000 }); } catch {}
+    const result = await page.evaluate(() => {
+      function rgbToHex(v) {
+        const m = String(v || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        if (!m) return '';
+        const c = (n) => parseInt(n, 10).toString(16).padStart(2, '0');
+        return '#' + c(m[1]) + c(m[2]) + c(m[3]);
+      }
+      function computed(el, prop) {
+        try { return getComputedStyle(el)[prop]; } catch { return ''; }
+      }
+      function tally(selector, prop) {
+        const counts = new Map();
+        let els = [];
+        try { els = Array.from(document.querySelectorAll(selector)).slice(0, 400); } catch {}
+        for (const el of els) {
+          const v = rgbToHex(computed(el, prop));
+          if (!v) continue;
+          counts.set(v, (counts.get(v) || 0) + 1);
+        }
+        let best = '';
+        let bestN = 0;
+        for (const [v, n] of counts) {
+          if (n > bestN) { best = v; bestN = n; }
+        }
+        return best;
+      }
+      const body = document.body;
+      const background = body ? rgbToHex(computed(body, 'backgroundColor')) : '';
+      const text = body ? rgbToHex(computed(body, 'color')) : '';
+      const brand = tally('a', 'color');
+      const brandSecondary = tally('button, [type="submit"], .btn, .button', 'backgroundColor');
+      let surface = tally('header, nav, section, article, .card, [class*="card"]', 'backgroundColor');
+      if (surface && surface === background) surface = '';
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      const faviconUrls = [];
+      for (const link of document.querySelectorAll('link[rel*="icon"]')) {
+        try { faviconUrls.push(new URL(link.getAttribute('href'), document.baseURI).toString()); } catch {}
+      }
+      try { faviconUrls.push(new URL('/favicon.ico', document.baseURI).toString()); } catch {}
+      return {
+        colors: { background, surface, text, brand, brand_secondary: brandSecondary },
+        metaTheme: metaTheme && metaTheme.content ? String(metaTheme.content) : '',
+        faviconUrls: Array.from(new Set(faviconUrls)),
+      };
+    });
+    // The web app manifest's own colors, when the page declares one.
+    const manifest = await page.evaluate(async () => {
+      try {
+        const link = document.querySelector('link[rel="manifest"]');
+        if (!link) return {};
+        const resp = await fetch(new URL(link.getAttribute('href'), document.baseURI).toString());
+        if (!resp.ok) return {};
+        const data = await resp.json();
+        return { theme: data.theme_color || '', background: data.background_color || '' };
+      } catch { return {}; }
+    });
+    const hexOk = (v) => /^#[0-9a-fA-F]{6}$/.test(v || '');
+    const colors = Object.assign({}, result.colors);
+    if (hexOk(result.metaTheme) && !colors.background) colors.background = result.metaTheme.toLowerCase();
+    if (hexOk(manifest.background) && !colors.background) colors.background = manifest.background.toLowerCase();
+    if (hexOk(manifest.theme) && !colors.brand) colors.brand = manifest.theme.toLowerCase();
+    console.log(JSON.stringify({ ok: true, colors, faviconUrls: result.faviconUrls }));
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}
+
+if (mode === 'dom') {
+  renderDom(rawUrl).catch((e) => FAIL('render: ' + (e && e.message ? e.message : String(e))));
+} else if (mode === 'probe') {
+  probePage(rawUrl).catch((e) => FAIL('probe: ' + (e && e.message ? e.message : String(e))));
+} else {
+  FAIL('bad-mode');
+}
+`
+
+// -------------------------------------------------------------------------
+// The HTML import (block 4) — lands one mirrored page and its localized assets
+// into the workspace: the service stages the whole payload as base64 JSON in
+// /tmp/paca-import-html.b64 (one upload, never an exec argument), this script
+// decodes, validates every path against the workspace and writes.
+// -------------------------------------------------------------------------
+
+const importHtmlScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const FAIL = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+const dir = process.cwd();
+const staging = '/tmp/paca-import-html.b64';
+const PAGES_ROOT = 'src/pages/';
+const ASSET_ROOT = 'paca-imported/';
+
+let payload;
+try {
+  payload = JSON.parse(Buffer.from(fs.readFileSync(staging, 'utf8'), 'base64').toString('utf8'));
+} catch {
+  FAIL('bad-staging');
+}
+if (!payload || typeof payload !== 'object') FAIL('bad-staging');
+
+const htmlPath = typeof payload.htmlPath === 'string' ? payload.htmlPath : '';
+if (!htmlPath.startsWith(PAGES_ROOT) || htmlPath.includes('..')) FAIL('bad-path');
+const pageHtml = typeof payload.pageHtml === 'string' ? payload.pageHtml : '';
+if (!pageHtml) FAIL('empty-page');
+
+// --- the page ---
+const pageFull = path.join(dir, htmlPath);
+fs.mkdirSync(path.dirname(pageFull), { recursive: true });
+fs.writeFileSync(pageFull, pageHtml);
+
+// --- the assets, every one under public/paca-imported/ ---
+const assets = Array.isArray(payload.assets) ? payload.assets : [];
+let written = 0;
+fs.mkdirSync(path.join(dir, 'public', ASSET_ROOT.replace(/\/$/, '')), { recursive: true });
+for (const a of assets) {
+  if (!a || typeof a.path !== 'string' || !a.path.startsWith(ASSET_ROOT) || a.path.includes('..')) continue;
+  let buf;
+  try { buf = Buffer.from(a.b64 || '', 'base64'); } catch { continue; }
+  if (!buf.length) continue;
+  const full = path.join(dir, 'public', a.path);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, buf);
+  written++;
+}
+
+// --- the starter routes the mirrored pages replace ---
+const remove = Array.isArray(payload.remove) ? payload.remove : [];
+let replaced = 0;
+for (const rel of remove) {
+  if (typeof rel !== 'string' || !rel || rel.includes('..') || path.isAbsolute(rel)) continue;
+  const full = path.resolve(dir, rel);
+  if (!full.startsWith(dir + path.sep)) continue;
+  if (!fs.existsSync(full)) continue;
+  try {
+    fs.unlinkSync(full);
+    replaced++;
+  } catch {}
+}
+
+try { fs.unlinkSync(staging); } catch {}
+console.log(JSON.stringify({ ok: true, htmlPath, assets: written, replaced }));
+`
+
 // contentScriptFiles maps every script filename to its contents — the
 // base64 writer below iterates it, so adding a script is one entry here.
 func contentScriptFiles() map[string]string {
@@ -1137,6 +1663,9 @@ func contentScriptFiles() map[string]string {
 		"preview-dev.mjs":    previewDevScript,
 		"preview-inject.mjs": previewInjectScript,
 		"languages.mjs":      languagesScript,
+		"brand.mjs":          brandScript,
+		"render.mjs":         renderScript,
+		"import-html.mjs":    importHtmlScript,
 		"images-list.mjs":    imagesListScript,
 		"images-write.mjs":   imagesWriteScript,
 		"images-meta.mjs":    imagesMetaScript,

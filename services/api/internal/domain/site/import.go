@@ -44,6 +44,20 @@ const (
 	ImportPageKindCatalog = "catalog"
 )
 
+// Import modes. Mirrors the site_imports.mode CHECK constraint
+// (migration 000145) exactly — every repository INSERT passes the mode
+// explicitly, so a zero value is rejected by the database rather than
+// silently stored.
+const (
+	// ImportModeContent is the original behaviour: pages become entries of
+	// a content collection, the starter's design stays.
+	ImportModeContent = "content"
+	// ImportModeHTML mirrors pages as raw HTML with their scripts: the page
+	// lands at its own route and same-origin assets are localized, so the
+	// published site keeps running the source's JavaScript.
+	ImportModeHTML = "html"
+)
+
 // SiteImport is one import ledger row: the selected pages of an external
 // site migrating into this site's content. Like the deploy ledger it is
 // written on the request path and finished off it, so the caller polls.
@@ -54,9 +68,14 @@ type SiteImport struct {
 	SourceURL string
 	// Collection is the content collection the entries were written into;
 	// empty until the pass resolves one (the caller's choice or the site's
-	// first collection).
+	// first collection). The html mode never writes entries — the collection
+	// stays empty on those rows.
 	Collection string
-	Status     string
+	// Mode is the import kind (ImportModeContent / ImportModeHTML,
+	// migration 000145): content pages become entries, html pages are
+	// mirrored with their scripts. Mirrors the CHECK constraint.
+	Mode   string
+	Status string
 	// TotalCount is how many pages the request selected, ImportedCount how
 	// many of them became entries — the wizard's progress.
 	TotalCount    int
@@ -100,6 +119,15 @@ type SiteImportPageResult struct {
 	Blocks int `json:"blocks,omitempty"`
 	// Images counts the pictures downloaded into the site's image library.
 	Images int `json:"images,omitempty"`
+	// HTMLPath is the workspace file an html-mode page landed at
+	// ("src/pages/about.html") — empty in content mode.
+	HTMLPath string `json:"html_path,omitempty"`
+	// Assets counts the same-origin resources localized into
+	// public/paca-imported for an html-mode page.
+	Assets int `json:"assets,omitempty"`
+	// Rendered reports the page's HTML came from a headless-Chromium render
+	// (the source is a JavaScript app) rather than the raw fetch.
+	Rendered bool `json:"rendered,omitempty"`
 	// Warning notes a degraded import — a required field the schema wanted
 	// and the page did not have, filled with a placeholder.
 	Warning string `json:"warning,omitempty"`
@@ -109,11 +137,13 @@ type SiteImportPageResult struct {
 
 // ImportSiteInput carries one import request: the source site, the selected
 // page URLs and the destination collection (empty — the service picks the
-// site's first content collection).
+// site's first content collection). Mode selects the import kind —
+// ImportModeContent (default) or ImportModeHTML.
 type ImportSiteInput struct {
 	SourceURL  string
 	Pages      []string
 	Collection string
+	Mode       string
 	CreatedBy  *uuid.UUID
 }
 
@@ -144,6 +174,9 @@ var (
 	// ErrImportFailed wraps a failed import pass — the page report and the
 	// output tail travel in the wrapped error for the ledger row.
 	ErrImportFailed = errors.New("site import failed")
+	// ErrImportModeInvalid rejects an import request whose mode is neither
+	// 'content' nor 'html' (the ck_site_imports_mode set).
+	ErrImportModeInvalid = errors.New("import mode must be 'content' or 'html'")
 )
 
 // SiteImportRepository defines storage for the import ledger.
@@ -162,4 +195,14 @@ type SiteImportRepository interface {
 	// HasRunningSiteImport reports whether the site has a row awaiting or
 	// mid-pass — the second import request's refusal (ErrImportInFlight).
 	HasRunningSiteImport(ctx context.Context, siteID uuid.UUID) (bool, error)
+	// FailStaleSiteImports settles every pending/running row whose
+	// updated_at is older than updatedBefore, with message as the reason, and
+	// returns how many rows it moved. An import pass runs in a goroutine that
+	// nothing supervises: an API restart mid-pass, or a pass whose own budget
+	// expired while a fetch was wedged, leaves the row claiming it is still
+	// working — which both blocks a new import of the same site
+	// (HasRunningSiteImport → ErrImportInFlight) and shows the user a
+	// spinner that will never stop. Nothing but this sweep can settle those
+	// rows, because the process that owned them is gone.
+	FailStaleSiteImports(ctx context.Context, updatedBefore time.Time, message string) (int64, error)
 }

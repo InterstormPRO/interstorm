@@ -31,11 +31,12 @@ import (
 )
 
 const (
-	// importBodyStaging is where a page's markdown body waits inside the
-	// environment: prose is far larger than one exec argument may carry, so it
-	// travels chunked like an uploaded picture and save.mjs reads the file.
-	importBodyStaging    = "/tmp/paca-import-body.md"
-	importBodyStagingB64 = "/tmp/paca-import-body.b64"
+	// importBodyStagingName is the file a page's markdown body waits as inside the
+	// environment and importBodyStaging its full path: prose is far larger than one
+	// exec argument may carry, so it travels as an uploaded file (see env_files.go)
+	// and save.mjs reads it from there.
+	importBodyStagingName = "paca-import-body.md"
+	importBodyStaging     = envScratchDir + "/" + importBodyStagingName
 	// maxImportImagesPerPage / maxImportImagesTotal bound how many pictures one
 	// pass downloads: a picture-heavy page is a signal to import the text and
 	// pick the art deliberately, not to mirror a gallery.
@@ -83,16 +84,6 @@ func (s *Service) executeImport(ctx context.Context, site *sitedom.Site, imp *si
 	if err != nil {
 		return err
 	}
-	collections, err := s.contentCollections(ctx, site.ProjectID, site.ID)
-	if err != nil {
-		return err
-	}
-	collection, err := pickImportCollection(collections, imp.Collection)
-	if err != nil {
-		return err
-	}
-	imp.Collection = collection.Name
-	_ = s.repo.UpdateSiteImport(ctx, imp)
 
 	origin, err := importOrigin(imp.SourceURL)
 	if err != nil {
@@ -107,6 +98,23 @@ func (s *Service) executeImport(ctx context.Context, site *sitedom.Site, imp *si
 		return fmt.Errorf("%w: %s disallows importing the selected pages", sitedom.ErrImportBlockedByRobots, origin.Host)
 	}
 
+	// The html mode mirrors pages as raw HTML at their own routes: no
+	// collection is resolved, no entry is written — the pages are the content.
+	if imp.Mode == sitedom.ImportModeHTML {
+		return s.executeHTMLImport(ctx, site, env, dir, imp, origin, pages, policy)
+	}
+
+	collections, err := s.contentCollections(ctx, site.ProjectID, site.ID)
+	if err != nil {
+		return err
+	}
+	collection, err := pickImportCollection(collections, imp.Collection)
+	if err != nil {
+		return err
+	}
+	imp.Collection = collection.Name
+	_ = s.repo.UpdateSiteImport(ctx, imp)
+
 	st := &importState{
 		names:      usedEntryNames(collection),
 		imagesLeft: maxImportImagesTotal,
@@ -114,7 +122,7 @@ func (s *Service) executeImport(ctx context.Context, site *sitedom.Site, imp *si
 	}
 	// A path the source disallows is skipped without a fetch, and the page
 	// counts as reported rather than imported.
-	for _, pageURL := range pages {
+	for i, pageURL := range pages {
 		if path, ok := originPath(pageURL, origin); ok && !policy.allows(path) {
 			imp.Pages = append(imp.Pages, sitedom.SiteImportPageResult{
 				SourceURL: pageURL,
@@ -125,15 +133,20 @@ func (s *Service) executeImport(ctx context.Context, site *sitedom.Site, imp *si
 			continue
 		}
 		res := s.importOnePage(ctx, site, env, dir, collection, origin, st, pageURL)
-		// The source asked for this spacing between reads; the page's own
-		// timeout has already been spent, so the wait is on top of it.
-		waitCrawlDelay(ctx, policy.crawlDelay)
 		imp.Pages = append(imp.Pages, res)
 		if res.Error == "" {
 			imp.ImportedCount++
 		}
 		imp.UpdatedAt = s.now()
 		_ = s.repo.UpdateSiteImport(ctx, imp)
+		// The source asked for this spacing between reads; the page's own
+		// timeout has already been spent, so the wait is on top of it. Only
+		// between reads, though — after the last page there is nothing left to
+		// pace, and the wait would only hold the pass (and the commit that ends
+		// it) open for nothing.
+		if i < len(pages)-1 {
+			waitCrawlDelay(ctx, policy.crawlDelay)
+		}
 		if ctx.Err() != nil {
 			break
 		}
@@ -197,8 +210,19 @@ func (s *Service) importOnePage(
 		res.Error = importReason(err)
 		return res
 	}
-	docTitle, blocks, err := webfetch.ExtractStructure(bytes.NewReader(body))
-	if err != nil || len(blocks) == 0 {
+	docTitle, blocks, _ := webfetch.ExtractStructure(bytes.NewReader(body))
+	// A page the static fetch cannot read — an app shell whose text only
+	// exists after JavaScript ran — is re-read through the site's own browser
+	// before the page is given up on.
+	if needsRender(string(body), blocks) {
+		if rep, rerr := s.renderPage(pageCtx, site, env, dir, pageURL); rerr == nil && rep.HTML != "" {
+			if title2, blocks2, err2 := webfetch.ExtractStructure(strings.NewReader(rep.HTML)); err2 == nil && len(blocks2) > 0 {
+				docTitle, blocks = title2, blocks2
+				res.Rendered = true
+			}
+		}
+	}
+	if len(blocks) == 0 {
 		res.Error = "the page carries no text to import"
 		return res
 	}
@@ -293,34 +317,14 @@ func (s *Service) saveImportedEntry(
 	}
 }
 
-// stageImportBody lands one page's markdown inside the environment as chunked
-// base64 appends — the same route an uploaded picture takes, for the same
-// kernel limit.
+// stageImportBody lands one page's markdown inside the environment as the staging
+// file save.mjs reads. The body travels as raw bytes in a single upload: tar carries
+// anything the argument limit was built to work around, so neither the 64KB append
+// loop nor the base64 round trip it needed is part of this path anymore.
 func (s *Service) stageImportBody(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, markdown string) error {
-	b64 := base64.StdEncoding.EncodeToString([]byte(markdown))
-	for start := 0; start < len(b64); start += imageChunkBytes {
-		end := start + imageChunkBytes
-		if end > len(b64) {
-			end = len(b64)
-		}
-		op := ">>"
-		if start == 0 {
-			op = ">"
-		}
-		script := "printf %s " + shellQuote(b64[start:end]) + " " + op + " " + importBodyStagingB64
-		if _, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script}); err != nil {
-			return fmt.Errorf("%w: stage entry body: %v", sitedom.ErrContentExecFailed, err)
-		} else if exitCode != 0 {
-			return fmt.Errorf("%w: stage entry body failed (exit %d)", sitedom.ErrContentExecFailed, exitCode)
-		}
-	}
-	script := "set -e\nbase64 -d " + importBodyStagingB64 + " > " + importBodyStaging
-	if _, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script}); err != nil {
-		return fmt.Errorf("%w: decode entry body: %v", sitedom.ErrContentExecFailed, err)
-	} else if exitCode != 0 {
-		return fmt.Errorf("%w: decode entry body failed (exit %d)", sitedom.ErrContentExecFailed, exitCode)
-	}
-	return nil
+	return s.uploadTar(ctx, site, env, envScratchDir, map[string][]byte{
+		importBodyStagingName: []byte(markdown),
+	})
 }
 
 // pickImportCollection resolves the destination collection: the caller's choice
@@ -595,12 +599,16 @@ func resolveOriginURL(origin *url.URL, ref string) (string, bool) {
 		return "", false
 	}
 	// The host alone decides ownership, as in originPath: a page that spells its
-	// own pictures with the other scheme is still this site, and the URL is
-	// rebuilt on the origin's scheme. Any other scheme is not a picture of ours.
-	if !strings.EqualFold(u.Host, origin.Host) || !isImportScheme(u.Scheme) {
+	// own pictures with the other scheme — or with the site's other spelling of
+	// the same host — is still this site's picture, and the URL is rebuilt on the
+	// origin's scheme. Any other scheme is not a picture of ours. The reference's
+	// own host survives, exactly as a selected page keeps the host it was written
+	// with: this is the URL the page itself published, and when the picture
+	// cannot land in the library the URL is what stays in the entry.
+	if !sameSiteHost(u.Host, origin.Host) || !isImportScheme(u.Scheme) {
 		return "", false
 	}
-	return origin.Scheme + "://" + origin.Host + u.EscapedPath() + u.RawQuery, true
+	return origin.Scheme + "://" + u.Host + u.EscapedPath() + u.RawQuery, true
 }
 
 // isImportScheme reports whether a reference names plain web content.

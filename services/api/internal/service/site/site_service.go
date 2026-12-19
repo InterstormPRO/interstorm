@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"sync"
@@ -182,6 +183,23 @@ type Service struct {
 	// replaced in tests, where the source answers from a loopback server.
 	importHTTP importHTTP
 
+	// files/objectBucket are the object store the site's canonical files keep
+	// their bytes in (migrations 000144/000146): the favicon under
+	// 'sites/<siteID>/favicon/' and the AI-materials documents under
+	// 'sites/<siteID>/ai-documents/' — the same model the platform's own
+	// favicon follows. Optional — nil keeps those operations failing with
+	// ErrSiteStorageUnavailable.
+	files        siteObjectStore
+	objectBucket string
+
+	// docsExtractor/docsAttacher are the AI-materials' collaborators
+	// (migration 000146, WithSiteDocuments): the attachment extractor that
+	// reads a document's text at upload and the attachment service the attach
+	// step copies the bytes into a conversation through. Optional — nil stores
+	// every document 'skipped' and fails the attach step.
+	docsExtractor siteDocumentExtractor
+	docsAttacher  siteConversationAttacher
+
 	// hostingHosts remembers the hostname set last pushed to the gateway, per site
 	// (site ID -> hosts joined by a space). A Caddy /load is a reload rather than a
 	// patch, so the domain wizard's polling must not repeat an identical one.
@@ -191,6 +209,13 @@ type Service struct {
 	// build per site at a time — a push burst during a running pass skips
 	// instead of queueing. Keyed by site ID, value always true.
 	autoDeployInFlight sync.Map
+
+	// refreshInFlight guards the background cache refreshes the read paths serve
+	// stale-while-revalidate (content schemas, the image library): one refresh per
+	// site per cache at a time, because a page that polls an endpoint whose cache is
+	// stale would otherwise start one environment exec per poll. Keyed by
+	// "<cache>:<site id>", value always true.
+	refreshInFlight sync.Map
 }
 
 // New returns a Site service over the site repository and the environment
@@ -305,6 +330,16 @@ func (s *Service) CreateSite(ctx context.Context, projectID uuid.UUID, in sitedo
 	if !supportedStarters[starter] {
 		return nil, sitedom.ErrStarterUnsupported
 	}
+	// The creation wizard's language set (block 2): the same normalization a
+	// languages save runs — trim, dedupe, default resolved and moved to the
+	// front — so an INSERT never carries a set the panel would refuse.
+	locales, defaultLocale, err := normalizeSiteLocales(sitedom.SetSiteLanguagesInput{
+		Locales:       in.Locales,
+		DefaultLocale: in.DefaultLocale,
+	})
+	if err != nil {
+		return nil, err
+	}
 	if err := s.assertSlugFree(ctx, slug); err != nil {
 		return nil, err
 	}
@@ -317,6 +352,12 @@ func (s *Service) CreateSite(ctx context.Context, projectID uuid.UUID, in sitedo
 		Slug:         slug,
 		Starter:      starter,
 		RepositoryID: in.RepositoryID,
+		// The wizard's languages and theme switch (block 2): the provisioner
+		// applies both before the initial commit, exactly the way a save on a
+		// ready site would — a choice made at creation is never lost.
+		Locales:       locales,
+		DefaultLocale: defaultLocale,
+		ThemesEnabled: in.ThemesEnabled,
 		// Explicit status — the migration's DEFAULT never applies when the
 		// INSERT lists the column (the enum invariant), and StatusCreating
 		// is exactly what puts the row on the worker's claim path.
@@ -384,11 +425,35 @@ func (s *Service) DuplicateSite(ctx context.Context, projectID, siteID uuid.UUID
 		// the product no longer knows about (slice L, decision 15).
 		Locales:       append([]string(nil), src.Locales...),
 		DefaultLocale: src.DefaultLocale,
+		// The identity carries over too (block 2): the brand colors, the theme
+		// switch and the favicon's canonical bytes — the copied workspace
+		// arrives with the source's branding files already written, and the
+		// row must keep saying so.
+		ThemesEnabled: src.ThemesEnabled,
+		Branding:      src.Branding,
 		// AutoDeploy off, no lead intake pointers and no sealed token: the
 		// copy's intake is provisioned on its own first Leads visit.
 		CreatedBy: in.CreatedBy,
 		CreatedAt: now,
 		UpdatedAt: now,
+	}
+	// The favicon's object travels to the copy under its own prefix — the
+	// source's key stays the source's. Best effort: a store that cannot be
+	// reached costs the copy its favicon, never the duplication itself, since
+	// the copied workspace already carries the file brand.mjs wrote.
+	if src.FaviconKey != nil && *src.FaviconKey != "" && s.files != nil && s.objectBucket != "" {
+		if data, err := s.files.GetObject(ctx, s.objectBucket, *src.FaviconKey, maxSiteFaviconBytes); err == nil && len(data) > 0 {
+			ext := strings.ToLower(path.Ext(src.FaviconName))
+			if _, ok := faviconMimeByExt[ext]; !ok {
+				ext = ".png"
+			}
+			key := fmt.Sprintf("sites/%s/favicon/%s%s", site.ID, uuid.NewString(), ext)
+			if err := s.files.PutObject(ctx, s.objectBucket, key, src.FaviconMime, data); err == nil {
+				site.FaviconKey = &key
+				site.FaviconName = src.FaviconName
+				site.FaviconMime = src.FaviconMime
+			}
+		}
 	}
 	return s.createSiteRow(ctx, site)
 }

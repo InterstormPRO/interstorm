@@ -2,7 +2,9 @@ package dto
 
 import (
 	"encoding/json"
+	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -42,6 +44,14 @@ type SiteResponse struct {
 	// prefix and offered first to a new entry; '' until languages are chosen.
 	Locales       []string `json:"locales"`
 	DefaultLocale string   `json:"default_locale"`
+	// Branding holds the site's brand colors (migration 000144) — the
+	// branding panel's source of truth; the zero value is an empty set.
+	// ThemesEnabled offers the auto/light/dark theme switch. FaviconURL is
+	// the API path that serves the stored favicon's raw bytes, null until a
+	// favicon is set — the storage key never travels here.
+	Branding      sitedom.SiteBranding `json:"branding"`
+	ThemesEnabled bool                 `json:"themes_enabled"`
+	FaviconURL    *string              `json:"favicon_url"`
 	// IngestNodeID names the automation webhook trigger node that receives
 	// this site's form submissions (leads); nil until the leads slice wires
 	// it at creation.
@@ -56,12 +66,18 @@ type SiteResponse struct {
 // is required (the wizard collects it from the name, the agent API sends
 // it explicitly); Starter is optional — the service defaults it to Astro's
 // minimal; RepositoryID is optional, a site can be scaffolded before a
-// repository is linked.
+// repository is linked. Locales / DefaultLocale / ThemesEnabled (block 3)
+// are the creation wizard's language and theme choices: the language set
+// normalises through the same rules SetSiteLanguages applies and the
+// provisioner applies the whole pass before the first commit.
 type CreateSiteRequest struct {
-	Name         string     `json:"name" binding:"required"`
-	Slug         string     `json:"slug" binding:"required"`
-	Starter      string     `json:"starter"`
-	RepositoryID *uuid.UUID `json:"repository_id"`
+	Name          string     `json:"name" binding:"required"`
+	Slug          string     `json:"slug" binding:"required"`
+	Starter       string     `json:"starter"`
+	Locales       []string   `json:"locales"`
+	DefaultLocale string     `json:"default_locale"`
+	ThemesEnabled bool       `json:"themes_enabled"`
+	RepositoryID  *uuid.UUID `json:"repository_id"`
 }
 
 // DuplicateSiteRequest is the body for
@@ -191,6 +207,13 @@ func SiteFromEntity(s *sitedom.Site) SiteResponse {
 	if locales == nil {
 		locales = []string{}
 	}
+	var faviconURL *string
+	if s.FaviconKey != nil && *s.FaviconKey != "" {
+		// The raw-bytes preview route — the same path the panel fetches the
+		// icon through; the storage key never leaves the service.
+		u := fmt.Sprintf("/api/v1/projects/%s/sites/%s/favicon", s.ProjectID, s.ID)
+		faviconURL = &u
+	}
 	return SiteResponse{
 		ID:            s.ID,
 		ProjectID:     s.ProjectID,
@@ -206,6 +229,9 @@ func SiteFromEntity(s *sitedom.Site) SiteResponse {
 		AutoDeploy:    s.AutoDeploy,
 		Locales:       locales,
 		DefaultLocale: s.DefaultLocale,
+		Branding:      s.Branding,
+		ThemesEnabled: s.ThemesEnabled,
+		FaviconURL:    faviconURL,
 		IngestNodeID:  s.IngestNodeID,
 		ErrorMessage:  s.ErrorMessage,
 		CreatedBy:     s.CreatedBy,
@@ -506,11 +532,15 @@ type DiscoverImportRequest struct {
 // imports — the wizard's selection. source_url is the origin the pages come
 // from (the same one discovery was run against), pages are the absolute URLs
 // or site paths the user checked, and collection names the content collection
-// to write into (empty — the service picks the site's first one).
+// to write into (empty — the service picks the site's first one). Mode selects
+// the import kind (migration 000145): 'content' (default — entries of a
+// collection, the starter's design stays) or 'html' (raw pages with their
+// scripts, same routes).
 type ImportSiteRequest struct {
 	SourceURL  string   `json:"source_url"`
 	Pages      []string `json:"pages"`
 	Collection string   `json:"collection"`
+	Mode       string   `json:"mode"`
 }
 
 // DiscoverImportResponse is what discovery answers with: the page tree the
@@ -527,10 +557,13 @@ type DiscoverImportResponse struct {
 // per-page report. A row that ended in failure carries error_message; an
 // individual skipped page carries its own error inside pages.
 type SiteImportResponse struct {
-	ID            uuid.UUID                      `json:"id"`
-	SiteID        uuid.UUID                      `json:"site_id"`
-	SourceURL     string                         `json:"source_url"`
-	Collection    string                         `json:"collection"`
+	ID         uuid.UUID `json:"id"`
+	SiteID     uuid.UUID `json:"site_id"`
+	SourceURL  string    `json:"source_url"`
+	Collection string    `json:"collection"`
+	// Mode is the import kind the pass ran under (migration 000145):
+	// 'content' or 'html'.
+	Mode          string                         `json:"mode"`
 	Status        string                         `json:"status"`
 	TotalCount    int                            `json:"total_count"`
 	ImportedCount int                            `json:"imported_count"`
@@ -548,6 +581,7 @@ func SiteImportFromEntity(imp *sitedom.SiteImport) SiteImportResponse {
 		SiteID:        imp.SiteID,
 		SourceURL:     imp.SourceURL,
 		Collection:    imp.Collection,
+		Mode:          imp.Mode,
 		Status:        imp.Status,
 		TotalCount:    imp.TotalCount,
 		ImportedCount: imp.ImportedCount,
@@ -593,4 +627,153 @@ func SiteLanguagesFromResult(res *sitedom.SetSiteLanguagesResult) SiteLanguagesR
 		Reason:  res.Reason,
 		Detail:  res.Detail,
 	}
+}
+
+// =========================================================================
+// Site branding, themes and favicon (migration 000144)
+// =========================================================================
+
+// SetSiteBrandingRequest is the body for PUT /projects/:projectId/sites/
+// :siteId/branding — the site's whole branding set, not a delta: the panel
+// submits what it shows. branding carries the five "#rrggbb" colors (an
+// empty string clears one), themes_enabled turns the auto/light/dark switch
+// on or off.
+type SetSiteBrandingRequest struct {
+	Branding      sitedom.SiteBranding `json:"branding"`
+	ThemesEnabled bool                 `json:"themes_enabled"`
+}
+
+// SiteBrandingResponse is the branding panel's write answer — the mirror of
+// SiteLanguagesResponse: the site as it now is, plus whether the set reached
+// its workspace. applied false is never an error — the row always holds the
+// set, and reason says whether the site is still provisioning ('not-ready'),
+// has no workspace ('no-workspace'), or the workspace refused the write
+// ('workspace-failed', with detail).
+type SiteBrandingResponse struct {
+	Site    SiteResponse `json:"site"`
+	Applied bool         `json:"applied"`
+	Reason  string       `json:"reason"`
+	Detail  string       `json:"detail"`
+}
+
+// SiteBrandingFromResult maps a SiteBrandingResult to its response view.
+func SiteBrandingFromResult(res *sitedom.SiteBrandingResult) SiteBrandingResponse {
+	return SiteBrandingResponse{
+		Site:    SiteFromEntity(res.Site),
+		Applied: res.Applied,
+		Reason:  res.Reason,
+		Detail:  res.Detail,
+	}
+}
+
+// ProposeBrandingRequest is the body for POST .../branding/propose — the URL
+// the site's environment renders to suggest colors and favicon candidates
+// from. Nothing is persisted; the save is the panel's PUT.
+type ProposeBrandingRequest struct {
+	URL string `json:"url" binding:"required"`
+}
+
+// BrandingProposalResponse is what the proposal answers with: the suggested
+// colors (the embedded set flattens to background/surface/text/brand/
+// brand_secondary), the favicon candidates found on the page and the URL it
+// was read from.
+type BrandingProposalResponse struct {
+	sitedom.SiteBranding
+	FaviconURLs []string `json:"favicon_urls"`
+	SourceURL   string   `json:"source_url"`
+}
+
+// BrandingProposalFromEntity maps a BrandingProposal to its response view.
+func BrandingProposalFromEntity(p *sitedom.BrandingProposal) BrandingProposalResponse {
+	urls := p.FaviconURLs
+	if urls == nil {
+		urls = []string{}
+	}
+	return BrandingProposalResponse{
+		SiteBranding: p.Colors,
+		FaviconURLs:  urls,
+		SourceURL:    p.SourceURL,
+	}
+}
+
+// UploadSiteFaviconRequest is the body for POST .../favicon — the filename
+// (png/ico/svg/webp, bare) and the icon's content as base64, the same shape
+// UploadSiteImageRequest takes. content_type is best effort; the service
+// derives the MIME from the bytes when it is empty.
+type UploadSiteFaviconRequest struct {
+	Name        string `json:"name" binding:"required"`
+	ContentB64  string `json:"content_base64" binding:"required"`
+	ContentType string `json:"content_type"`
+}
+
+// SiteFaviconFromURLRequest is the body for POST .../favicon/from-url — the
+// absolute http(s) URL the icon is downloaded from.
+type SiteFaviconFromURLRequest struct {
+	URL string `json:"url" binding:"required"`
+}
+
+// =========================================================================
+// Site AI documents (migration 000146 — the materials the site's AI editing
+// receives as conversation attachments)
+// =========================================================================
+
+// maxSiteAIDocumentPreviewBytes caps the extracted text the metadata view
+// carries — a preview, not the document; the full bytes live behind the
+// content route.
+const maxSiteAIDocumentPreviewBytes = 200 << 10
+
+// SiteAIDocumentResponse is one uploaded material's metadata view. The
+// storage key never travels here; extracted_text is capped (see
+// maxSiteAIDocumentPreviewBytes) and extract_error says why an extraction
+// failed.
+type SiteAIDocumentResponse struct {
+	ID            uuid.UUID  `json:"id"`
+	SiteID        uuid.UUID  `json:"site_id"`
+	Name          string     `json:"name"`
+	ContentType   string     `json:"content_type"`
+	SizeBytes     int64      `json:"size_bytes"`
+	ExtractStatus string     `json:"extract_status"`
+	ExtractError  *string    `json:"extract_error"`
+	ExtractedText *string    `json:"extracted_text"`
+	CreatedBy     *uuid.UUID `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+// SiteAIDocumentFromEntity maps a SiteAIDocument to its response view —
+// trimming the extracted text to the preview cap on a rune boundary.
+func SiteAIDocumentFromEntity(d *sitedom.SiteAIDocument) SiteAIDocumentResponse {
+	var text *string
+	if d.ExtractedText != nil {
+		t := *d.ExtractedText
+		if len(t) > maxSiteAIDocumentPreviewBytes {
+			cut := maxSiteAIDocumentPreviewBytes
+			for cut > 0 && !utf8.RuneStart(t[cut]) {
+				cut--
+			}
+			t = t[:cut]
+		}
+		text = &t
+	}
+	return SiteAIDocumentResponse{
+		ID:            d.ID,
+		SiteID:        d.SiteID,
+		Name:          d.Name,
+		ContentType:   d.ContentType,
+		SizeBytes:     d.SizeBytes,
+		ExtractStatus: d.ExtractStatus,
+		ExtractError:  d.ExtractError,
+		ExtractedText: text,
+		CreatedBy:     d.CreatedBy,
+		CreatedAt:     d.CreatedAt,
+		UpdatedAt:     d.UpdatedAt,
+	}
+}
+
+// AttachSiteDocumentRequest is the body for POST
+// .../ai-documents/:docId/attach — the conversation the document's bytes are
+// copied into as an attachment, the composer's first-message pattern for the
+// site's AI panel.
+type AttachSiteDocumentRequest struct {
+	ConversationID uuid.UUID `json:"conversation_id" binding:"required"`
 }

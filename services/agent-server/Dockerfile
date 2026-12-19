@@ -280,6 +280,27 @@ RUN set -e; \
       test "$(readlink "$dir")" = "/home/interstorm/workspaces/.cli-home/$provider"; \
     done
 
+# Headless Chromium for the site content pipeline's render.mjs (services/api
+# internal/service/site/content_scripts.go): `node render.mjs dom <url>` and
+# `node render.mjs probe <url>` resolve `playwright` from /usr/local/lib/
+# node_modules — hence the global install — and launch it with --no-sandbox
+# (the container already runs as root, per this file's own doc comment). The
+# version is pinned the way the CLI layer above deliberately is NOT: the
+# render contract (domcontentloaded/networkidle/probe colors) is what the site
+# import and the branding proposal depend on, so a rebuild that changes the
+# browser under them must be a decision, not a side effect. 1.65.2 is the
+# latest stable as of 2026-12 (`npm view playwright version`).
+#
+# --with-deps pulls Chromium's system libraries through apt in the same layer;
+# PLAYWRIGHT_BROWSERS_PATH moves the download out of $HOME so it lands in the
+# image, not on whatever volume a recreate mounts over /home/goose. The
+# `node -e` check fails the build when the browser is missing or cannot start,
+# the same posture as the pip layer's import check.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN npm install -g playwright@1.65.2 \
+    && npx playwright install --with-deps chromium \
+    && node -e "const {chromium}=require('/usr/local/lib/node_modules/playwright');chromium.launch({headless:true,args:['--no-sandbox']}).then(b=>b.close()).then(()=>console.log('playwright chromium ok'))"
+
 # Real sshd for static environments' layer-4 SSH access (see
 # docs/ai-agent/environment-management.md's "Terminal / SSH Access" Phase B
 # section and internal/sandbox/environmentssh.go, which starts this

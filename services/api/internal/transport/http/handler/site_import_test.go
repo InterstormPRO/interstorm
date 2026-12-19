@@ -229,6 +229,44 @@ func TestStartSiteImport_QueuesThePass(t *testing.T) {
 	}
 }
 
+// The HTML migration mode (000145): the wizard's selector rides the same
+// POST, the service validates it and the ledger row answers with the mode so
+// the history can label the pass.
+func TestStartSiteImport_ForwardsHTMLMode(t *testing.T) {
+	projectID, siteID := uuid.New(), uuid.New()
+	row := importRow(siteID, sitedom.ImportStatusPending)
+	row.ErrorMessage = nil
+	row.Mode = sitedom.ImportModeHTML
+	svc := &fakeSiteImportSvc{
+		start: func(_ context.Context, _, _ uuid.UUID, _ sitedom.ImportSiteInput) (*sitedom.SiteImport, error) {
+			return row, nil
+		},
+	}
+	r := newSiteImportRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/imports", projectID, siteID),
+		jsonBody(t, map[string]any{
+			"source_url": "https://old.example",
+			"pages":      []string{"https://old.example/"},
+			"mode":       "html",
+		}))
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	if svc.lastIn.Mode != sitedom.ImportModeHTML {
+		t.Fatalf("input mode not forwarded: %+v", svc.lastIn)
+	}
+	var env struct {
+		Data dto.SiteImportResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode envelope: %v", err)
+	}
+	if env.Data.Mode != sitedom.ImportModeHTML {
+		t.Fatalf("payload mode = %q, want %q", env.Data.Mode, sitedom.ImportModeHTML)
+	}
+}
+
 func TestStartSiteImport_MapsRequestFailures(t *testing.T) {
 	cases := []struct {
 		err  error
@@ -237,6 +275,7 @@ func TestStartSiteImport_MapsRequestFailures(t *testing.T) {
 	}{
 		{sitedom.ErrImportURLInvalid, http.StatusBadRequest, "SITE_IMPORT_URL_INVALID"},
 		{sitedom.ErrImportPagesInvalid, http.StatusBadRequest, "SITE_IMPORT_PAGES_INVALID"},
+		{sitedom.ErrImportModeInvalid, http.StatusBadRequest, "SITE_IMPORT_MODE_INVALID"},
 		{sitedom.ErrImportInFlight, http.StatusConflict, "SITE_IMPORT_IN_PROGRESS"},
 		{sitedom.ErrSiteNotReady, http.StatusConflict, "SITE_NOT_READY"},
 		{sitedom.ErrImportFailed, http.StatusBadGateway, "SITE_IMPORT_FAILED"},

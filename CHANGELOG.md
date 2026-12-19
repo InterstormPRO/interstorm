@@ -23,6 +23,145 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [Unreleased]
+
+### Added
+
+- **Site branding — colors, favicon and a suggest-from-link flow.** The
+  site detail grew a branding panel: the five identity colors (page
+  background, surface, text, brand, secondary brand) with a swatch picker
+  and hex input, a favicon uploaded as PNG/ICO/SVG/WebP or pulled from a
+  public URL, and an automatic suggestion — send any address and the
+  system reads the source site's colors and favicon and offers them for a
+  one-click apply. Saving rewrites the site's Astro config and commits it.
+- **Three themes per site, decided at creation.** Every site can ship the
+  auto/light/dark theme set — follow the user's system, light and dark —
+  picked by a checkbox in the create dialog (Russian locked as the default
+  language, English optional, the rest added by hand) and toggled later
+  from the branding panel.
+- **JS-aware scanning and an HTML import mode.** Site scanning now renders
+  pages that need scripts in a headless Chromium, so JS-driven sources
+  discover properly; import gained a second mode that copies pages as
+  authored HTML with working scripts instead of extracting their content.
+- **AI materials page per site.** A library of Word/PDF/text files (with a
+  per-site limit and extracted text for preview) that «Edit with AI» can
+  check and attach to the agent's first message.
+- **A louder way out of the preview.** The preview's open-in-new-tab link
+  is now a labeled, highlighted button instead of a ghost icon.
+
+### Fixed
+
+- **An environment command that hangs no longer strands every later one.**
+  `sandbox/docker`'s `Exec` read a container exec's output with a blocking
+  `StdCopy` over a hijacked connection, and context cancellation has no effect
+  on that read: a command whose process never exited pinned its goroutine, its
+  context and — on the environment-command consumer — its semaphore slot
+  and advisory DB lock for as long as the process lived. Everything queued
+  behind it failed the same way, so a site died on `executor: environment is
+  not ready (status=error)` while its container was healthy. The read is broken
+  from `ctx` now (`copyExecStream`), which turns a cancelled waiter into a
+  retried failure instead of a permanent leak, and the partial output is still
+  returned because the diagnostic paths want the truncated tail.
+- **A command orphaned by a restart answers instead of going quiet.** The
+  consumer drains its own PEL backlog on startup (`reclaimPending`) and answers
+  every leftover with "lost on restart" before acking it — never
+  re-dispatching, since `create`/`start`/`restart_ports` have no idempotency
+  guard. Before this, a command read off the stream by a process that died left
+  its caller waiting out the full 10-minute budget, and the PEL grew across
+  every restart. Each command's own context is bounded at 8 minutes, below that
+  budget, so the normal slow-case outcome is an error reply services/api can
+  act on rather than a wait nobody is going to answer.
+- **A start that timed out no longer rewrites history.** `ExecuteStart` stamped
+  `error` over the environments row whenever agent-runner failed to reply,
+  including the case where the row had moved on underneath it — the user
+  pressed stop, or a command queued after this one set a different state. The
+  status is re-read before the stamp, and `error` is written only while the row
+  still says `starting` or the reply said so explicitly.
+- **A row left mid-start settles by itself.** agent-runner reconciles
+  environments parked in `creating`/`starting` for over 12 minutes
+  (`unsettledEnvironmentGrace`), which clears the 8-minute command budget so a
+  still-working command is never raced. The bootstrap a cold start waits on
+  carries its own 60-second bound instead of inheriting the caller's timeout,
+  and both failures now report the reason they gave up.
+- **An import interrupted by a restart stops claiming it is running.** Rows of
+  `site_imports` older than 45 minutes with no pass that could still be running
+  them are swept to `failed` by the provisioning worker every 30 seconds, with a
+  message saying what happened and that the import should be run again —
+  previously such a row claimed an import was in progress forever, which is what
+  the attempt frozen at `agent-runner did not reply to start within 10m0s` in
+  the history was. Pages already written stay written. The grace is deliberately
+  larger than a pass's own 30-minute budget, so a slow import still working is
+  never failed out from under the person watching it.
+- **A site that publishes under `www` imports.** Page discovery compared hosts
+  verbatim, so pointing an import at `https://interstorm.ru` while its sitemap
+  lists `https://www.interstorm.ru/…` declared no pages at all and the
+  wizard refused with «Источник не объявляет ни одной страницы». A trailing dot
+  and the `www.` alias are folded before the comparison — stripped as a
+  prefix rather than matched as a suffix, so `interstorm.ru.evil.example` stays
+  off-origin.
+- **A retried provisioning starts the environment it needs.**
+  `waitEnvironmentRunning` treated a row parked on `error` as terminal, yet that
+  status is exactly the leftover of the failures above. The wait now issues one
+  start for a `stopped`, `suspended` or `error` environment and reports the
+  stored reason only if that start is refused or changes nothing — verbatim,
+  because the reason is now the most useful thing the site has to say.
+- **A site's environment is no longer suspended while someone edits it.** The
+  idle reaper's clock is agent activity (a conversation attach, a browser
+  terminal heartbeat) and a site's environment mostly never gets any: it is
+  driven by short exec calls from services/api, so `last_active_at` goes stale
+  during a perfectly active editing session. `ListIdleRunningEnvironments` now
+  skips environments a live site owns; what reaping one cost was a cold start
+  for the next request and the site's preview dev server. Published traffic was
+  never the reason for the exemption — the gateway serves a hosted site from
+  the deployment's dist volume, not from this container.
+
+### Changed
+
+- **Creating sites stopped being a queue.** The provisioning worker runs three
+  claim loops per replica against `FOR UPDATE SKIP LOCKED`, so a person who
+  creates three sites no longer watches the third wait behind two container
+  starts and two `npm` installs. Three is modest on purpose: every provision
+  holds an environment lifecycle and a ledger transaction, claims are per row,
+  and more parallelism buys the third site nothing while deepening the pile of
+  `npm` processes on the host.
+- **Site files cross the wire in one request.** Placing a scaffold or an
+  extracted archive into an environment was one exec per 64 KiB chunk —
+  eighty round trips for a 5 MB site, each one a chance to hang on the exec path
+  above. It is a tar stream now, posted to the new
+  `POST /internal/environments/{id}/files` and unpacked inside the container,
+  capped at 64 MiB; the endpoint and the exemption above are documented in
+  `docs/ai-agent/environment-management.md`.
+- **The content schema and the image library answer from cache.**
+  `GET content/collections` and `GET images` ran a live dump through the
+  environment on every read. Both serve a cached row and refresh behind the
+  response once it is stale (5 minutes for a schema, 60 for the library), with
+  concurrent refreshes collapsed into one, so opening a part of the editor
+  costs a query instead of a container exec. A mutation still invalidates
+  eagerly, so an edit is never hidden behind a TTL.
+  `000143_site_images_cache.sql` adds the table.
+- **The Sites screens stop refetching on every paint.** The collection list and
+  the image library hold their data for 30 seconds and render the previous
+  result while refetching; a content entry holds 5. Switching collections no
+  longer blanks the panel, and mounting the panel no longer costs a request.
+
+### Added
+
+- **A site's error state says what to do next.** A site parked on `error`
+  renders its stored `error_message` in full — line breaks and all, which
+  matters because the useful half of these messages is the reason the
+  environment's start carried — and, whenever the site has an environment, a
+  **Restart the environment** button next to *Retry provisioning*:
+  `POST /projects/{projectId}/environments/{environmentId}/start`, then
+  invalidation of both the site and the environment query. A failed import row
+  gained the same treatment from its side: its error renders in full, and
+  **Retry** refills the wizard with that attempt's source, collection and page
+  list — skipped and failed pages included, because those are the ones worth
+  another try.
+- **A running import says how far it got.** The history row's
+  `imported/total` counters are joined by the last page the pass actually wrote,
+  which is the furthest position a `site_imports` row honestly carries: the pass
+  appends a page to its report only once it is finished with it.
+
 ## [1.0.3] — 2026-12-18
 
 ### Added

@@ -55,6 +55,57 @@ type Service interface {
 	// Applied=false and provisioning writes the config when the workspace
 	// exists.
 	SetSiteLanguages(ctx context.Context, projectID, siteID uuid.UUID, in SetSiteLanguagesInput) (*SetSiteLanguagesResult, error)
+	// SetSiteBranding stores the site's branding set (migration 000144) and
+	// carries it into the workspace: brand.mjs writes public/paca-brand.css
+	// from the colors, public/paca-theme.js when themes are enabled, the
+	// favicon copy and the head injection in src/**. The set is always
+	// persisted; the workspace half runs only for a ready site — otherwise
+	// the result reports Applied=false and the provisioner applies the same
+	// pass before the initial commit.
+	SetSiteBranding(ctx context.Context, projectID, siteID uuid.UUID, in SetSiteBrandingInput) (*SiteBrandingResult, error)
+	// ProposeSiteBranding renders a URL inside the site's environment and
+	// returns the branding it suggests (colors + favicon candidates) — a
+	// proposal the panel shows before the user applies it. Nothing is
+	// persisted; ErrSiteNotReady when the site has no workspace to render
+	// in.
+	ProposeSiteBranding(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*BrandingProposal, error)
+	// SetSiteFavicon stores the favicon's canonical bytes in object storage
+	// and applies them into the workspace (row first, then the workspace
+	// copy + head injection when the site is ready, best effort).
+	SetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID, in SetSiteFaviconInput) (*Site, error)
+	// SetSiteFaviconFromURL downloads a favicon from an absolute http(s)
+	// URL and stores it the same way an upload does.
+	SetSiteFaviconFromURL(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*Site, error)
+	// ClearSiteFavicon removes the favicon from the row, the object storage
+	// and the workspace.
+	ClearSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) error
+	// GetSiteFavicon returns the stored favicon's bytes with their MIME
+	// type — the panel's preview and the published page's icon source.
+	GetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) (*SiteFaviconContent, error)
+	// --- Site AI documents (migration 000146 — the materials the site's
+	// AI editing receives as conversation attachments) ---
+
+	// ListSiteAIDocuments returns one page of the site's documents, newest
+	// first.
+	ListSiteAIDocuments(ctx context.Context, projectID, siteID uuid.UUID, limit, offset int) ([]*SiteAIDocument, error)
+	// StoreSiteDocument validates the policy (type, size, per-site cap),
+	// stores the bytes in object storage and extracts the text synchronously
+	// (pdf — doc-worker, docx — in place), landing the status on the row.
+	StoreSiteDocument(ctx context.Context, projectID, siteID uuid.UUID, in StoreSiteDocumentInput) (*SiteAIDocument, error)
+	// GetSiteAIDocument returns one document's metadata (ErrSiteAIDocumentNotFound
+	// when it belongs to another site).
+	GetSiteAIDocument(ctx context.Context, projectID, siteID, documentID uuid.UUID) (*SiteAIDocument, error)
+	// GetSiteAIDocumentContent returns the document's bytes with their MIME
+	// type — the preview download and the attach copy read it.
+	GetSiteAIDocumentContent(ctx context.Context, projectID, siteID, documentID uuid.UUID) ([]byte, string, error)
+	// DeleteSiteAIDocument removes one document row (the stored bytes are
+	// dropped best-effort).
+	DeleteSiteAIDocument(ctx context.Context, projectID, siteID, documentID uuid.UUID) error
+	// AttachSiteDocument copies the document's bytes into a conversation as
+	// an attachment through the attachment service and returns the new
+	// attachment's ID — the composer's first-message pattern for the site's
+	// AI panel.
+	AttachSiteDocument(ctx context.Context, projectID, siteID uuid.UUID, in AttachSiteDocumentInput) (uuid.UUID, error)
 	// DeleteSite soft-deletes the site row. The environment and the
 	// repository are NOT touched — a site deletion must never destroy the
 	// user's code; the environment keeps living as a normal environment.
@@ -199,13 +250,20 @@ type Service interface {
 
 // CreateSiteInput carries the fields required to create a site. Starter is
 // validated against the supported set; RepositoryID is optional — a site can
-// be scaffolded before a repository is linked and pushed later.
+// be scaffolded before a repository is linked and pushed later. Locales /
+// DefaultLocale / ThemesEnabled (migration 000140 + 000144) are the creation
+// wizard's language and theme choices: the language set normalises through
+// the same rules SetSiteLanguages applies, and the provisioner applies the
+// whole pass before the first commit.
 type CreateSiteInput struct {
-	Name         string
-	Slug         string
-	Starter      string
-	RepositoryID *uuid.UUID
-	CreatedBy    *uuid.UUID
+	Name          string
+	Slug          string
+	Starter       string
+	Locales       []string
+	DefaultLocale string
+	ThemesEnabled bool
+	RepositoryID  *uuid.UUID
+	CreatedBy     *uuid.UUID
 }
 
 // DuplicateSiteInput carries the fields required to copy a site. The starter

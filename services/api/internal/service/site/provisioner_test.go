@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -34,8 +35,13 @@ func millis(n int) time.Duration { return time.Duration(n) * time.Millisecond }
 type fakeProvEnvs struct {
 	env    *environmentdom.Environment
 	execEr error
+	// copyEr makes every file upload fail, the way execEr makes every exec fail.
+	copyEr error
 	// execs records every command the provisioner ran, in order.
 	execs [][]string
+	// copies records every file upload, the same way the content fake does: the
+	// duplication path ships its archive through one.
+	copies []envFileCopy
 	// folders records every AddFolder path the provisioner registered.
 	folders []string
 	// answer overrides the canned result per command — the duplication path
@@ -78,6 +84,32 @@ func (f *fakeProvEnvs) ListFolders(context.Context, uuid.UUID, uuid.UUID, enviro
 func (f *fakeProvEnvs) AddFolder(_ context.Context, _ uuid.UUID, _ uuid.UUID, in environmentdom.AddFolderInput) (*environmentdom.EnvironmentFolder, error) {
 	f.folders = append(f.folders, in.Path)
 	return &environmentdom.EnvironmentFolder{Path: in.Path}, nil
+}
+
+func (f *fakeProvEnvs) CopyToEnvironment(_ context.Context, _ uuid.UUID, _ uuid.UUID, destPath string, tarStream io.Reader) error {
+	if f.copyEr != nil {
+		return f.copyEr
+	}
+	files, err := readTarUpload(tarStream)
+	if err != nil {
+		return err
+	}
+	f.copies = append(f.copies, envFileCopy{dest: destPath, files: files})
+	return nil
+}
+
+// uploadNames lists the members of upload number idx.
+func (f *fakeProvEnvs) uploadNames(t *testing.T, idx int) []string {
+	t.Helper()
+	if idx >= len(f.copies) {
+		t.Fatalf("expected at least %d uploads, got %d", idx+1, len(f.copies))
+	}
+	names := make([]string, 0, len(f.copies[idx].files))
+	for name := range f.copies[idx].files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 type fakeMinter struct {
@@ -323,9 +355,12 @@ func TestProvision_Duplicate_CopiesWorkspaceInsteadOfScaffolding(t *testing.T) {
 	if site.Status != sitedom.StatusReady {
 		t.Fatalf("status = %q, want ready", site.Status)
 	}
-	// archive + one staging chunk + unpack + npm install.
-	if len(envs.execs) != 4 {
-		t.Fatalf("expected 4 execs, got %d: %v", len(envs.execs), joinExecs(envs.execs))
+	// archive + unpack + npm install: the bytes themselves travel as one upload.
+	if len(envs.execs) != 3 {
+		t.Fatalf("expected 3 execs, got %d: %v", len(envs.execs), joinExecs(envs.execs))
+	}
+	if len(envs.copies) != 1 {
+		t.Fatalf("uploads = %d, want 1", len(envs.copies))
 	}
 	// The starter is never scaffolded over a copy.
 	for _, cmd := range envs.execs {
@@ -343,19 +378,56 @@ func TestProvision_Duplicate_CopiesWorkspaceInsteadOfScaffolding(t *testing.T) {
 			t.Fatalf("archive does not exclude %s: %q", name, archive)
 		}
 	}
-	// The first chunk truncates the staging file, the unpack follows it.
-	if !strings.Contains(envs.execs[1][2], "> "+siteCopyStaging) {
-		t.Fatalf("first chunk must truncate the staging file: %q", envs.execs[1][2])
+	// The archive lands in the scratch directory as raw bytes — the base64 it
+	// travelled as over exec's stdout is decoded before the upload.
+	if got := envs.copies[0]; got.dest != envScratchDir {
+		t.Fatalf("upload destination = %q, want %q", got.dest, envScratchDir)
+	} else if body, ok := got.files[siteCopyArchiveName]; !ok {
+		t.Fatalf("upload members = %v, want %s", envs.uploadNames(t, 0), siteCopyArchiveName)
+	} else if string(body) != "abc-tar" {
+		t.Fatalf("uploaded archive = %q, want the decoded payload", body)
 	}
-	if !strings.Contains(envs.execs[1][2], "YWJjLXRhcg==") {
-		t.Fatalf("chunk payload missing: %q", envs.execs[1][2])
-	}
-	unpack := envs.execs[2][2]
-	if !strings.Contains(unpack, "base64 -d") || !strings.Contains(unpack, "tar -xzf") {
+	unpack := envs.execs[1][2]
+	if !strings.Contains(unpack, "tar -xzf "+siteCopyArchive) {
 		t.Fatalf("unpack script = %q", unpack)
 	}
-	if !strings.Contains(envs.execs[3][2], "npm install") {
-		t.Fatalf("dependencies not installed: %q", envs.execs[3][2])
+	if strings.Contains(unpack, "base64") {
+		t.Fatalf("unpack still decodes a staging file by hand: %q", unpack)
+	}
+	if !strings.Contains(envs.execs[2][2], "npm install") {
+		t.Fatalf("dependencies not installed: %q", envs.execs[2][2])
+	}
+}
+
+// TestProvision_Duplicate_UploadFailureFailsTheSite: the archive can no longer be
+// split across execs, so a rejected upload has to end the duplicate visibly rather
+// than leaving a site "ready" on an empty workspace.
+func TestProvision_Duplicate_UploadFailureFailsTheSite(t *testing.T) {
+	repo := newFakeSiteRepo()
+	site, _ := duplicatedSite(repo, uuid.New())
+
+	envs := &fakeProvEnvs{
+		env:    runningEnv(),
+		answer: archiveAnswer("YWJjLXRhcg=="),
+		copyEr: errors.New("no such container"),
+	}
+	envs.env.ID = *site.EnvironmentID
+	envs.env.ProjectID = site.ProjectID
+	p := NewProvisioner(repo, envs, &fakeMinter{}, &fakeRepoFinder{}, testLogger())
+
+	err := p.Provision(context.Background(), site)
+	if err == nil {
+		t.Fatal("expected the upload failure to fail the duplicate")
+	}
+	if !strings.Contains(err.Error(), "stage files in the environment") {
+		t.Fatalf("error must name the staging step: %v", err)
+	}
+	stored := repo.sites[site.ID]
+	if stored.Status != sitedom.StatusError || stored.ErrorMessage == nil {
+		t.Fatalf("site parked in %q with error %v", stored.Status, stored.ErrorMessage)
+	}
+	if len(envs.execs) != 1 {
+		t.Fatalf("execs = %d, want only the archive: %v", len(envs.execs), joinExecs(envs.execs))
 	}
 }
 
@@ -505,5 +577,227 @@ func TestAuthenticatedCloneURL_EncodesSecret(t *testing.T) {
 func TestAuthenticatedCloneURL_RefusesNonHTTPS(t *testing.T) {
 	if _, err := authenticatedCloneURL("ssh://git@git.example/acme/web", gitprovider.Credential{}); err == nil {
 		t.Fatal("expected refusal for a non-https clone URL")
+	}
+}
+
+// -------------------------------------------------------------------------
+// waitEnvironmentRunning
+// -------------------------------------------------------------------------
+
+// waitEnvs is the environment accessor waitEnvironmentRunning polls: script
+// answers each read in order (the last entry repeats once the script runs out),
+// and startErr answers each start by its 1-based call index.
+type waitEnvs struct {
+	script   []*environmentdom.Environment
+	reads    int
+	starts   int
+	startErr func(call int) error
+}
+
+func (w *waitEnvs) GetEnvironment(context.Context, uuid.UUID, uuid.UUID) (*environmentdom.Environment, error) {
+	env := w.script[min(w.reads, len(w.script)-1)]
+	w.reads++
+	return env, nil
+}
+
+func (w *waitEnvs) StartEnvironment(context.Context, uuid.UUID, uuid.UUID) (*environmentdom.Environment, error) {
+	w.starts++
+	if w.startErr != nil {
+		if err := w.startErr(w.starts); err != nil {
+			return nil, err
+		}
+	}
+	return nil, nil
+}
+
+func (w *waitEnvs) ExecInEnvironment(context.Context, uuid.UUID, uuid.UUID, []string) (string, int, error) {
+	return "", 0, nil
+}
+
+func (w *waitEnvs) CopyToEnvironment(context.Context, uuid.UUID, uuid.UUID, string, io.Reader) error {
+	return nil
+}
+
+// The folder methods exist only to satisfy siteEnvironmentAccess; the wait loop
+// never touches the workspace.
+func (w *waitEnvs) ListFolders(context.Context, uuid.UUID, uuid.UUID, environmentdom.FolderFilter, *string, int) ([]*environmentdom.EnvironmentFolder, bool, int64, error) {
+	return nil, false, 0, nil
+}
+
+func (w *waitEnvs) AddFolder(context.Context, uuid.UUID, uuid.UUID, environmentdom.AddFolderInput) (*environmentdom.EnvironmentFolder, error) {
+	return nil, nil
+}
+
+func waitRunningEnv() *environmentdom.Environment {
+	ref := "container-1"
+	return &environmentdom.Environment{
+		ID: uuid.New(), Status: environmentdom.StatusRunning, BackendRef: &ref,
+	}
+}
+
+func waitStatusEnv(status, errMsg string) *environmentdom.Environment {
+	env := &environmentdom.Environment{ID: uuid.New(), Status: status}
+	if errMsg != "" {
+		env.ErrorMessage = &errMsg
+	}
+	return env
+}
+
+func waitSite(envID uuid.UUID) *sitedom.Site {
+	return &sitedom.Site{ProjectID: uuid.New(), EnvironmentID: &envID, Slug: "demo"}
+}
+
+// TestWaitEnvironmentRunning_HealsErrorStatusWithOneStart is the whole point of
+// the retry: an environment parked on "error" — the leftover of an interrupted
+// provisioning — is started once and the site proceeds when it comes up,
+// instead of failing until a person presses Start by hand.
+func TestWaitEnvironmentRunning_HealsErrorStatusWithOneStart(t *testing.T) {
+	up := waitRunningEnv()
+	envs := &waitEnvs{script: []*environmentdom.Environment{
+		waitStatusEnv(environmentdom.StatusError, "agent-runner did not reply to start within 10m0s"),
+		waitStatusEnv(environmentdom.StatusStarting, ""),
+		up,
+	}}
+	site := waitSite(up.ID)
+
+	got, err := waitEnvironmentRunning(context.Background(), envs, site, 2*time.Second, time.Millisecond)
+	if err != nil {
+		t.Fatalf("waitEnvironmentRunning: %v", err)
+	}
+	if got != up {
+		t.Fatalf("returned environment %+v, want the running one", got)
+	}
+	if envs.starts != 1 {
+		t.Errorf("start calls = %d, want exactly 1", envs.starts)
+	}
+}
+
+// TestWaitEnvironmentRunning_ErrorSurvivingStartReportsStoredReason covers the
+// other half of the contract: one retry, and if the environment is still
+// errored, the reason it carries — not the generic wording and not another
+// start every poll interval.
+func TestWaitEnvironmentRunning_ErrorSurvivingStartReportsStoredReason(t *testing.T) {
+	broken := waitStatusEnv(environmentdom.StatusError, "sandbox/docker: container no longer exists")
+	envs := &waitEnvs{script: []*environmentdom.Environment{broken}}
+	site := waitSite(broken.ID)
+
+	_, err := waitEnvironmentRunning(context.Background(), envs, site, 5*time.Second, time.Millisecond)
+	if err == nil {
+		t.Fatal("expected the wait to give up on an environment that stays errored")
+	}
+	if !strings.Contains(err.Error(), "container no longer exists") {
+		t.Errorf("stored reason missing from the error: %v", err)
+	}
+	if envs.starts != 0 {
+		t.Errorf("start calls = %d, want 0: a gone container is not revived by asking again", envs.starts)
+	}
+
+	// Same shape for a reason that says nothing about the environment being
+	// gone: one start is spent, then the stored text is reported.
+	still := waitStatusEnv(environmentdom.StatusError, "docker daemon refused the start")
+	envs = &waitEnvs{script: []*environmentdom.Environment{still}}
+	if _, err := waitEnvironmentRunning(context.Background(), envs, site, 3*time.Second, time.Millisecond); err == nil {
+		t.Fatal("expected an error")
+	} else if !strings.Contains(err.Error(), "docker daemon refused the start") {
+		t.Errorf("stored reason missing: %v", err)
+	}
+	if envs.starts != 1 {
+		t.Errorf("start calls = %d, want 1", envs.starts)
+	}
+}
+
+// TestWaitEnvironmentRunning_StartFailureIsReturned checks the refusal a person
+// needs to see: when the start itself is rejected, its text is more specific
+// than the environment's stored error, so it surfaces instead.
+func TestWaitEnvironmentRunning_StartFailureIsReturned(t *testing.T) {
+	broken := waitStatusEnv(environmentdom.StatusError, "provisioning failed")
+	envs := &waitEnvs{
+		script:   []*environmentdom.Environment{broken},
+		startErr: func(int) error { return errors.New("environment has never been provisioned (no backend_ref)") },
+	}
+	site := waitSite(broken.ID)
+
+	_, err := waitEnvironmentRunning(context.Background(), envs, site, 3*time.Second, time.Millisecond)
+	if err == nil {
+		t.Fatal("expected the start failure to surface")
+	}
+	if !strings.Contains(err.Error(), "start environment") || !strings.Contains(err.Error(), "no backend_ref") {
+		t.Errorf("unexpected error: %v", err)
+	}
+}
+
+// TestWaitEnvironmentRunning_StoppedStartsOnce is the pre-existing guarantee the
+// retry had to keep: a stopped environment is started once and then waited on,
+// never re-started on every poll tick.
+func TestWaitEnvironmentRunning_StoppedStartsOnce(t *testing.T) {
+	up := waitRunningEnv()
+	envs := &waitEnvs{script: []*environmentdom.Environment{
+		waitStatusEnv(environmentdom.StatusStopped, ""),
+		waitStatusEnv(environmentdom.StatusStarting, ""),
+		waitStatusEnv(environmentdom.StatusStarting, ""),
+		waitStatusEnv(environmentdom.StatusStarting, ""),
+		up,
+	}}
+	site := waitSite(up.ID)
+
+	if _, err := waitEnvironmentRunning(context.Background(), envs, site, 2*time.Second, time.Millisecond); err != nil {
+		t.Fatalf("waitEnvironmentRunning: %v", err)
+	}
+	if envs.starts != 1 {
+		t.Errorf("start calls = %d, want exactly 1", envs.starts)
+	}
+}
+
+// TestWaitEnvironmentRunning_BusyStartKeepsWaiting: a start refused as busy
+// means another actor already has this environment in flight, which is a reason
+// to keep polling, not to fail the site — and it must not spend the single
+// attempt on a call that never happened.
+func TestWaitEnvironmentRunning_BusyStartKeepsWaiting(t *testing.T) {
+	up := waitRunningEnv()
+	envs := &waitEnvs{
+		script: []*environmentdom.Environment{
+			waitStatusEnv(environmentdom.StatusStopped, ""),
+			waitStatusEnv(environmentdom.StatusStopped, ""),
+			up,
+		},
+		startErr: func(call int) error {
+			if call == 1 {
+				return environmentdom.ErrEnvironmentBusy
+			}
+			return nil
+		},
+	}
+	site := waitSite(up.ID)
+
+	if _, err := waitEnvironmentRunning(context.Background(), envs, site, 2*time.Second, time.Millisecond); err != nil {
+		t.Fatalf("a busy answer must not fail the wait: %v", err)
+	}
+	if envs.starts != 2 {
+		t.Errorf("start calls = %d, want 2: the rejected one doesn't count as the attempt", envs.starts)
+	}
+}
+
+// TestEnvironmentErrorSaysGone_SplitOnWording pins which stored reasons are
+// treated as "there is nothing left to start" — a retry there can only replace
+// the honest message with a downstream not-found failure.
+func TestEnvironmentErrorSaysGone_SplitOnWording(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		msg  string
+		want bool
+	}{
+		{"no message", "", false},
+		{"lost reply", "agent-runner did not reply to start within 10m0s", false},
+		{"daemon refused", "docker daemon refused the start", false},
+		{"k8s gone", "sandbox/k8s: environment deployment env-1 no longer exists", true},
+		{"deleted", "environment was deleted before the site was provisioned", true},
+		{"docker no such object", "Error: No such object: 3f2a1c9d", true},
+		{"volume gone", "its volume env-1 is gone too", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := environmentErrorSaysGone(tc.msg); got != tc.want {
+				t.Errorf("environmentErrorSaysGone(%q) = %v, want %v", tc.msg, got, tc.want)
+			}
+		})
 	}
 }

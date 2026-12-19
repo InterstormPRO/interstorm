@@ -26,14 +26,21 @@ type fakeSiteRepo struct {
 	imports  map[uuid.UUID]*sitedom.SiteImport
 	envLinks map[uuid.UUID]*uuid.UUID
 	schemas  map[uuid.UUID]*sitedom.ContentSchemaDump
+	images   map[uuid.UUID]*sitedom.SiteImagesDump
 
-	// mu guards deploys — the publish pass updates ledger rows from its own
+	// mu guards deploys, schemas and images — the publish pass updates ledger rows
+	// and the stale-while-revalidate refreshes rewrite both caches from their own
 	// goroutine while tests poll them.
 	mu sync.Mutex
 
 	createErr error
 	// claims records how many times the worker's claim ran.
 	claims int
+	// staleImportSweeps records the threshold of every interrupted-import sweep,
+	// so a test can tell the startup grace from the steady-state window.
+	staleImportSweeps []time.Time
+	// staleImportErr makes FailStaleSiteImports report a failure.
+	staleImportErr error
 }
 
 func newFakeSiteRepo() *fakeSiteRepo {
@@ -44,10 +51,13 @@ func newFakeSiteRepo() *fakeSiteRepo {
 		imports:  map[uuid.UUID]*sitedom.SiteImport{},
 		envLinks: map[uuid.UUID]*uuid.UUID{},
 		schemas:  map[uuid.UUID]*sitedom.ContentSchemaDump{},
+		images:   map[uuid.UUID]*sitedom.SiteImagesDump{},
 	}
 }
 
 func (f *fakeSiteRepo) GetContentSchema(_ context.Context, siteID uuid.UUID) (*sitedom.ContentSchemaDump, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	dump, ok := f.schemas[siteID]
 	if !ok {
 		return nil, sitedom.ErrContentSchemaMissing
@@ -56,8 +66,51 @@ func (f *fakeSiteRepo) GetContentSchema(_ context.Context, siteID uuid.UUID) (*s
 }
 
 func (f *fakeSiteRepo) PutContentSchema(_ context.Context, siteID uuid.UUID, dump *sitedom.ContentSchemaDump) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.schemas[siteID] = dump
 	return nil
+}
+
+// schemaSnapshot returns the cached schema dump for test polling; nil when the
+// cache row is gone.
+func (f *fakeSiteRepo) schemaSnapshot(siteID uuid.UUID) *sitedom.ContentSchemaDump {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.schemas[siteID]
+}
+
+func (f *fakeSiteRepo) GetSiteImagesCache(_ context.Context, siteID uuid.UUID) (*sitedom.SiteImagesDump, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	dump, ok := f.images[siteID]
+	if !ok {
+		return nil, sitedom.ErrSiteImagesCacheMissing
+	}
+	return dump, nil
+}
+
+func (f *fakeSiteRepo) PutSiteImagesCache(_ context.Context, siteID uuid.UUID, dump *sitedom.SiteImagesDump) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.images[siteID] = dump
+	return nil
+}
+
+func (f *fakeSiteRepo) DeleteSiteImagesCache(_ context.Context, siteID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.images, siteID)
+	return nil
+}
+
+// imagesCacheGone reports whether the site has no cached listing, which is what a
+// mutation is supposed to leave behind.
+func (f *fakeSiteRepo) imagesCacheGone(siteID uuid.UUID) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, ok := f.images[siteID]
+	return !ok
 }
 
 func (f *fakeSiteRepo) ListSites(_ context.Context, projectID uuid.UUID, _ sitedom.SiteFilter, limit, offset int) ([]*sitedom.Site, error) {
@@ -111,6 +164,32 @@ func (f *fakeSiteRepo) FindSiteByRepository(_ context.Context, repositoryID uuid
 		return s, nil
 	}
 	return nil, nil
+}
+
+// The AI-materials ledger (migration 000146) — stubs keeping the fake a
+// Repository; the documents' own tests build their own fakes.
+func (f *fakeSiteRepo) ListSiteAIDocuments(_ context.Context, _ uuid.UUID, _, _ int) ([]*sitedom.SiteAIDocument, error) {
+	return nil, nil
+}
+
+func (f *fakeSiteRepo) CountSiteAIDocuments(_ context.Context, _ uuid.UUID) (int64, error) {
+	return 0, nil
+}
+
+func (f *fakeSiteRepo) FindSiteAIDocumentByID(_ context.Context, _, _ uuid.UUID) (*sitedom.SiteAIDocument, error) {
+	return nil, sitedom.ErrSiteAIDocumentNotFound
+}
+
+func (f *fakeSiteRepo) CreateSiteAIDocument(_ context.Context, _ *sitedom.SiteAIDocument) error {
+	return nil
+}
+
+func (f *fakeSiteRepo) UpdateSiteAIDocument(_ context.Context, _ *sitedom.SiteAIDocument) error {
+	return nil
+}
+
+func (f *fakeSiteRepo) DeleteSiteAIDocument(_ context.Context, _, _ uuid.UUID) error {
+	return nil
 }
 
 func (f *fakeSiteRepo) ClaimSiteForProvisioning(_ context.Context, _ time.Duration) (*sitedom.Site, error) {
@@ -403,6 +482,25 @@ func (f *fakeSiteRepo) HasRunningSiteImport(_ context.Context, siteID uuid.UUID)
 		}
 	}
 	return false, nil
+}
+
+// FailStaleSiteImports mirrors the real statement's semantics over the fake's
+// rows, and records every call's threshold so a test can tell which sweep window
+// was used.
+func (f *fakeSiteRepo) FailStaleSiteImports(_ context.Context, updatedBefore time.Time, message string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.staleImportSweeps = append(f.staleImportSweeps, updatedBefore)
+	var n int64
+	for _, imp := range f.imports {
+		if (imp.Status == sitedom.ImportStatusPending || imp.Status == sitedom.ImportStatusRunning) && imp.UpdatedAt.Before(updatedBefore) {
+			imp.Status = sitedom.ImportStatusFailed
+			msg := message
+			imp.ErrorMessage = &msg
+			n++
+		}
+	}
+	return n, f.staleImportErr
 }
 
 // importSnapshot returns a copy of one import ledger row for test polling.

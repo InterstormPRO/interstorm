@@ -117,11 +117,14 @@ func (h *SiteHandler) CreateSite(w http.ResponseWriter, r *http.Request) {
 	callerID, _ := middleware.ActorIDFromContext(r.Context())
 
 	site, err := h.svc.CreateSite(r.Context(), projectID, sitedom.CreateSiteInput{
-		Name:         req.Name,
-		Slug:         req.Slug,
-		Starter:      req.Starter,
-		RepositoryID: req.RepositoryID,
-		CreatedBy:    &callerID,
+		Name:          req.Name,
+		Slug:          req.Slug,
+		Starter:       req.Starter,
+		Locales:       req.Locales,
+		DefaultLocale: req.DefaultLocale,
+		ThemesEnabled: req.ThemesEnabled,
+		RepositoryID:  req.RepositoryID,
+		CreatedBy:     &callerID,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -279,6 +282,366 @@ func (h *SiteHandler) UpdateSiteLanguages(w http.ResponseWriter, r *http.Request
 		return
 	}
 	presenter.OK(w, r, dto.SiteLanguagesFromResult(res))
+}
+
+// -------------------------------------------------------------------------
+// Branding, themes and favicon (migration 000144)
+// -------------------------------------------------------------------------
+
+// SetSiteBranding handles PUT /projects/:projectId/sites/:siteId/branding —
+// the branding panel's save: the site's whole color set plus the theme
+// switch, submitted together. The answer also says whether the set reached
+// the workspace, which is a state the panel shows rather than an error it
+// fails on (the same posture the language set takes).
+func (h *SiteHandler) SetSiteBranding(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SetSiteBrandingRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	res, err := h.svc.SetSiteBranding(r.Context(), projectID, siteID, sitedom.SetSiteBrandingInput{
+		Branding:      req.Branding,
+		ThemesEnabled: req.ThemesEnabled,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteBrandingFromResult(res))
+}
+
+// ProposeSiteBranding handles POST .../sites/:siteId/branding/propose — the
+// site's environment renders the given URL and suggests colors and favicon
+// candidates from it. Nothing is persisted; the panel's save is the PUT.
+func (h *SiteHandler) ProposeSiteBranding(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.ProposeBrandingRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if strings.TrimSpace(req.URL) == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "url is required"))
+		return
+	}
+	proposal, err := h.svc.ProposeSiteBranding(r.Context(), projectID, siteID, req.URL)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.BrandingProposalFromEntity(proposal))
+}
+
+// UploadSiteFavicon handles POST .../sites/:siteId/favicon — one
+// base64-encoded icon into object storage plus the workspace copy (the same
+// shape UploadSiteImage takes; the service enforces the type and size
+// policy). It touches the workspace, so it sits on sites:write.
+func (h *SiteHandler) UploadSiteFavicon(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UploadSiteFaviconRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	site, err := h.svc.SetSiteFavicon(r.Context(), projectID, siteID, sitedom.SetSiteFaviconInput{
+		Name:        req.Name,
+		ContentB64:  req.ContentB64,
+		ContentLen:  int64(len(req.ContentB64) * 3 / 4),
+		ContentType: req.ContentType,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteFromEntity(site))
+}
+
+// SetSiteFaviconFromURL handles POST .../sites/:siteId/favicon/from-url —
+// downloads the icon from an absolute http(s) URL and stores it the same way
+// an upload does.
+func (h *SiteHandler) SetSiteFaviconFromURL(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SiteFaviconFromURLRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if strings.TrimSpace(req.URL) == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "url is required"))
+		return
+	}
+	site, err := h.svc.SetSiteFaviconFromURL(r.Context(), projectID, siteID, req.URL)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteFromEntity(site))
+}
+
+// ClearSiteFavicon handles DELETE .../sites/:siteId/favicon — removes the
+// icon from the row, the object storage and the workspace.
+func (h *SiteHandler) ClearSiteFavicon(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.ClearSiteFavicon(r.Context(), projectID, siteID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"deleted": true})
+}
+
+// GetSiteFavicon handles GET .../sites/:siteId/favicon — the stored icon's
+// raw bytes with their MIME type (the panel's preview and SiteResponse's
+// favicon_url ride on it). Not cacheable: replacing the icon must show up at
+// once.
+func (h *SiteHandler) GetSiteFavicon(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	content, err := h.svc.GetSiteFavicon(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	mime := content.MIME
+	if mime == "" {
+		mime = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(content.Bytes)
+}
+
+// -------------------------------------------------------------------------
+// Site AI documents (migration 000146 — the materials the site's AI editing
+// receives as conversation attachments)
+// -------------------------------------------------------------------------
+
+// The upload ceiling mirrors the service's document cap plus room for the
+// multipart envelope (boundaries, part headers) — the service refuses an
+// oversized document anyway; the reader just stops buffering it early.
+const (
+	siteAIDocumentMaxBytes       = 25 << 20
+	siteAIDocumentUploadOverhead = 1 << 20
+)
+
+// ListSiteAIDocuments handles GET .../sites/:siteId/ai-documents — one page
+// of the site's materials, newest first:
+//   - page_size=<1-100>  (default 30)
+//   - page=<n>           1-indexed page (default 1)
+func (h *SiteHandler) ListSiteAIDocuments(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	pageSize, err := parsePageSize(r, 30, 100)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	page, err := parsePage(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	docs, err := h.svc.ListSiteAIDocuments(r.Context(), projectID, siteID, pageSize, pageOffset(page, pageSize))
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.SiteAIDocumentResponse, 0, len(docs))
+	for _, d := range docs {
+		resp = append(resp, dto.SiteAIDocumentFromEntity(d))
+	}
+	presenter.OK(w, r, map[string]any{
+		"items":     resp,
+		"page_size": pageSize,
+		"page":      page,
+	})
+}
+
+// UploadSiteAIDocument handles POST .../sites/:siteId/ai-documents — one
+// file (Word, PDF, spreadsheet, text, image) from the caller's disk, the
+// same multipart shape a conversation attachment upload takes. The service
+// enforces the type/size/cap policy and extracts the text synchronously, so
+// the response carries the document's status right away.
+func (h *SiteHandler) UploadSiteAIDocument(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, siteAIDocumentMaxBytes+siteAIDocumentUploadOverhead)
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			presenter.Error(w, r, sitedom.ErrSiteAIDocumentTooLarge)
+			return
+		}
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, `a multipart "file" field is required`))
+		return
+	}
+	defer func() { _ = file.Close() }()
+
+	// One byte past the limit, so an oversized file is detected rather than
+	// silently truncated into a corrupt stored object.
+	data, err := io.ReadAll(io.LimitReader(file, siteAIDocumentMaxBytes+1))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			presenter.Error(w, r, sitedom.ErrSiteAIDocumentTooLarge)
+			return
+		}
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "the uploaded file could not be read"))
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	doc, err := h.svc.StoreSiteDocument(r.Context(), projectID, siteID, sitedom.StoreSiteDocumentInput{
+		Name:        header.Filename,
+		ContentType: header.Header.Get("Content-Type"),
+		Content:     data,
+		CreatedBy:   &callerID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.SiteAIDocumentFromEntity(doc))
+}
+
+// GetSiteAIDocument handles GET .../sites/:siteId/ai-documents/:docId — one
+// document's metadata with the extracted-text preview (capped at the DTO).
+func (h *SiteHandler) GetSiteAIDocument(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	docID, err := parseParamUUID(r, "docId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	doc, err := h.svc.GetSiteAIDocument(r.Context(), projectID, siteID, docID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteAIDocumentFromEntity(doc))
+}
+
+// GetSiteAIDocumentContent handles GET .../sites/:siteId/ai-documents/
+// :docId/content — the document's raw bytes with their MIME type (the
+// preview download).
+func (h *SiteHandler) GetSiteAIDocumentContent(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	docID, err := parseParamUUID(r, "docId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	data, contentType, err := h.svc.GetSiteAIDocumentContent(r.Context(), projectID, siteID, docID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	doc, err := h.svc.GetSiteAIDocument(r.Context(), projectID, siteID, docID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Disposition", conversationAttachmentContentDisposition("attachment", doc.Name))
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+// DeleteSiteAIDocument handles DELETE .../sites/:siteId/ai-documents/:docId
+// — removes the row and, best effort, the stored bytes.
+func (h *SiteHandler) DeleteSiteAIDocument(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	docID, err := parseParamUUID(r, "docId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteSiteAIDocument(r.Context(), projectID, siteID, docID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"deleted": true})
+}
+
+// AttachSiteDocument handles POST .../sites/:siteId/ai-documents/:docId/
+// attach — copies the document's bytes into a conversation as an attachment
+// (the composer's first-message pattern for the site's AI panel) and answers
+// with the new attachment's ID.
+func (h *SiteHandler) AttachSiteDocument(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	docID, err := parseParamUUID(r, "docId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.AttachSiteDocumentRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if req.ConversationID == uuid.Nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "conversation_id is required"))
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	attachmentID, err := h.svc.AttachSiteDocument(r.Context(), projectID, siteID, sitedom.AttachSiteDocumentInput{
+		DocumentID:     docID,
+		ConversationID: req.ConversationID,
+		CreatedBy:      &callerID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"attachment_id": attachmentID})
 }
 
 // hostingDouble converts a request's JsonField into the double pointer the
@@ -910,6 +1273,7 @@ func (h *SiteHandler) StartSiteImport(w http.ResponseWriter, r *http.Request) {
 		SourceURL:  req.SourceURL,
 		Pages:      req.Pages,
 		Collection: req.Collection,
+		Mode:       req.Mode,
 		CreatedBy:  &callerID,
 	})
 	if err != nil {

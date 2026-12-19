@@ -2,7 +2,10 @@ package sitesvc
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/url"
 	"strings"
@@ -47,6 +50,10 @@ type siteEnvironmentAccess interface {
 	GetEnvironment(ctx context.Context, projectID, environmentID uuid.UUID) (*environmentdom.Environment, error)
 	StartEnvironment(ctx context.Context, projectID, environmentID uuid.UUID) (*environmentdom.Environment, error)
 	ExecInEnvironment(ctx context.Context, projectID, environmentID uuid.UUID, cmd []string) (string, int, error)
+	// CopyToEnvironment unpacks a tar archive into destPath, a directory
+	// inside the environment's filesystem — how any payload larger than one
+	// exec argument gets in (see env_files.go).
+	CopyToEnvironment(ctx context.Context, projectID, environmentID uuid.UUID, destPath string, tar io.Reader) error
 	// ListFolders/AddFolder register the site's workspace as the
 	// environment's folder so chat sessions ("Edit with AI") attach to it —
 	// a folderless environment fails folder auto-select with
@@ -81,6 +88,13 @@ type Provisioner struct {
 	gitRepos gitRepositoryFinder
 	activity activitysvc.Recorder
 	log      *slog.Logger
+
+	// files/objectBucket are the object store the site's canonical files keep
+	// their bytes in (migration 000144) — the branding pass reads the favicon
+	// from it before the initial commit. Optional: nil skips the favicon half
+	// of the pass, which stays best effort like the rest of it.
+	files        siteObjectStore
+	objectBucket string
 
 	envWaitTimeout  time.Duration
 	envPollInterval time.Duration
@@ -117,6 +131,16 @@ func (p *Provisioner) WithPublisher(sink events.Sink) *Provisioner {
 func (p *Provisioner) WithEnvWait(timeout, poll time.Duration) *Provisioner {
 	p.envWaitTimeout = timeout
 	p.envPollInterval = poll
+	return p
+}
+
+// WithSiteFiles wires the object store the site's canonical files keep their
+// bytes in (migration 000144) — the branding pass reads the favicon's canonical
+// bytes from it before the initial commit. Optional: without it a site that
+// chose a favicon at creation gets its themes and colors but not the icon.
+func (p *Provisioner) WithSiteFiles(store siteObjectStore, bucket string) *Provisioner {
+	p.files = store
+	p.objectBucket = bucket
 	return p
 }
 
@@ -162,6 +186,25 @@ func (p *Provisioner) Provision(ctx context.Context, site *sitedom.Site) error {
 			p.log.Warn("site provisioning: i18n config not written", "site_id", site.ID, "slug", site.Slug, "error", err)
 		}
 	}
+	// The branding pass (migration 000144) — the same one the branding panel
+	// runs on a ready site: a site created with themes, colors or a favicon
+	// gets them written into the workspace before the initial commit, so the
+	// identity lands in history with the scaffold. Best effort like the i18n
+	// pass: the row keeps the choice either way, and the next branding save
+	// retries the workspace write.
+	if site.ThemesEnabled || site.Branding.HasColors() || site.FaviconKey != nil {
+		var favicon []byte
+		var err error
+		if site.FaviconKey != nil && *site.FaviconKey != "" {
+			favicon, err = readSiteFaviconObject(ctx, p.files, p.objectBucket, site)
+			if err != nil {
+				p.log.Warn("site provisioning: favicon not readable", "site_id", site.ID, "slug", site.Slug, "error", err)
+			}
+		}
+		if _, err := runBrandingScript(ctx, p.envs, site, env, dir, favicon); err != nil {
+			p.log.Warn("site provisioning: branding not written", "site_id", site.ID, "slug", site.Slug, "error", err)
+		}
+	}
 	if site.RepositoryID != nil {
 		if err := p.commitAndPush(ctx, site, env, dir, message); err != nil {
 			return p.fail(ctx, site, err)
@@ -198,13 +241,64 @@ func (p *Provisioner) waitForEnvironment(ctx context.Context, site *sitedom.Site
 	return waitEnvironmentRunning(ctx, p.envs, site, p.envWaitTimeout, p.envPollInterval)
 }
 
+// environmentErrorSaysGone reports whether an environment's stored error
+// message says the environment itself is gone rather than merely failed to come
+// up. A start can only revive the second kind: asking agent-runner to start a
+// container/volume that was deleted is guaranteed to fail, and doing it anyway
+// would replace the honest "it's gone" message the site row already carries with
+// a downstream not-found error. Matched on wording rather than on a sentinel
+// error because services/api persists these messages as plain text (and
+// agent-runner's are out of this module's reach entirely).
+func environmentErrorSaysGone(msg string) bool {
+	low := strings.ToLower(msg)
+	for _, needle := range []string{
+		"no longer exists", "was deleted", "has been deleted", "not found", "is gone",
+		// Docker's own not-present wording, which reaches these columns
+		// verbatim through agent-runner's wrapped errors.
+		"no such container", "no such object", "no such volume",
+	} {
+		if strings.Contains(low, needle) {
+			return true
+		}
+	}
+	return false
+}
+
 // waitEnvironmentRunning is the shared environment-wait loop (provisioning
 // and the content pipeline): polls until the environment is running with a
-// backend_ref, starts a stopped/suspended one once, and fails on an
-// errored/deleted environment or when the deadline passes.
+// backend_ref, starts a stopped/suspended/errored one once, and fails on a
+// deleted environment, on an error that survived that one start, or when the
+// deadline passes.
+//
+// The single start is the whole point of the loop's design. Every caller here
+// runs inside a worker turn a person is watching, and an environment parked on
+// "error" is the common leftover of exactly the failures this feature used to
+// dead-end on (a provisioning command that outlived its reply window, an
+// agent-runner restart mid-flight). Refusing to touch such a row meant the site
+// failed and stayed failed until someone went to the environments page and
+// pressed Start by hand — while the status itself, unlike "stopped", says
+// nothing about whether a retry could work. So: retry once, then report the
+// stored reason verbatim, because that reason is now the most useful thing this
+// function can say.
 func waitEnvironmentRunning(ctx context.Context, envs siteEnvironmentAccess, site *sitedom.Site, timeout, poll time.Duration) (*environmentdom.Environment, error) {
 	deadline := time.Now().Add(timeout)
-	started := false
+	startAttempted := false
+	// tryStart issues the one start this wait is allowed to make. The flag is
+	// what keeps a start that takes a while (or doesn't take effect at all) from
+	// becoming a new start command every `poll` for the whole `timeout`:
+	// environmentsvc.StartEnvironment would answer ErrEnvironmentBusy to the
+	// repeats anyway, and a rejected repeat must not be mistaken for the
+	// failure below.
+	tryStart := func() error {
+		if startAttempted {
+			return nil
+		}
+		_, err := envs.StartEnvironment(ctx, site.ProjectID, *site.EnvironmentID)
+		if !errors.Is(err, environmentdom.ErrEnvironmentBusy) {
+			startAttempted = true
+		}
+		return err
+	}
 	for {
 		env, err := envs.GetEnvironment(ctx, site.ProjectID, *site.EnvironmentID)
 		if err != nil {
@@ -217,19 +311,29 @@ func waitEnvironmentRunning(ctx context.Context, envs siteEnvironmentAccess, sit
 			}
 			return nil, fmt.Errorf("environment %s is running but has no backend_ref", env.ID)
 		case environmentdom.StatusError:
-			msg := "environment provisioning failed"
-			if env.ErrorMessage != nil && *env.ErrorMessage != "" {
+			msg := ""
+			if env.ErrorMessage != nil {
 				msg = *env.ErrorMessage
+			}
+			if !startAttempted && !environmentErrorSaysGone(msg) {
+				if err := tryStart(); err != nil && !errors.Is(err, environmentdom.ErrEnvironmentBusy) {
+					// The start itself was refused — its text is the reason
+					// the site can't proceed, and it's more specific than
+					// anything the stored error could offer.
+					return nil, fmt.Errorf("start environment: %w", err)
+				}
+				break
+			}
+			fallback := "environment provisioning failed"
+			if msg == "" {
+				msg = fallback
 			}
 			return nil, fmt.Errorf("environment %s: %s", env.ID, msg)
 		case environmentdom.StatusDeleting:
 			return nil, fmt.Errorf("environment %s was deleted before the site was provisioned", env.ID)
 		case environmentdom.StatusStopped, environmentdom.StatusSuspended:
-			if !started {
-				started = true
-				if _, err := envs.StartEnvironment(ctx, site.ProjectID, env.ID); err != nil {
-					return nil, fmt.Errorf("start environment: %w", err)
-				}
+			if err := tryStart(); err != nil && !errors.Is(err, environmentdom.ErrEnvironmentBusy) {
+				return nil, fmt.Errorf("start environment: %w", err)
 			}
 		case environmentdom.StatusCreating, environmentdom.StatusStarting, environmentdom.StatusStopping:
 			// In flight — keep waiting.
@@ -291,20 +395,18 @@ func (p *Provisioner) registerWorkspaceFolder(ctx context.Context, site *sitedom
 // -------------------------------------------------------------------------
 
 const (
-	// siteCopyArchive and siteCopyStaging are the transfer's scratch paths
-	// inside the environments. Two sites live in two containers with no
-	// shared filesystem, so the archive travels out through exec's stdout as
-	// base64 and back in through chunked appends — the same route an uploaded
-	// library image takes (see images.go), only with the whole project.
-	siteCopyArchive = "/tmp/paca-site-copy.tgz"
-	siteCopyStaging = "/tmp/paca-site-copy.b64"
+	// siteCopyArchiveName is the transfer's scratch file inside the destination
+	// environment and siteCopyArchive its full path. Two sites live in two
+	// containers with no shared filesystem, so the archive travels out through
+	// exec's stdout as base64 and back in as one uploaded file (see
+	// env_files.go) — the same route an uploaded library image takes, only with
+	// the whole project.
+	siteCopyArchiveName = "paca-site-copy.tgz"
+	siteCopyArchive     = envScratchDir + "/" + siteCopyArchiveName
 	// siteCopyMaxBytes caps the archived workspace. A site's sources without
 	// their dependencies are a couple of megabytes; anything past this cap is
 	// either a mistake or not a site a person can review.
 	siteCopyMaxBytes = 64 << 20
-	// copyChunkBytes is the base64 payload per exec call, under the kernel's
-	// 128KB-per-argument limit (images.go's imageChunkBytes is the same).
-	copyChunkBytes = 64 * 1024
 	// copyExitNoWorkspace is the archive script's own code for "the source
 	// workspace is not there" — the one failure that has a good fallback (the
 	// source's Git repository) rather than being reported as-is.
@@ -408,33 +510,26 @@ rm -f %s`,
 	return archive, nil
 }
 
-// restoreArchive writes the base64 archive into the duplicate's environment
-// in chunks and unpacks it over the project directory. Re-running it onto a
-// half-finished workspace is safe: tar overwrites, and the staging file is
-// truncated by the first chunk.
+// restoreArchive unpacks the source workspace's archive over the duplicate's project
+// directory: one upload carries the bytes in, one exec extracts them. Re-running it
+// onto a half-finished workspace is safe — tar overwrites, and the upload replaces
+// the staging file wholesale.
 func (p *Provisioner) restoreArchive(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, b64 string) error {
-	for start := 0; start < len(b64); start += copyChunkBytes {
-		end := start + copyChunkBytes
-		if end > len(b64) {
-			end = len(b64)
-		}
-		op := ">>"
-		if start == 0 {
-			op = ">"
-		}
-		script := "printf %s " + shellQuote(b64[start:end]) + " " + op + " " + siteCopyStaging
-		if _, exitCode, err := p.envs.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script}); err != nil {
-			return fmt.Errorf("stage workspace chunk: %w", err)
-		} else if exitCode != 0 {
-			return fmt.Errorf("staging workspace chunk failed (exit %d)", exitCode)
-		}
+	archive, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
+	if err != nil {
+		return fmt.Errorf("decode the archived workspace: %w", err)
+	}
+	if len(archive) == 0 {
+		return fmt.Errorf("the archived workspace decoded to nothing")
+	}
+	if err := p.uploadTar(ctx, site, env, envScratchDir, map[string][]byte{siteCopyArchiveName: archive}); err != nil {
+		return err
 	}
 	script := fmt.Sprintf(`set -e
 mkdir -p %s
-base64 -d %s > %s
 tar -xzf %s -C %s
-rm -f %s %s`,
-		shellQuote(dir), siteCopyStaging, siteCopyArchive, siteCopyArchive, shellQuote(dir), siteCopyStaging, siteCopyArchive)
+rm -f %s`,
+		shellQuote(dir), siteCopyArchive, shellQuote(dir), siteCopyArchive)
 	out, exitCode, err := p.envs.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script})
 	if err != nil {
 		return fmt.Errorf("unpack the workspace: %w", err)

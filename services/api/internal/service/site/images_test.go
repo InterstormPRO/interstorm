@@ -1,11 +1,13 @@
 package sitesvc
 
-// The image library's service half (slice J): name validation, the chunked
-// upload, the metadata patch and the delete — all against the fake exec.
+// The image library's service half (slice J): name validation, the upload, the
+// metadata patch and the delete — all against the fake exec and the fake upload.
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -76,7 +78,7 @@ func TestListSiteImages(t *testing.T) {
 	}
 }
 
-func TestUploadSiteImageChunksAndWrites(t *testing.T) {
+func TestUploadSiteImageUploadsOnceAndWrites(t *testing.T) {
 	envs := &fakeContentEnvs{
 		env: runningEnv(),
 		responses: map[string]func(string) (string, int, error){
@@ -98,19 +100,63 @@ func TestUploadSiteImageChunksAndWrites(t *testing.T) {
 	if image.Name != "hero.jpg" || image.URL != "/images/hero.jpg" || image.Size != 3 {
 		t.Fatalf("unexpected uploaded image: %+v", image)
 	}
-	// The content rode the staging file: at least the write exec ran, and
-	// the staging appends preceded it.
-	var staged, written bool
-	for _, script := range envs.execs {
-		if strings.Contains(script, "paca-image-upload.b64") {
-			staged = true
+	// The picture travels as one uploaded staging file and the script runs once:
+	// no exec carries its bytes.
+	copies := envs.copySnapshot()
+	if len(copies) != 1 {
+		t.Fatalf("uploads = %d, want 1", len(copies))
+	}
+	if copies[0].dest != envScratchDir {
+		t.Fatalf("upload destination = %q, want %q", copies[0].dest, envScratchDir)
+	}
+	staged, ok := copies[0].files[siteImageStagingName]
+	if !ok {
+		t.Fatalf("upload members = %v, want %s", memberNames(copies[0].files), siteImageStagingName)
+	}
+	raw, err := base64.StdEncoding.DecodeString(string(staged))
+	if err != nil || string(raw) != "abc" {
+		t.Fatalf("staged bytes = %q, %v", staged, err)
+	}
+	writes := 0
+	for _, script := range envs.snapshot() {
+		if strings.Contains(script, "node "+contentScriptsDir+"/images-write.mjs") {
+			writes++
 		}
-		if strings.Contains(script, "node /tmp/paca-site-content/images-write.mjs") {
-			written = true
+		if strings.Contains(script, siteImageStagingName) {
+			t.Fatalf("the payload must not ride an exec argument: %q", script)
 		}
 	}
-	if !staged || !written {
-		t.Fatalf("expected staging appends and the write exec, got %v", envs.execs)
+	if writes != 1 {
+		t.Fatalf("write execs = %d, want 1", writes)
+	}
+}
+
+// A whole megabyte of picture used to be ~16 sequential exec round trips. It is now
+// one upload, and the size of the payload does not change the number of calls — the
+// property the import and the duplicate rely on too.
+func TestUploadSiteImageLargePictureIsStillOneUpload(t *testing.T) {
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"node /tmp/paca-site-content/images-write.mjs": func(string) (string, int, error) {
+				return `{"ok":true,"name":"hero.jpg","size":2097152}`, 0, nil
+			},
+		},
+	}
+	svc, _, site := contentReadySite(t, envs)
+	raw := bytes.Repeat([]byte("p"), 2<<20)
+	if _, err := svc.UploadSiteImage(context.Background(), site.ProjectID, site.ID, sitedom.UploadSiteImageInput{
+		Name:       "hero.jpg",
+		ContentB64: base64.StdEncoding.EncodeToString(raw),
+		ContentLen: int64(len(raw)),
+	}); err != nil {
+		t.Fatalf("UploadSiteImage: %v", err)
+	}
+	if got := envs.copyTotal(); got != 1 {
+		t.Fatalf("uploads = %d, want 1", got)
+	}
+	if got := envs.execTotal(); got != 1 {
+		t.Fatalf("execs = %d, want only the write script", got)
 	}
 }
 
@@ -143,10 +189,9 @@ func TestUploadSiteImageTooLarge(t *testing.T) {
 	}
 }
 
-// TestGenerateSiteImage proves the AI entry (slice K) shares the upload's
-// landing path: the prompt rides the provider seam, the returned bytes go
-// through the chunked staging and the write script, and the library answers
-// with the written entry.
+// TestGenerateSiteImage proves the AI entry (slice K) shares the upload's landing
+// path: the prompt rides the provider seam, the returned bytes go in as one
+// uploaded staging file, and the library answers with the written entry.
 func TestGenerateSiteImage(t *testing.T) {
 	envs := &fakeContentEnvs{
 		env: runningEnv(),
@@ -172,17 +217,15 @@ func TestGenerateSiteImage(t *testing.T) {
 	if image.Name != "hero.png" || image.URL != "/images/hero.png" || image.Size != 3 {
 		t.Fatalf("unexpected generated image: %+v", image)
 	}
-	var staged, written bool
-	for _, script := range envs.execs {
-		if strings.Contains(script, "paca-image-upload.b64") {
-			staged = true
-		}
-		if strings.Contains(script, "node /tmp/paca-site-content/images-write.mjs") {
-			written = true
-		}
+	copies := envs.copySnapshot()
+	if len(copies) != 1 {
+		t.Fatalf("uploads = %d, want 1", len(copies))
 	}
-	if !staged || !written {
-		t.Fatalf("expected staging appends and the write exec, got %v", envs.execs)
+	if _, ok := copies[0].files[siteImageStagingName]; !ok {
+		t.Fatalf("the generated bytes must arrive in the staging upload: %v", memberNames(copies[0].files))
+	}
+	if got := envs.execTotal(); got != 1 {
+		t.Fatalf("execs = %d, want only the write script", got)
 	}
 }
 
@@ -360,5 +403,222 @@ func TestDeleteSiteImageNotFound(t *testing.T) {
 	err := svc.DeleteSiteImage(context.Background(), site.ProjectID, site.ID, "ghost.jpg")
 	if !errors.Is(err, sitedom.ErrSiteImageNotFound) {
 		t.Fatalf("expected ErrSiteImageNotFound, got %v", err)
+	}
+}
+
+// -------------------------------------------------------------------------
+// Library listing cache (stale-while-revalidate)
+// -------------------------------------------------------------------------
+
+// imagesDumpJSON is what images-list.mjs answers for the named files.
+func imagesDumpJSON(names ...string) string {
+	list := make([]map[string]any, 0, len(names))
+	for _, n := range names {
+		list = append(list, map[string]any{"name": n, "url": "/images/" + n, "size": 1})
+	}
+	out, _ := json.Marshal(map[string]any{"images": list})
+	return string(out)
+}
+
+// cacheListEnvs answers the listing script with the given files.
+func cacheListEnvs(names ...string) *fakeContentEnvs {
+	marker := "node " + contentScriptsDir + "/images-list.mjs"
+	return &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			marker: func(string) (string, int, error) {
+				return imagesDumpJSON(names...), 0, nil
+			},
+		},
+	}
+}
+
+// A young listing already describes the library, so the read is answered from the
+// row: no HTTP hop to the runner, no container exec, no directory walk.
+func TestListSiteImagesFreshCacheSkipsTheEnvironment(t *testing.T) {
+	envs := cacheListEnvs("hero.jpg")
+	svc, repo, site := contentReadySite(t, envs)
+	if err := repo.PutSiteImagesCache(context.Background(), site.ID, &sitedom.SiteImagesDump{
+		Images:   []sitedom.SiteImage{{Name: "keep.png", URL: "/images/keep.png", Size: 7}},
+		DumpedAt: timeNow(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	images, err := svc.ListSiteImages(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
+		t.Fatalf("ListSiteImages: %v", err)
+	}
+	if len(images) != 1 || images[0].Name != "keep.png" {
+		t.Fatalf("a fresh cache must be the answer, got %+v", images)
+	}
+	if got := envs.execTotal(); got != 0 {
+		t.Fatalf("a fresh cache must not exec, got %d", got)
+	}
+}
+
+// An older listing is still the fastest correct-enough answer: it is served
+// immediately and re-walked behind the response, so opening the library never
+// waits for an exec the user did not ask for.
+func TestListSiteImagesServesStaleCacheAndRelistsBehind(t *testing.T) {
+	envs := cacheListEnvs("hero.jpg", "logo.png")
+	svc, repo, site := contentReadySite(t, envs)
+	if err := repo.PutSiteImagesCache(context.Background(), site.ID, &sitedom.SiteImagesDump{
+		Images:   []sitedom.SiteImage{{Name: "keep.png", URL: "/images/keep.png", Size: 7}},
+		DumpedAt: timeNow(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	svc.now = func() time.Time { return timeNow().Add(siteImagesCacheTTL + time.Minute) }
+
+	images, err := svc.ListSiteImages(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
+		t.Fatalf("ListSiteImages: %v", err)
+	}
+	if len(images) != 1 || images[0].Name != "keep.png" {
+		t.Fatalf("a stale listing must be served as it is, got %+v", images)
+	}
+	envs.waitExecs(t, "images-list.mjs", 1)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		fresh, err := repo.GetSiteImagesCache(context.Background(), site.ID)
+		if err == nil && len(fresh.Images) == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the background listing never rewrote the cache")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A library nobody listed yet has nothing to serve, so this one read pays for the
+// walk — and the next one does not.
+func TestListSiteImagesMissWalksOnceAndCaches(t *testing.T) {
+	envs := cacheListEnvs("hero.jpg")
+	svc, repo, site := contentReadySite(t, envs)
+
+	images, err := svc.ListSiteImages(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
+		t.Fatalf("ListSiteImages: %v", err)
+	}
+	if len(images) != 1 || images[0].Name != "hero.jpg" {
+		t.Fatalf("unexpected listing: %+v", images)
+	}
+	cached, err := repo.GetSiteImagesCache(context.Background(), site.ID)
+	if err != nil {
+		t.Fatalf("the walk must leave a cache row: %v", err)
+	}
+	if len(cached.Images) != 1 || cached.Images[0].Name != "hero.jpg" {
+		t.Fatalf("cached listing = %+v", cached.Images)
+	}
+	// The second read answers from the row.
+	if _, err := svc.ListSiteImages(context.Background(), site.ProjectID, site.ID); err != nil {
+		t.Fatalf("ListSiteImages: %v", err)
+	}
+	if got := envs.execTotal(); got != 1 {
+		t.Fatalf("expected one walk for two reads, got %d", got)
+	}
+}
+
+// Every write into the library drops the row rather than rewriting it: the
+// environment is the source of truth, and a listing that survived an upload is how
+// a library starts hiding the picture the user just added.
+func TestImageMutationsDropTheCache(t *testing.T) {
+	type mutation struct {
+		name  string
+		mark  string
+		reply string
+		run   func(t *testing.T, svc *Service, site *sitedom.Site)
+	}
+	mutations := []mutation{
+		{
+			name:  "upload",
+			mark:  "images-write.mjs",
+			reply: `{"ok":true,"name":"hero.jpg","size":3}`,
+			run: func(t *testing.T, svc *Service, site *sitedom.Site) {
+				t.Helper()
+				_, err := svc.UploadSiteImage(context.Background(), site.ProjectID, site.ID, sitedom.UploadSiteImageInput{
+					Name:       "hero.jpg",
+					ContentB64: base64.StdEncoding.EncodeToString([]byte("abc")),
+					ContentLen: 3,
+				})
+				if err != nil {
+					t.Fatalf("UploadSiteImage: %v", err)
+				}
+			},
+		},
+		{
+			name:  "metadata",
+			mark:  "images-meta.mjs",
+			reply: `{"ok":true,"size":3,"entry":{"alt":"Hero"}}`,
+			run: func(t *testing.T, svc *Service, site *sitedom.Site) {
+				t.Helper()
+				alt := "Hero"
+				_, err := svc.UpdateSiteImageMetadata(context.Background(), site.ProjectID, site.ID, "hero.jpg", sitedom.SiteImageMetadataPatch{
+					Alt:  &alt,
+					Keys: map[string]bool{"alt": true},
+				})
+				if err != nil {
+					t.Fatalf("UpdateSiteImageMetadata: %v", err)
+				}
+			},
+		},
+		{
+			name:  "delete",
+			mark:  "images-delete.mjs",
+			reply: `{"ok":true}`,
+			run: func(t *testing.T, svc *Service, site *sitedom.Site) {
+				t.Helper()
+				if err := svc.DeleteSiteImage(context.Background(), site.ProjectID, site.ID, "hero.jpg"); err != nil {
+					t.Fatalf("DeleteSiteImage: %v", err)
+				}
+			},
+		},
+	}
+	for _, m := range mutations {
+		envs := &fakeContentEnvs{
+			env: runningEnv(),
+			responses: map[string]func(string) (string, int, error){
+				m.mark: func(string) (string, int, error) { return m.reply, 0, nil },
+			},
+		}
+		svc, repo, site := contentReadySite(t, envs)
+		if err := repo.PutSiteImagesCache(context.Background(), site.ID, &sitedom.SiteImagesDump{
+			Images:   []sitedom.SiteImage{{Name: "keep.png", URL: "/images/keep.png"}},
+			DumpedAt: timeNow(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		m.run(t, svc, site)
+		if !repo.imagesCacheGone(site.ID) {
+			t.Errorf("%s: the cached listing survived the mutation", m.name)
+		}
+	}
+}
+
+// A mutation that the environment refused must leave the cache alone — the
+// library did not change, so the listing is still exactly right.
+func TestFailedImageMutationKeepsTheCache(t *testing.T) {
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"images-delete.mjs": func(string) (string, int, error) {
+				return `{"ok":false,"reason":"not-found"}`, 1, nil
+			},
+		},
+	}
+	svc, repo, site := contentReadySite(t, envs)
+	if err := repo.PutSiteImagesCache(context.Background(), site.ID, &sitedom.SiteImagesDump{
+		Images:   []sitedom.SiteImage{{Name: "keep.png", URL: "/images/keep.png"}},
+		DumpedAt: timeNow(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteSiteImage(context.Background(), site.ProjectID, site.ID, "ghost.jpg"); !errors.Is(err, sitedom.ErrSiteImageNotFound) {
+		t.Fatalf("expected ErrSiteImageNotFound, got %v", err)
+	}
+	if repo.imagesCacheGone(site.ID) {
+		t.Fatal("a refused delete dropped a still-correct listing")
 	}
 }

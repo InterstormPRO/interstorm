@@ -859,6 +859,31 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 	// --- Site language errors (slice L, decision 15) ---------------------------
 	case errors.Is(err, sitedom.ErrSiteLanguagesInvalid):
 		return http.StatusBadRequest, apierr.CodeSiteLanguagesInvalid
+	// --- Site import mode (migration 000145) -----------------------------------
+	case errors.Is(err, sitedom.ErrImportModeInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteImportModeInvalid
+	// --- Site branding, themes and favicon (migration 000144) ------------------
+	case errors.Is(err, sitedom.ErrSiteBrandingInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteBrandingInvalid
+	case errors.Is(err, sitedom.ErrSiteFaviconInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteFaviconInvalid
+	case errors.Is(err, sitedom.ErrSiteFaviconTooLarge):
+		return http.StatusBadRequest, apierr.CodeSiteFaviconTooLarge
+	case errors.Is(err, sitedom.ErrSiteFaviconNotFound):
+		return http.StatusNotFound, apierr.CodeSiteFaviconNotFound
+	case errors.Is(err, sitedom.ErrSiteStorageUnavailable):
+		return http.StatusServiceUnavailable, apierr.CodeSiteStorageUnavailable
+	// --- Site AI documents (migration 000146) ----------------------------------
+	case errors.Is(err, sitedom.ErrSiteAIDocumentInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteAIDocumentInvalid
+	case errors.Is(err, sitedom.ErrSiteAIDocumentTooLarge):
+		return http.StatusBadRequest, apierr.CodeSiteAIDocumentTooLarge
+	case errors.Is(err, sitedom.ErrSiteAIDocumentLimitReached):
+		return http.StatusConflict, apierr.CodeSiteAIDocumentLimitReached
+	case errors.Is(err, sitedom.ErrSiteAIDocumentNotFound):
+		return http.StatusNotFound, apierr.CodeSiteAIDocumentNotFound
+	case errors.Is(err, sitedom.ErrSiteAIDocumentStoreUnavailable):
+		return http.StatusServiceUnavailable, apierr.CodeSiteAIDocumentStoreUnavailable
 	// --- Automation errors -----------------------------------------------------
 	case errors.Is(err, automationdom.ErrNotFound):
 		return http.StatusNotFound, apierr.CodeAutomationNotFound

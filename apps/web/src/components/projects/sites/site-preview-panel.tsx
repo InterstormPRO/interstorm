@@ -3,7 +3,7 @@ import { AlertTriangle, ExternalLink, RefreshCw, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
 	addPortForward,
@@ -226,17 +226,6 @@ export function SitePreviewPanel({
 						>
 							<RefreshCw className="size-3.5" />
 						</Button>
-						<Button
-							variant="ghost"
-							size="icon"
-							className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
-							title={t("sites.detail.preview.openNew")}
-							onClick={() =>
-								window.open(previewUrl, "_blank", "noopener,noreferrer")
-							}
-						>
-							<ExternalLink className="size-3.5" />
-						</Button>
 					</>
 				) : (
 					<p className="text-xs text-muted-foreground flex-1">
@@ -244,6 +233,19 @@ export function SitePreviewPanel({
 							? t("sites.detail.preview.error")
 							: t("sites.detail.preview.description")}
 					</p>
+				)}
+				{/* The way out of the iframe is the point of a preview — a
+					labeled, highlighted link, not a ghost icon beside the URL. */}
+				{previewUrl && (
+					<a
+						href={previewUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						className={`${buttonVariants({ variant: "outline", size: "sm" })} border-primary/50 text-primary hover:bg-primary/10 hover:text-primary`}
+					>
+						<ExternalLink className="size-3.5 mr-1.5" />
+						{t("sites.detail.preview.openNew")}
+					</a>
 				)}
 				<Button
 					size="sm"

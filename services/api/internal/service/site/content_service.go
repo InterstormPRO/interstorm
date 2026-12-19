@@ -151,10 +151,12 @@ func (s *Service) RefreshContentSchemas(ctx context.Context, projectID, siteID u
 	return dump, nil
 }
 
-// ListContentCollections returns the cached dump's collections, dumping once
-// when the cache is empty and again once it goes stale (contentSchemaTTL) —
-// the editor's first paint never fails for want of a refresh button, and an
-// out-of-band file change stops needing one.
+// ListContentCollections returns the cached dump's collections. A cache past
+// contentSchemaTTL is served as it is and re-dumped behind the response
+// (refreshContentSchemasAsync) — the user came for the entry list the dump
+// already holds, and making them wait for an environment round trip to confirm it
+// is what turned opening the CMS into a multi-second paint. Only a site with no
+// cache at all waits for its first dump.
 func (s *Service) ListContentCollections(ctx context.Context, projectID, siteID uuid.UUID) ([]sitedom.ContentCollection, error) {
 	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
 	if err != nil {
@@ -165,14 +167,11 @@ func (s *Service) ListContentCollections(ctx context.Context, projectID, siteID 
 	}
 	dump, err := s.repo.GetContentSchema(ctx, siteID)
 	if err == nil {
-		// Past the TTL the cache is re-dumped rather than trusted: content
-		// files change outside the CMS too. A dump that fails (environment
-		// stopped, exec error) leaves the cached one in play — a stale list
-		// is a rough edge, a broken editor paint is an outage.
+		// Past the TTL the cache is re-dumped in the background rather than
+		// trusted forever: content files change outside the CMS too, and the next
+		// read of a finished refresh sees them.
 		if s.now().Sub(dump.DumpedAt) > contentSchemaTTL {
-			if fresh, refreshErr := s.RefreshContentSchemas(ctx, projectID, siteID); refreshErr == nil {
-				dump = fresh
-			}
+			s.refreshContentSchemasAsync(ctx, projectID, siteID)
 		}
 		// Injected on the read path too: a cache dumped before the site went
 		// multilingual still shows the picker. Idempotent by construction, so
@@ -188,6 +187,57 @@ func (s *Service) ListContentCollections(ctx context.Context, projectID, siteID 
 		return nil, err
 	}
 	return dump.Collections, nil
+}
+
+// The two caches a read path refreshes behind the response. Named because the
+// guard is one map shared by both, and a refresh of one must not silence the
+// other for the same site.
+const (
+	cacheRefreshSchemas = "schemas"
+	cacheRefreshImages  = "images"
+	// cacheRefreshTimeout bounds a background refresh. It is not the request's
+	// budget — the request is already answered — but the environment's: a dump or
+	// a listing that hangs must not hold a client, a database connection and an
+	// exec slot open until the runner gives up.
+	cacheRefreshTimeout = 2 * time.Minute
+)
+
+// refreshContentSchemasAsync re-dumps a site's schemas from a goroutine and
+// forgets the result: the cache it writes is what the next read serves.
+//
+// The failure is deliberately silent. A background refresh has nobody to tell —
+// the request it was started for already got its answer from the cache it could
+// not refresh — and the retry is the next read, not a user action.
+func (s *Service) refreshContentSchemasAsync(ctx context.Context, projectID, siteID uuid.UUID) {
+	if !s.beginCacheRefresh(cacheRefreshSchemas, siteID) {
+		return
+	}
+	go func() {
+		defer s.endCacheRefresh(cacheRefreshSchemas, siteID)
+		// Detached from the request's cancellation: the client navigating away is
+		// not a reason to abandon a dump that is already running inside the
+		// environment, and the result is for the next reader, not this one.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cacheRefreshTimeout)
+		defer cancel()
+		_, _ = s.RefreshContentSchemas(ctx, projectID, siteID)
+	}()
+}
+
+// beginCacheRefresh takes the per-site, per-cache slot and reports whether the
+// caller got it — a refresh already in flight is skipped rather than queued, which
+// is what keeps a polling page from stacking identical environment execs.
+func (s *Service) beginCacheRefresh(kind string, siteID uuid.UUID) bool {
+	_, busy := s.refreshInFlight.LoadOrStore(cacheRefreshKey(kind, siteID), true)
+	return !busy
+}
+
+// endCacheRefresh gives the slot back so the next stale read can refresh again.
+func (s *Service) endCacheRefresh(kind string, siteID uuid.UUID) {
+	s.refreshInFlight.Delete(cacheRefreshKey(kind, siteID))
+}
+
+func cacheRefreshKey(kind string, siteID uuid.UUID) string {
+	return kind + ":" + siteID.String()
 }
 
 // contentCollections loads the collections for an entry operation,

@@ -32,8 +32,15 @@ const (
 	// discoverTimeout bounds one discovery call — robots plus a handful of
 	// sitemaps, no page bodies.
 	discoverTimeout = 10 * time.Second
-	// importPassTimeout bounds one background import pass.
-	importPassTimeout = 10 * time.Minute
+	// importPassTimeout bounds one background import pass. Thirty minutes is the
+	// budget a full selection actually needs: pages are read one at a time, each
+	// bounded by importPageTimeout, and a source that asked for a crawl-delay
+	// adds up to maxCrawlDelay between reads — so 30 pages behind a slow host
+	// legitimately spend ~20 minutes, which the old ten-minute budget cut off
+	// mid-selection and then reported as nothing having happened. Kept clearly
+	// below worker.siteImportStaleAfter, the sweep that fails a row whose process
+	// died: a pass still running must never be declared dead from the outside.
+	importPassTimeout = 30 * time.Minute
 	// importPageTimeout bounds one outbound read (a page, a sitemap, a
 	// picture) so a single hanging host cannot eat the pass's budget.
 	importPageTimeout = 30 * time.Second
@@ -87,22 +94,35 @@ func (s *Service) WithImportHTTP(client importHTTP) *Service {
 // documents, and every path robots.txt disallows is dropped here so the wizard
 // never offers a page the import would refuse.
 func (s *Service) DiscoverSiteImport(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) ([]sitedom.SiteImportPage, error) {
-	if _, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID); err != nil {
+	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	if err != nil {
 		return nil, err
 	}
 	origin, err := importOrigin(rawURL)
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, discoverTimeout)
-	defer cancel()
-
-	found, err := s.discoverSource(ctx, origin)
+	discCtx, cancel := context.WithTimeout(ctx, discoverTimeout)
+	found, err := s.discoverSource(discCtx, origin)
+	cancel()
 	if err != nil {
 		return nil, err
 	}
 	if len(found) == 0 {
-		return nil, sitedom.ErrImportNothingDiscovered
+		// A source that announces no sitemap is not necessarily pageless — a
+		// JavaScript app answers its home page through the browser. The
+		// fallback is best effort: whatever it cannot do (no ready site, no
+		// environment, a failed render) reads as nothing discovered, and the
+		// wizard offers the manual page list.
+		fbCtx, fbCancel := context.WithTimeout(ctx, renderDiscoverTimeout)
+		defer fbCancel()
+		found, err = s.discoverByRender(fbCtx, site, origin)
+		if err != nil {
+			found = nil
+		}
+		if len(found) == 0 {
+			return nil, sitedom.ErrImportNothingDiscovered
+		}
 	}
 	return buildImportTree(found), nil
 }
@@ -174,7 +194,7 @@ func (s *Service) discoverSource(ctx context.Context, origin *url.URL) ([]discov
 				continue
 			}
 			seenPath[p] = true
-			out = append(out, discoveredPage{path: p, url: joinOriginURL(origin, p), title: u.title})
+			out = append(out, discoveredPage{path: p, url: sourcePageURL(origin, u.Loc, p), title: u.title})
 			if len(out) >= maxDiscoveredPages {
 				break
 			}
@@ -292,6 +312,13 @@ func (s *Service) StartSiteImport(ctx context.Context, projectID, siteID uuid.UU
 	if err != nil {
 		return nil, err
 	}
+	mode := strings.TrimSpace(in.Mode)
+	if mode == "" {
+		mode = sitedom.ImportModeContent
+	}
+	if mode != sitedom.ImportModeContent && mode != sitedom.ImportModeHTML {
+		return nil, sitedom.ErrImportModeInvalid
+	}
 	running, err := s.repo.HasRunningSiteImport(ctx, siteID)
 	if err != nil {
 		return nil, err
@@ -306,7 +333,9 @@ func (s *Service) StartSiteImport(ctx context.Context, projectID, siteID uuid.UU
 		SiteID:     site.ID,
 		SourceURL:  origin.String(),
 		Collection: strings.TrimSpace(in.Collection),
-		// Explicit status — the ledger's enum invariant, as on every insert.
+		// Explicit mode and status — the ledger's enum invariants, as on every
+		// insert: a zero value would be rejected by the CHECK, never defaulted.
+		Mode:       mode,
 		Status:     sitedom.ImportStatusPending,
 		TotalCount: len(pages),
 		Pages:      make([]sitedom.SiteImportPageResult, 0, len(pages)),
@@ -385,7 +414,10 @@ func importOrigin(raw string) (*url.URL, error) {
 // importPageList validates the selected pages against the source origin: at
 // least one, at most one pass worth, every one of them a page of that site.
 // The result keeps the caller's order — the ledger report reads like the
-// selection did.
+// selection did — and each page keeps the host it was selected with, so a
+// selection that names the site's "www." spelling is fetched from the "www."
+// spelling. Duplicates are compared by path, which is what makes one page one
+// page.
 func importPageList(origin *url.URL, raw []string) ([]string, error) {
 	seen := map[string]bool{}
 	pages := make([]string, 0, len(raw))
@@ -402,7 +434,7 @@ func importPageList(origin *url.URL, raw []string) ([]string, error) {
 			continue
 		}
 		seen[p] = true
-		pages = append(pages, joinOriginURL(origin, p))
+		pages = append(pages, sourcePageURL(origin, item, p))
 	}
 	if len(pages) == 0 {
 		return nil, fmt.Errorf("%w: no pages were selected", sitedom.ErrImportPagesInvalid)
@@ -413,9 +445,23 @@ func importPageList(origin *url.URL, raw []string) ([]string, error) {
 	return pages, nil
 }
 
-// joinOriginURL is the absolute source URL of a path.
-func joinOriginURL(origin *url.URL, p string) string {
-	return origin.Scheme + "://" + origin.Host + p
+// sourcePageURL is the absolute URL one page of the source is read from: the
+// origin's scheme, the host the source itself wrote and the normalized path.
+//
+// Keeping that host is the point. A site is commonly published under two
+// spellings of one host, and only originPath decides whether a URL belongs to the
+// site at all; once it says yes, the host the sitemap (or the user's selection)
+// carried is the URL known to answer, while the origin's spelling may be the one
+// that redirects or refuses. Rewriting the alias into the other spelling is how a
+// perfectly good page list starts failing on hosts. A URL with no host of its own
+// — a relative <loc> or a "/about" the user typed — has nothing to keep, so it
+// joins the origin exactly as it always did.
+func sourcePageURL(origin *url.URL, raw, p string) string {
+	host := origin.Host
+	if u, err := url.Parse(strings.TrimSpace(raw)); err == nil && u.Host != "" {
+		host = u.Host
+	}
+	return origin.Scheme + "://" + host + p
 }
 
 // -------------------------------------------------------------------------

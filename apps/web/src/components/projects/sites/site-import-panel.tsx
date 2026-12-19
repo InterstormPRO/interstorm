@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Globe, ListChecks } from "lucide-react";
-import { useState } from "react";
+import {
+	AlertTriangle,
+	Download,
+	Globe,
+	ListChecks,
+	RotateCcw,
+} from "lucide-react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -22,7 +28,9 @@ import {
 	discoverSiteImport,
 	SITE_IMPORT_MAX_PAGES,
 	type SiteImport,
+	type SiteImportMode,
 	type SiteImportPage,
+	type SiteImportPageResult,
 	siteImportsQueryOptions,
 	sitesKey,
 	startSiteImport,
@@ -39,6 +47,17 @@ const AUTO_COLLECTION = "__auto";
 
 function isInFlight(row: SiteImport): boolean {
 	return row.status === "pending" || row.status === "running";
+}
+
+// The pass reports a page only once it is done with it, so a running row carries no
+// "page being fetched" at all: the newest entry with no error is the last page that
+// landed, and that is the progress the panel can show without inventing one.
+function lastWrittenPage(row: SiteImport): SiteImportPageResult | null {
+	for (let i = row.pages.length - 1; i >= 0; i -= 1) {
+		const page = row.pages[i];
+		if (page && !page.error) return page;
+	}
+	return null;
 }
 
 export function SiteImportPanel({
@@ -63,6 +82,11 @@ export function SiteImportPanel({
 	const [manualMode, setManualMode] = useState(false);
 	const [manualList, setManualList] = useState("");
 	const [collection, setCollection] = useState<string>(AUTO_COLLECTION);
+	// The import mode (migration 000145): "content" migrates the pages into a
+	// collection under the starter's design, "html" lands each page as a
+	// static .html file with its scripts and localized assets — the way a
+	// page that must keep working as-is moves in.
+	const [mode, setMode] = useState<SiteImportMode>("content");
 	const [expanded, setExpanded] = useState<string | null>(null);
 
 	const collectionsQuery = useQuery(
@@ -118,7 +142,10 @@ export function SiteImportPanel({
 			startSiteImport(projectId, siteId, {
 				source_url: source.trim(),
 				pages,
-				...(collection === AUTO_COLLECTION ? {} : { collection }),
+				...(mode === "html" ? { mode } : {}),
+				...(collection === AUTO_COLLECTION || mode === "html"
+					? {}
+					: { collection }),
 			}),
 		onSuccess: () => {
 			void queryClient.invalidateQueries({
@@ -159,6 +186,8 @@ export function SiteImportPanel({
 	const startError = startMutation.error
 		? (() => {
 				switch (getApiErrorCode(startMutation.error)) {
+					case ApiErrorCode.SiteImportModeInvalid:
+						return t("sites.detail.import.errorMode");
 					case ApiErrorCode.SiteImportPagesInvalid:
 						return t("sites.detail.import.errorPages");
 					case ApiErrorCode.SiteImportInProgress:
@@ -174,6 +203,35 @@ export function SiteImportPanel({
 				}
 			})()
 		: null;
+
+	// A repeat of a failed pass is a request the panel can already make, so «Retry»
+	// only refills the wizard: source, target collection and the page list the old
+	// attempt reported. That list is kept as it is, skipped and failed pages
+	// included — they are the ones worth another try, and a fresh discovery would not
+	// necessarily offer them again.
+	const panelRef = useRef<HTMLDivElement | null>(null);
+	const retryRow = (row: SiteImport) => {
+		const urls: string[] = [];
+		for (const page of row.pages) {
+			if (page.source_url && !urls.includes(page.source_url)) {
+				urls.push(page.source_url);
+			}
+		}
+		setSource(row.source_url);
+		setCollection(row.collection || AUTO_COLLECTION);
+		setMode(row.mode ?? "content");
+		setExpanded(null);
+		if (urls.length === 0) {
+			// The pass died before it reported a single page, so there is no list to
+			// bring back — only the source, which is still the half worth refilling.
+			setTree(null);
+			setSelected(new Set());
+			return;
+		}
+		setManualMode(true);
+		setManualList(urls.join("\n"));
+		panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+	};
 
 	// Checking a catalog checks the index and the pages under it: the plan's
 	// "catalog links included, not the whole catalog" is the user's call to
@@ -205,7 +263,10 @@ export function SiteImportPanel({
 	};
 
 	return (
-		<div className="rounded-xl border border-border/60 bg-card px-5 py-4 space-y-3">
+		<div
+			ref={panelRef}
+			className="rounded-xl border border-border/60 bg-card px-5 py-4 space-y-3"
+		>
 			<p className="text-xs text-muted-foreground">
 				{t("sites.detail.import.description")}
 			</p>
@@ -342,33 +403,56 @@ export function SiteImportPanel({
 				</div>
 			)}
 
-			{/* Step 3 — where it lands and the queued pass */}
+			{/* Step 3 — how it lands, where and the queued pass */}
 			<div className="flex flex-wrap items-end gap-3">
 				<div className="space-y-1.5 min-w-48">
-					<Label htmlFor="site-import-collection">
-						{t("sites.detail.import.collectionLabel")}
+					<Label htmlFor="site-import-mode">
+						{t("sites.detail.import.modeLabel")}
 					</Label>
 					<Select
-						value={collection}
-						onValueChange={(v) => setCollection(v ?? AUTO_COLLECTION)}
+						value={mode}
+						onValueChange={(v) => setMode(v === "html" ? "html" : "content")}
 					>
-						<SelectTrigger id="site-import-collection" className="w-full">
-							<SelectValue
-								placeholder={t("sites.detail.import.collectionAuto")}
-							/>
+						<SelectTrigger id="site-import-mode" className="w-full">
+							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value={AUTO_COLLECTION}>
-								{t("sites.detail.import.collectionAuto")}
+							<SelectItem value="content">
+								{t("sites.detail.import.modeContent")}
 							</SelectItem>
-							{collections.map((item) => (
-								<SelectItem key={item.name} value={item.name}>
-									{item.name}
-								</SelectItem>
-							))}
+							<SelectItem value="html">
+								{t("sites.detail.import.modeHtml")}
+							</SelectItem>
 						</SelectContent>
 					</Select>
 				</div>
+				{mode === "content" && (
+					<div className="space-y-1.5 min-w-48">
+						<Label htmlFor="site-import-collection">
+							{t("sites.detail.import.collectionLabel")}
+						</Label>
+						<Select
+							value={collection}
+							onValueChange={(v) => setCollection(v ?? AUTO_COLLECTION)}
+						>
+							<SelectTrigger id="site-import-collection" className="w-full">
+								<SelectValue
+									placeholder={t("sites.detail.import.collectionAuto")}
+								/>
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={AUTO_COLLECTION}>
+									{t("sites.detail.import.collectionAuto")}
+								</SelectItem>
+								{collections.map((item) => (
+									<SelectItem key={item.name} value={item.name}>
+										{item.name}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+				)}
 				<div className="flex-1" />
 				<Button
 					size="sm"
@@ -397,6 +481,13 @@ export function SiteImportPanel({
 					)}
 				</Button>
 			</div>
+
+			{mode === "html" && (
+				<div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+					<AlertTriangle className="size-4 mt-0.5 shrink-0" />
+					<span>{t("sites.detail.import.htmlWarning")}</span>
+				</div>
+			)}
 
 			<div className="flex items-center justify-between gap-3">
 				<p className="text-xs text-muted-foreground">
@@ -433,82 +524,121 @@ export function SiteImportPanel({
 						{t("sites.detail.import.historyEmpty")}
 					</p>
 				)}
-				{history.map((row) => (
-					<div
-						key={row.id}
-						className="rounded-md border border-border/60 px-3 py-2"
-					>
-						<div className="flex flex-wrap items-center gap-2 text-sm">
-							<ListChecks className="size-4 text-muted-foreground" />
-							<span className="truncate">{row.source_url}</span>
-							<span className={STATUS_CLASS[row.status]}>
-								{t(`sites.detail.import.status.${row.status}`)}
-							</span>
-							<span className="text-xs text-muted-foreground">
-								{t("sites.detail.import.counts", {
-									imported: row.imported_count,
-									total: row.total_count,
-								})}
-							</span>
-							{row.collection && (
-								<span className="text-xs text-muted-foreground">
-									{row.collection}
+				{history.map((row) => {
+					const lastPage = isInFlight(row) ? lastWrittenPage(row) : null;
+					return (
+						<div
+							key={row.id}
+							className="rounded-md border border-border/60 px-3 py-2"
+						>
+							<div className="flex flex-wrap items-center gap-2 text-sm">
+								<ListChecks className="size-4 text-muted-foreground" />
+								<span className="truncate">{row.source_url}</span>
+								<span className={STATUS_CLASS[row.status]}>
+									{t(`sites.detail.import.status.${row.status}`)}
 								</span>
+								<span className="text-xs text-muted-foreground">
+									{t("sites.detail.import.counts", {
+										imported: row.imported_count,
+										total: row.total_count,
+									})}
+								</span>
+								{lastPage && (
+									<span className="text-xs text-muted-foreground truncate max-w-56">
+										{t("sites.detail.import.lastPage", {
+											page: lastPage.entry_path || lastPage.source_url,
+										})}
+									</span>
+								)}
+								{row.mode === "html" && (
+									<span className="text-xs text-muted-foreground">
+										{t("sites.detail.import.modeHtmlTag")}
+									</span>
+								)}
+								{row.collection && (
+									<span className="text-xs text-muted-foreground">
+										{row.collection}
+									</span>
+								)}
+								<span className="ml-auto text-xs text-muted-foreground">
+									{new Date(row.created_at).toLocaleString()}
+								</span>
+								{/* A failed pass is repeatable from what its own row already
+								    knows, so the history offers it: retyping an address and
+								    re-ticking forty pages is what makes a retry not happen. */}
+								{canWrite && row.status === "failed" && (
+									<Button
+										size="sm"
+										variant="ghost"
+										onClick={() => retryRow(row)}
+										disabled={!!inFlight}
+									>
+										<RotateCcw className="size-3.5 mr-1" />
+										{t("sites.detail.import.retry")}
+									</Button>
+								)}
+								{row.pages.length > 0 && (
+									<Button
+										size="sm"
+										variant="ghost"
+										onClick={() =>
+											setExpanded(expanded === row.id ? null : row.id)
+										}
+									>
+										{expanded === row.id
+											? t("sites.detail.import.hidePages")
+											: t("sites.detail.import.showPages")}
+									</Button>
+								)}
+							</div>
+							{row.error_message && (
+								<p className="mt-1 text-xs text-destructive whitespace-pre-wrap break-words">
+									{row.error_message}
+								</p>
 							)}
-							<span className="ml-auto text-xs text-muted-foreground">
-								{new Date(row.created_at).toLocaleString()}
-							</span>
-							{row.pages.length > 0 && (
-								<Button
-									size="sm"
-									variant="ghost"
-									onClick={() =>
-										setExpanded(expanded === row.id ? null : row.id)
-									}
-								>
-									{expanded === row.id
-										? t("sites.detail.import.hidePages")
-										: t("sites.detail.import.showPages")}
-								</Button>
+							{expanded === row.id && (
+								<ul className="mt-2 space-y-1">
+									{row.pages.map((page) => (
+										<li
+											key={page.source_url}
+											className="text-xs flex flex-wrap items-center gap-2"
+										>
+											<span className="truncate">
+												{page.entry_path || page.source_url}
+											</span>
+											{page.html_path && (
+												<span className="text-muted-foreground font-mono">
+													{page.html_path}
+												</span>
+											)}
+											{page.rendered && (
+												<span className="text-muted-foreground">
+													{t("sites.detail.import.pageRendered")}
+												</span>
+											)}
+											{page.images ? (
+												<span className="text-muted-foreground">
+													{t("sites.detail.import.pageImages", {
+														count: page.images,
+													})}
+												</span>
+											) : null}
+											{page.error ? (
+												<span className="text-destructive">
+													{t("sites.detail.import.pageFailed", {
+														error: page.error,
+													})}
+												</span>
+											) : page.warning ? (
+												<span className="text-amber-600">{page.warning}</span>
+											) : null}
+										</li>
+									))}
+								</ul>
 							)}
 						</div>
-						{row.error_message && (
-							<p className="mt-1 text-xs text-destructive">
-								{row.error_message}
-							</p>
-						)}
-						{expanded === row.id && (
-							<ul className="mt-2 space-y-1">
-								{row.pages.map((page) => (
-									<li
-										key={page.source_url}
-										className="text-xs flex flex-wrap items-center gap-2"
-									>
-										<span className="truncate">
-											{page.entry_path || page.source_url}
-										</span>
-										{page.images ? (
-											<span className="text-muted-foreground">
-												{t("sites.detail.import.pageImages", {
-													count: page.images,
-												})}
-											</span>
-										) : null}
-										{page.error ? (
-											<span className="text-destructive">
-												{t("sites.detail.import.pageFailed", {
-													error: page.error,
-												})}
-											</span>
-										) : page.warning ? (
-											<span className="text-amber-600">{page.warning}</span>
-										) : null}
-									</li>
-								))}
-							</ul>
-						)}
-					</div>
-				))}
+					);
+				})}
 			</div>
 		</div>
 	);

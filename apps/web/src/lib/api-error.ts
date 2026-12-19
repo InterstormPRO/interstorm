@@ -469,6 +469,23 @@ export const ApiErrorCode = {
 	// A language tag outside the BCP 47 shape, a repeated tag, more than
 	// SITE_MAX_LOCALES of them, or a default language that is not among them.
 	SiteLanguagesInvalid: "SITE_LANGUAGES_INVALID",
+	// Import mode (content vs html) — see site-import-panel.tsx.
+	SiteImportModeInvalid: "SITE_IMPORT_MODE_INVALID",
+	// Branding (theme colors, favicon, proposal) — see
+	// components/projects/sites/site-branding-panel.tsx.
+	SiteBrandingInvalid: "SITE_BRANDING_INVALID",
+	SiteFaviconInvalid: "SITE_FAVICON_INVALID",
+	SiteFaviconTooLarge: "SITE_FAVICON_TOO_LARGE",
+	SiteFaviconNotFound: "SITE_FAVICON_NOT_FOUND",
+	// The deployment has no object storage wired for site files — 503.
+	SiteStorageUnavailable: "SITE_STORAGE_UNAVAILABLE",
+	// AI documents (the agent's material library) — see
+	// components/projects/sites/site-ai-files-panel.tsx.
+	SiteAIDocumentInvalid: "SITE_AI_DOCUMENT_INVALID",
+	SiteAIDocumentTooLarge: "SITE_AI_DOCUMENT_TOO_LARGE",
+	SiteAIDocumentLimitReached: "SITE_AI_DOCUMENT_LIMIT_REACHED",
+	SiteAIDocumentNotFound: "SITE_AI_DOCUMENT_NOT_FOUND",
+	SiteAIDocumentStoreUnavailable: "SITE_AI_DOCUMENT_STORE_UNAVAILABLE",
 	// Publish pipeline (slice C) — see components/projects/sites/* deploy
 	// section and site-api.ts.
 	// The requested publish target does not exist or is not visible here.

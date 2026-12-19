@@ -1816,6 +1816,29 @@ func New(deps Deps) http.Handler {
 						// written to the row and carried into the workspace's
 						// Astro i18n config, so it sits on sites:write.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/languages", deps.Site.UpdateSiteLanguages)
+						// Branding, themes and favicon (migration 000144): the
+						// branding panel's save, the URL proposal and the icon's
+						// lifecycle. The save and the favicon writes touch the
+						// workspace (brand.mjs + auto-commit), so they sit on
+						// sites:write; the icon read is the panel's preview and
+						// rides sites:read.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/branding", deps.Site.SetSiteBranding)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/branding/propose", deps.Site.ProposeSiteBranding)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/favicon", deps.Site.UploadSiteFavicon)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/favicon/from-url", deps.Site.SetSiteFaviconFromURL)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/favicon", deps.Site.ClearSiteFavicon)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/favicon", deps.Site.GetSiteFavicon)
+						// Site AI documents (migration 000146): the materials the
+						// site's AI editing receives as conversation attachments.
+						// Uploads, deletes and the attach copy act on the site's
+						// curated set, so they sit on sites:write; the reads
+						// (list, metadata, raw bytes) follow sites:read.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/ai-documents", deps.Site.ListSiteAIDocuments)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/ai-documents", deps.Site.UploadSiteAIDocument)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/ai-documents/{docId}", deps.Site.GetSiteAIDocument)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/ai-documents/{docId}/content", deps.Site.GetSiteAIDocumentContent)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/ai-documents/{docId}", deps.Site.DeleteSiteAIDocument)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/ai-documents/{docId}/attach", deps.Site.AttachSiteDocument)
 						// The CMS content pipeline (slice B): the schema dump behind
 						// the editor's forms, the entry read/write. Refresh and save
 						// touch the workspace (bootstrap config, file write,

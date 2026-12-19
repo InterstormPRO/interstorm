@@ -145,11 +145,29 @@ type Site struct {
 	// member of Locales when that set is non-empty — the service normalises
 	// the two together.
 	DefaultLocale string
-	ErrorMessage  *string
-	CreatedBy     *uuid.UUID
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	DeletedAt     *time.Time
+	// Branding holds the site's brand colors (migration 000144) — the
+	// branding panel's source of truth: {background, surface, text, brand,
+	// brand_secondary} in "#rrggbb". The zero value is an empty set; the
+	// workspace's brand stylesheet is written to match it (brand.mjs).
+	Branding SiteBranding
+	// ThemesEnabled offers the site the auto/light/dark theme switch
+	// (migration 000144): the workspace gains a theme script and the CSS
+	// gains a dark palette derived from the brand colors. Opt-in — a site
+	// predating the migration stays without themes until the panel turns
+	// them on.
+	ThemesEnabled bool
+	// FaviconKey is the object-storage key of the canonical favicon bytes
+	// (migration 000144, the platform favicon's model): the workspace copy
+	// is what brand.mjs writes, the key is what the API serves. Nil until
+	// a favicon is set; FaviconName/FaviconMime describe the stored file.
+	FaviconKey   *string
+	FaviconName  string
+	FaviconMime  string
+	ErrorMessage *string
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	DeletedAt    *time.Time
 }
 
 // SitePublishTarget is one place a built site can be published to. The shape

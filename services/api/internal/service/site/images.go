@@ -3,10 +3,10 @@ package sitesvc
 // The site's image library (growth-plan slice J — the cherry-pick of
 // astroadmin's image library): the site's public/images directory inside its
 // workspace holds the uploaded files and a .metadata.json with their details
-// (alt, focal point, crop). Uploads travel into the environment as chunked
-// base64 appends — the kernel caps one exec argument at 128KB, so megabytes
-// of image cannot ride a single argv — and every mutation auto-commits when
-// the site has a Git repository linked, like the CMS save (decision 4).
+// (alt, focal point, crop). An upload travels into the environment as one tar
+// request into a staging file (see env_files.go), which images-write.mjs decodes,
+// and every mutation auto-commits when the site has a Git repository linked, like
+// the CMS save (decision 4).
 
 import (
 	"context"
@@ -28,14 +28,13 @@ import (
 const (
 	// siteImagesDir is the library directory, project-relative.
 	siteImagesDir = "public/images"
-	// siteImageStaging is where the upload chunks accumulate inside the
-	// environment before images-write.mjs decodes them.
-	siteImageStaging = "/tmp/paca-image-upload.b64"
+	// siteImageStagingName is the staging file's name inside the environment and
+	// siteImageStaging its full path: the tar upload lands the first, and
+	// images-write.mjs decodes the second.
+	siteImageStagingName = "paca-image-upload.b64"
+	siteImageStaging     = envScratchDir + "/" + siteImageStagingName
 	// siteImageMaxBytes caps one uploaded image (astroadmin's 10MB).
 	siteImageMaxBytes = 10 * 1024 * 1024
-	// imageChunkBytes is the base64 chunk size per exec call — comfortably
-	// under the kernel's 128KB-per-argument cap.
-	imageChunkBytes = 64 * 1024
 )
 
 // siteImageExts is the upload whitelist (astroadmin's IMAGE_EXTENSIONS).
@@ -65,9 +64,65 @@ func validateSiteImageName(name string) error {
 	return nil
 }
 
+// siteImagesCacheTTL is how long a cached library listing answers a read without
+// touching the environment. The listing is a directory walk run inside the site's
+// container, which is seconds of latency for an answer that changes only when
+// someone changes the library — and every one of those moments deletes the row, so
+// this window is about how often a site whose images nobody touched costs an exec,
+// not about how wrong an answer can get. Sixty seconds is one editor session's
+// worth of thumbnail requests.
+const siteImagesCacheTTL = 60 * time.Second
+
 // ListSiteImages reports the library: the files of public/images with their
 // size and the details stored in .metadata.json.
+//
+// The cache serves it whenever it can: a young listing is the answer without an
+// environment round trip, and an older one is still served immediately while the
+// re-list runs behind the response (refreshSiteImagesAsync). Only a library that
+// was never listed — or one a mutation just dropped — waits for its walk.
 func (s *Service) ListSiteImages(ctx context.Context, projectID, siteID uuid.UUID) ([]sitedom.SiteImage, error) {
+	cached, err := s.repo.GetSiteImagesCache(ctx, siteID)
+	if err == nil {
+		if s.now().Sub(cached.DumpedAt) > siteImagesCacheTTL {
+			s.refreshSiteImagesAsync(ctx, projectID, siteID)
+		}
+		return cached.Images, nil
+	}
+	if !errors.Is(err, sitedom.ErrSiteImagesCacheMissing) {
+		return nil, err
+	}
+	images, err := s.listSiteImages(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	// Best effort, like every other cache write here: the listing is already in
+	// hand, and failing to remember it costs the next reader an exec, not this one
+	// their answer.
+	_ = s.repo.PutSiteImagesCache(ctx, siteID, &sitedom.SiteImagesDump{Images: images, DumpedAt: s.now()})
+	return images, nil
+}
+
+// refreshSiteImagesAsync re-lists the library from a goroutine and caches what it
+// found. Same posture as the schema refresh: nobody is waiting for the result, so
+// a failure leaves the cached listing in play and the next read tries again.
+func (s *Service) refreshSiteImagesAsync(ctx context.Context, projectID, siteID uuid.UUID) {
+	if !s.beginCacheRefresh(cacheRefreshImages, siteID) {
+		return
+	}
+	go func() {
+		defer s.endCacheRefresh(cacheRefreshImages, siteID)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cacheRefreshTimeout)
+		defer cancel()
+		images, err := s.listSiteImages(ctx, projectID, siteID)
+		if err != nil {
+			return
+		}
+		_ = s.repo.PutSiteImagesCache(ctx, siteID, &sitedom.SiteImagesDump{Images: images, DumpedAt: s.now()})
+	}()
+}
+
+// listSiteImages is the uncached walk: images-list.mjs inside the environment.
+func (s *Service) listSiteImages(ctx context.Context, projectID, siteID uuid.UUID) ([]sitedom.SiteImage, error) {
 	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
 	if err != nil {
 		return nil, err
@@ -88,10 +143,19 @@ func (s *Service) ListSiteImages(ctx context.Context, projectID, siteID uuid.UUI
 	return parsed.Images, nil
 }
 
+// invalidateSiteImages drops the cached listing so the next read walks the
+// library. Every mutation calls it — the environment is the source of truth, and a
+// cache that survives an upload is how a library starts lying about a picture the
+// user just added. Best effort: a failed delete leaves a listing that the TTL
+// clears on its own.
+func (s *Service) invalidateSiteImages(ctx context.Context, siteID uuid.UUID) {
+	_ = s.repo.DeleteSiteImagesCache(ctx, siteID)
+}
+
 // UploadSiteImage lands one uploaded file into the library: the base64
-// content travels into the environment as chunked appends to a staging file,
-// then images-write.mjs decodes and writes it — and the upload auto-commits
-// like the CMS save.
+// content travels into the environment as a single staging-file upload, then
+// images-write.mjs decodes and writes it — and the upload auto-commits like the
+// CMS save.
 func (s *Service) UploadSiteImage(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.UploadSiteImageInput) (*sitedom.SiteImage, error) {
 	if err := validateSiteImageName(in.Name); err != nil {
 		return nil, err
@@ -123,10 +187,9 @@ func (s *Service) UploadSiteImage(ctx context.Context, projectID, siteID uuid.UU
 }
 
 // stageAndWriteImage is the shared write half of the image library: the raw
-// bytes travel into the environment as chunked base64 appends to a staging
-// file (the kernel caps one exec argument at 128KB), images-write.mjs decodes
-// them into public/images, and the write auto-commits when the site has a Git
-// repository linked — the same path for a manual upload and an AI generation.
+// bytes travel into the environment as one staging-file upload, images-write.mjs
+// decodes them into public/images, and the write auto-commits when the site has a
+// Git repository linked — the same path for a manual upload and an AI generation.
 func (s *Service) stageAndWriteImage(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, name string, raw []byte) (*sitedom.SiteImage, error) {
 	image, err := s.writeImage(ctx, site, env, dir, name, raw)
 	if err != nil {
@@ -145,23 +208,11 @@ func (s *Service) stageAndWriteImage(ctx context.Context, site *sitedom.Site, en
 // the repository history says "imported this site" instead of one commit per
 // file.
 func (s *Service) writeImage(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, name string, raw []byte) (*sitedom.SiteImage, error) {
-	// Chunked staging: the first append truncates, the rest append.
+	// The whole picture lands in one request: the staging file the script decodes is
+	// uploaded as a tar member rather than appended 64KB of argv at a time.
 	b64 := base64.StdEncoding.EncodeToString(raw)
-	for start := 0; start < len(b64); start += imageChunkBytes {
-		end := start + imageChunkBytes
-		if end > len(b64) {
-			end = len(b64)
-		}
-		op := ">>"
-		if start == 0 {
-			op = ">"
-		}
-		script := "printf %s " + shellQuote(b64[start:end]) + " " + op + " " + siteImageStaging
-		if _, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script}); err != nil {
-			return nil, fmt.Errorf("%w: stage image chunk: %v", sitedom.ErrContentExecFailed, err)
-		} else if exitCode != 0 {
-			return nil, fmt.Errorf("%w: stage image chunk failed (exit %d)", sitedom.ErrContentExecFailed, exitCode)
-		}
+	if err := s.uploadTar(ctx, site, env, envScratchDir, map[string][]byte{siteImageStagingName: []byte(b64)}); err != nil {
+		return nil, err
 	}
 
 	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-write.mjs", name)
@@ -179,6 +230,10 @@ func (s *Service) writeImage(ctx context.Context, site *sitedom.Site, env *envir
 	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &written); err != nil {
 		return nil, fmt.Errorf("%w: malformed write output: %v", sitedom.ErrContentExecFailed, err)
 	}
+	// The library gained a file, so the cached listing no longer describes it.
+	// This is the one funnel every picture goes through — upload, AI generation and
+	// the import pass — so invalidating here covers all three.
+	s.invalidateSiteImages(ctx, site.ID)
 	return &sitedom.SiteImage{Name: written.Name, URL: "/images/" + written.Name, Size: written.Size}, nil
 }
 
@@ -235,6 +290,10 @@ func (s *Service) UpdateSiteImageMetadata(ctx context.Context, projectID, siteID
 		image.FocalPoint = parsed.Entry.FocalPoint
 		image.Crop = parsed.Entry.Crop
 	}
+	// The library's details changed, so the cached listing is stale. Dropped before
+	// the commit: the workspace was already rewritten, so a repository refusal must
+	// not leave a cache that still reports the old alt text.
+	s.invalidateSiteImages(ctx, site.ID)
 	if site.RepositoryID != nil {
 		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
 			return nil, err
@@ -287,6 +346,9 @@ func (s *Service) DeleteSiteImage(ctx context.Context, projectID, siteID uuid.UU
 	if exitCode != 0 {
 		return mapImageScriptFailure(out)
 	}
+	// The file is gone from the workspace, so the cached listing must go with it —
+	// otherwise the library keeps offering a thumbnail that no longer exists.
+	s.invalidateSiteImages(ctx, site.ID)
 	if site.RepositoryID != nil {
 		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
 			return err

@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Globe, Sparkles } from "lucide-react";
+import { Globe, Plus, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -25,6 +27,8 @@ import {
 	createSite,
 	isReservedSiteSlug,
 	isValidSiteSlug,
+	SITE_LOCALE_PATTERN,
+	SITE_MAX_LOCALES,
 	SITE_NAME_MAX_LENGTH,
 	SITE_SLUG_MAX_LENGTH,
 	SITE_STARTERS,
@@ -59,6 +63,13 @@ export function SiteCreateDialog({
 	const [slugTouched, setSlugTouched] = useState(false);
 	const [starter, setStarter] = useState<SiteStarter>("minimal");
 	const [repositoryId, setRepositoryId] = useState<string>("");
+	// Languages and themes at creation (the same choice the detail's panels
+	// edit afterwards): Russian is the default and locked, English optional,
+	// the rest by hand; the theme switch ships on.
+	const [locales, setLocales] = useState<string[]>(["ru"]);
+	const [defaultLocale, setDefaultLocale] = useState("ru");
+	const [localeTag, setLocaleTag] = useState("");
+	const [themesEnabled, setThemesEnabled] = useState(true);
 	const { data: repositories } = useQuery(
 		gitRepositoriesQueryOptions(projectId),
 	);
@@ -69,6 +80,10 @@ export function SiteCreateDialog({
 		setSlugTouched(false);
 		setStarter("minimal");
 		setRepositoryId("");
+		setLocales(["ru"]);
+		setDefaultLocale("ru");
+		setLocaleTag("");
+		setThemesEnabled(true);
 	};
 
 	const handleClose = (v: boolean) => {
@@ -80,6 +95,32 @@ export function SiteCreateDialog({
 		setName(next);
 		if (!slugTouched) setSlug(slugifySiteName(next));
 	}
+
+	// The locale helpers mirror the languages panel's semantics: the first
+	// language is the default until another is picked, and removing the
+	// default falls back to what remains.
+	const toggleLocale = (tag: string, checked: boolean) => {
+		const next = checked ? [...locales, tag] : locales.filter((l) => l !== tag);
+		setLocales(next);
+		if (!checked && defaultLocale === tag) {
+			setDefaultLocale(next[0] ?? "");
+		}
+	};
+
+	const trimmedTag = localeTag.trim();
+	const tagTaken =
+		trimmedTag.length > 0 &&
+		locales.some((l) => l.toLowerCase() === trimmedTag.toLowerCase());
+	const tagBad = trimmedTag.length > 0 && !SITE_LOCALE_PATTERN.test(trimmedTag);
+	const atLimit = locales.length >= SITE_MAX_LOCALES;
+	const canAddTag = trimmedTag.length > 0 && !tagTaken && !tagBad && !atLimit;
+
+	const addTag = () => {
+		if (!canAddTag) return;
+		setLocales([...locales, trimmedTag]);
+		if (!defaultLocale) setDefaultLocale(trimmedTag);
+		setLocaleTag("");
+	};
 
 	// A slug is a DNS label and a host label of the instance at once: shape,
 	// length and the reserved names are all checked before the dialog submits.
@@ -103,6 +144,9 @@ export function SiteCreateDialog({
 				name: name.trim(),
 				slug,
 				starter,
+				locales,
+				default_locale: locales.length > 0 ? defaultLocale : "",
+				themes_enabled: themesEnabled,
 				...(repositoryId ? { repository_id: repositoryId } : {}),
 			}),
 		onSuccess: (site) => {
@@ -225,6 +269,129 @@ export function SiteCreateDialog({
 								</button>
 							))}
 						</div>
+					</div>
+
+					{/* Languages at creation — Russian is the default and locked,
+					    English optional, the rest by hand (the same set and
+					    validation the detail's languages panel uses). */}
+					<div className="space-y-1.5">
+						<Label>{t("sites.createDialog.languagesLabel")}</Label>
+						<div className="space-y-1">
+							<label className="flex items-center gap-2 text-xs">
+								<Checkbox
+									checked
+									disabled
+									aria-label={t("sites.createDialog.localeRuLocked")}
+								/>
+								{t("sites.createDialog.localeRu")}
+							</label>
+							<label className="flex items-center gap-2 text-xs">
+								<Checkbox
+									checked={locales.includes("en")}
+									onCheckedChange={(checked) =>
+										toggleLocale("en", checked === true)
+									}
+								/>
+								{t("sites.createDialog.localeEn")}
+							</label>
+							{locales
+								.filter((l) => l !== "ru" && l !== "en")
+								.map((locale) => (
+									<span
+										key={locale}
+										className="flex items-center gap-2 text-xs"
+									>
+										<Badge variant="outline" className="gap-1 pr-1">
+											{locale}
+											<button
+												type="button"
+												aria-label={t("sites.createDialog.localeRemove", {
+													locale,
+												})}
+												onClick={() => toggleLocale(locale, false)}
+												className="rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+											>
+												<X className="size-3" />
+											</button>
+										</Badge>
+									</span>
+								))}
+						</div>
+						<div className="flex flex-wrap items-center gap-2">
+							<div className="flex-1 min-w-40">
+								<Input
+									value={localeTag}
+									onChange={(e) => setLocaleTag(e.target.value)}
+									onKeyDown={(e) => {
+										if (e.key === "Enter") {
+											e.preventDefault();
+											addTag();
+										}
+									}}
+									placeholder={t("sites.createDialog.localeAddPlaceholder")}
+									disabled={atLimit}
+									aria-invalid={tagBad || tagTaken}
+									className="h-8 text-xs"
+								/>
+							</div>
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={addTag}
+								disabled={!canAddTag}
+							>
+								<Plus className="size-4 mr-1.5" />
+								{t("sites.createDialog.localeAdd")}
+							</Button>
+						</div>
+						{(tagBad || tagTaken || atLimit) && (
+							<p className="text-xs text-destructive">
+								{tagBad
+									? t("sites.detail.languages.tagInvalid")
+									: tagTaken
+										? t("sites.detail.languages.tagDuplicate")
+										: t("sites.detail.languages.tagLimit", {
+												max: SITE_MAX_LOCALES,
+											})}
+							</p>
+						)}
+						{locales.length > 1 && (
+							<Select
+								value={defaultLocale}
+								onValueChange={(value) => setDefaultLocale(String(value))}
+							>
+								<SelectTrigger className="h-8 text-xs">
+									<SelectValue
+										placeholder={t("sites.createDialog.localeDefaultLabel")}
+									/>
+								</SelectTrigger>
+								<SelectContent>
+									{locales.map((locale) => (
+										<SelectItem key={locale} value={locale}>
+											{locale}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						)}
+					</div>
+
+					{/* Themes at creation — the auto/light/dark switch ships
+					    on; the branding panel can turn it off later. */}
+					<div className="flex items-center justify-between gap-3">
+						<div className="min-w-0">
+							<Label htmlFor="site-create-themes" className="text-xs">
+								{t("sites.createDialog.themesLabel")}
+							</Label>
+							<p className="text-xs text-muted-foreground mt-0.5">
+								{t("sites.createDialog.themesHint")}
+							</p>
+						</div>
+						<Checkbox
+							id="site-create-themes"
+							checked={themesEnabled}
+							onCheckedChange={(checked) => setThemesEnabled(checked === true)}
+						/>
 					</div>
 
 					<div className="space-y-1.5">

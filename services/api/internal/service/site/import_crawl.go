@@ -296,6 +296,28 @@ func waitCrawlDelay(ctx context.Context, delay time.Duration) {
 	}
 }
 
+// siteHostKey is the spelling one host is compared under: lowercase, without a
+// trailing dot (the absolute form DNS itself carries, and a sitemap sometimes
+// repeats) and without a leading "www." — the one alias a site publishes twice
+// while being the same site. Stripping a prefix rather than matching a suffix is
+// what keeps this an equality test: "interstorm.ru.evil.example" reduces to
+// itself, not to "interstorm.ru", so it stays off-origin.
+//
+// A port is part of the key, because url.URL.Host carries it: a sitemap that
+// points at another port is a different server, and the import does not get to
+// assume otherwise.
+func siteHostKey(host string) string {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	return strings.TrimPrefix(host, "www.")
+}
+
+// sameSiteHost reports whether two host:port spellings name the same site, which
+// for a page import means: identical once the www alias and a trailing dot are
+// dropped.
+func sameSiteHost(a, b string) bool {
+	return siteHostKey(a) == siteHostKey(b)
+}
+
 // originPath normalizes a discovered <loc> into the tree's key: the URL path
 // without a query or fragment, no trailing slash, "" for the site root. A path
 // is what the wizard compares, what robots.txt rules are matched against and
@@ -304,13 +326,15 @@ func waitCrawlDelay(ctx context.Context, delay time.Duration) {
 // crawls the site the user pointed at, never the whole web through it. Only the
 // host decides that: a sitemap that spells its own origin with the other scheme
 // is still this site, and every URL the import builds is rebuilt on the origin's
-// scheme anyway.
+// scheme anyway. The host comparison is sameSiteHost, so a site whose sitemap
+// lives on www while the user typed the bare domain (or the other way round) is
+// still one site rather than an import that announces no pages at all.
 func originPath(raw string, origin *url.URL) (string, bool) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return "", false
 	}
-	if u.Host != "" && !strings.EqualFold(u.Host, origin.Host) {
+	if u.Host != "" && !sameSiteHost(u.Host, origin.Host) {
 		return "", false
 	}
 	p := strings.TrimSuffix(u.Path, "/")

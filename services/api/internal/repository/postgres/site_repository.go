@@ -61,11 +61,25 @@ type siteRecord struct {
 	// is a real state — a single-language site.
 	Locales       json.RawMessage `db:"locales"`
 	DefaultLocale string          `db:"default_locale"`
-	ErrorMessage  *string         `db:"error_message"`
-	CreatedBy     *string         `db:"created_by"`
-	CreatedAt     time.Time       `db:"created_at"`
-	UpdatedAt     time.Time       `db:"updated_at"`
-	DeletedAt     *time.Time      `db:"deleted_at"`
+	// Branding (migration 000144): the site's brand colors as JSONB —
+	// {background, surface, text, brand, brand_secondary}, '{}' when none
+	// were set. NOT NULL, so an unparsed column degrades to the empty set
+	// rather than failing the read.
+	Branding json.RawMessage `db:"branding"`
+	// ThemesEnabled (migration 000144) offers the site the auto/light/dark
+	// switch; opt-in, FALSE by default.
+	ThemesEnabled bool `db:"themes_enabled"`
+	// Favicon (migration 000144): the object-storage key of the canonical
+	// favicon bytes plus its name and MIME type. All nil/empty until a
+	// favicon is set — the workspace copy is what brand.mjs writes.
+	FaviconKey   *string    `db:"favicon_key"`
+	FaviconName  string     `db:"favicon_name"`
+	FaviconMime  string     `db:"favicon_mime"`
+	ErrorMessage *string    `db:"error_message"`
+	CreatedBy    *string    `db:"created_by"`
+	CreatedAt    time.Time  `db:"created_at"`
+	UpdatedAt    time.Time  `db:"updated_at"`
+	DeletedAt    *time.Time `db:"deleted_at"`
 }
 
 type sitePublishTargetRecord struct {
@@ -100,10 +114,14 @@ type siteDeployRecord struct {
 // 000139). Pages is the per-page report as JSONB — the shape the wizard
 // renders while the pass runs.
 type siteImportRecord struct {
-	ID            string          `db:"id"`
-	SiteID        string          `db:"site_id"`
-	SourceURL     string          `db:"source_url"`
-	Collection    string          `db:"collection"`
+	ID         string `db:"id"`
+	SiteID     string `db:"site_id"`
+	SourceURL  string `db:"source_url"`
+	Collection string `db:"collection"`
+	// Mode (migration 000145) is the import kind — 'content' (the original
+	// behaviour) or 'html' (raw pages with their scripts). Mirrors the
+	// CHECK constraint; every INSERT passes it explicitly.
+	Mode          string          `db:"mode"`
 	Status        string          `db:"status"`
 	TotalCount    int             `db:"total_count"`
 	ImportedCount int             `db:"imported_count"`
@@ -136,13 +154,14 @@ const siteCols = `id, project_id, name, slug, starter, clone_from_site_id, repos
 	ingest_node_id, lead_automation_id, lead_sealed_token,
 	lead_project_id, lead_tags, lead_assignee_id,
 	locales, default_locale,
+	branding, themes_enabled, favicon_key, favicon_name, favicon_mime,
 	error_message, created_by, created_at, updated_at, deleted_at`
 
 const sitePublishTargetCols = `id, project_id, name, kind, config, secret, created_by, created_at, updated_at, deleted_at`
 
 const siteDeployCols = `id, site_id, target_id, commit_sha, rollback_of, status, error_message, created_by, created_at, updated_at`
 
-const siteImportCols = `id, site_id, source_url, collection, status, total_count, imported_count, pages,
+const siteImportCols = `id, site_id, source_url, collection, mode, status, total_count, imported_count, pages,
 	error_message, created_by, created_at, updated_at`
 
 // -------------------------------------------------------------------------
@@ -269,13 +288,15 @@ func (r *SiteRepository) CreateSite(ctx context.Context, s *sitedom.Site) error 
 		  ingest_node_id, lead_automation_id, lead_sealed_token,
 		  lead_project_id, lead_tags, lead_assignee_id,
 		  locales, default_locale,
+		  branding, themes_enabled, favicon_key, favicon_name, favicon_mime,
 		  error_message, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)`,
 		rec.ID, rec.ProjectID, rec.Name, rec.Slug, rec.Starter, rec.CloneFromSiteID, rec.RepositoryID, rec.EnvironmentID, rec.Status,
 		rec.HostingMode, rec.Domain, rec.PublicURL, rec.AutoDeploy,
 		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken,
 		rec.LeadProjectID, rec.LeadTags, rec.LeadAssigneeID,
 		rec.Locales, rec.DefaultLocale,
+		string(rec.Branding), rec.ThemesEnabled, rec.FaviconKey, rec.FaviconName, rec.FaviconMime,
 		rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
 	)
 	if err != nil {
@@ -296,6 +317,7 @@ func (r *SiteRepository) UpdateSite(ctx context.Context, s *sitedom.Site) error 
 		  ingest_node_id = $11, lead_automation_id = $12, lead_sealed_token = $13,
 		  lead_project_id = $16, lead_tags = $17, lead_assignee_id = $18,
 		  locales = $19, default_locale = $20,
+		  branding = $21::jsonb, themes_enabled = $22, favicon_key = $23, favicon_name = $24, favicon_mime = $25,
 		  error_message = $14, updated_at = NOW()
 		WHERE id = $1 AND deleted_at IS NULL`,
 		rec.ID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID,
@@ -303,6 +325,7 @@ func (r *SiteRepository) UpdateSite(ctx context.Context, s *sitedom.Site) error 
 		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage,
 		rec.AutoDeploy, rec.LeadProjectID, rec.LeadTags, rec.LeadAssigneeID,
 		rec.Locales, rec.DefaultLocale,
+		string(rec.Branding), rec.ThemesEnabled, rec.FaviconKey, rec.FaviconName, rec.FaviconMime,
 	)
 	return err
 }
@@ -574,9 +597,9 @@ func (r *SiteRepository) UpdateDeployStatus(ctx context.Context, id uuid.UUID, s
 func (r *SiteRepository) CreateSiteImport(ctx context.Context, imp *sitedom.SiteImport) error {
 	rec := siteImportToRecord(imp)
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO site_imports (id, site_id, source_url, collection, status, total_count, imported_count, pages, error_message, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-		rec.ID, rec.SiteID, rec.SourceURL, rec.Collection, rec.Status, rec.TotalCount, rec.ImportedCount, rec.Pages, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
+		INSERT INTO site_imports (id, site_id, source_url, collection, mode, status, total_count, imported_count, pages, error_message, created_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+		rec.ID, rec.SiteID, rec.SourceURL, rec.Collection, rec.Mode, rec.Status, rec.TotalCount, rec.ImportedCount, rec.Pages, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
 	)
 	return err
 }
@@ -639,6 +662,26 @@ func (r *SiteRepository) HasRunningSiteImport(ctx context.Context, siteID uuid.U
 	return count > 0, nil
 }
 
+// FailStaleSiteImports settles the import rows no live pass will finish —
+// see sitedom.SiteImportRepository's own doc comment on the method for why
+// only a sweep can do this. Bounded by updated_at rather than created_at: a
+// pass writes the row after every page, so a working import keeps pushing its
+// own deadline out, and one that stopped moving is one that stopped existing.
+// Rows already terminal are untouched by construction (the status filter), so
+// this is safe to run on every tick.
+func (r *SiteRepository) FailStaleSiteImports(ctx context.Context, updatedBefore time.Time, message string) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE site_imports
+		SET status = $3, error_message = $4, updated_at = NOW()
+		WHERE status = ANY($1) AND updated_at < $2
+	`, []string{sitedom.ImportStatusPending, sitedom.ImportStatusRunning}, updatedBefore,
+		sitedom.ImportStatusFailed, message)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // -------------------------------------------------------------------------
 // record <-> domain
 // -------------------------------------------------------------------------
@@ -666,6 +709,11 @@ func siteFromRecord(rec siteRecord) *sitedom.Site {
 		LeadAssigneeID:   parseUUIDPtr(rec.LeadAssigneeID),
 		Locales:          localesFromJSON(rec.Locales),
 		DefaultLocale:    rec.DefaultLocale,
+		Branding:         brandingFromJSON(rec.Branding),
+		ThemesEnabled:    rec.ThemesEnabled,
+		FaviconKey:       rec.FaviconKey,
+		FaviconName:      rec.FaviconName,
+		FaviconMime:      rec.FaviconMime,
 		ErrorMessage:     rec.ErrorMessage,
 		CreatedBy:        parseUUIDPtr(rec.CreatedBy),
 		CreatedAt:        rec.CreatedAt,
@@ -697,6 +745,11 @@ func siteToRecord(s *sitedom.Site) siteRecord {
 		LeadAssigneeID:   uuidPtrString(s.LeadAssigneeID),
 		Locales:          localesJSON(s.Locales),
 		DefaultLocale:    s.DefaultLocale,
+		Branding:         brandingJSON(s.Branding),
+		ThemesEnabled:    s.ThemesEnabled,
+		FaviconKey:       s.FaviconKey,
+		FaviconName:      s.FaviconName,
+		FaviconMime:      s.FaviconMime,
 		ErrorMessage:     s.ErrorMessage,
 		CreatedBy:        uuidPtrString(s.CreatedBy),
 		CreatedAt:        s.CreatedAt,
@@ -768,6 +821,30 @@ func localesFromJSON(raw json.RawMessage) []string {
 		return nil
 	}
 	return locales
+}
+
+// brandingJSON marshals the site's brand colors into its JSONB column. Like
+// locales the column is NOT NULL, so the empty set travels as {} rather than
+// a NULL — the service only ever writes validated "#rrggbb" values.
+func brandingJSON(b sitedom.SiteBranding) json.RawMessage {
+	raw, err := json.Marshal(b)
+	if err != nil || len(raw) == 0 || string(raw) == "null" {
+		return json.RawMessage("{}")
+	}
+	return json.RawMessage(raw)
+}
+
+// brandingFromJSON reverses brandingJSON; a NULL or unparsable column reads
+// as the empty set, which is what every pre-000144 row is.
+func brandingFromJSON(raw json.RawMessage) sitedom.SiteBranding {
+	var branding sitedom.SiteBranding
+	if len(raw) == 0 {
+		return branding
+	}
+	if err := json.Unmarshal(raw, &branding); err != nil {
+		return sitedom.SiteBranding{}
+	}
+	return branding
 }
 
 func sitePublishTargetFromRecord(rec sitePublishTargetRecord) *sitedom.SitePublishTarget {
@@ -851,6 +928,7 @@ func siteImportFromRecord(rec siteImportRecord) *sitedom.SiteImport {
 		SiteID:        mustParseUUID(rec.SiteID),
 		SourceURL:     rec.SourceURL,
 		Collection:    rec.Collection,
+		Mode:          rec.Mode,
 		Status:        rec.Status,
 		TotalCount:    rec.TotalCount,
 		ImportedCount: rec.ImportedCount,
@@ -874,6 +952,7 @@ func siteImportToRecord(imp *sitedom.SiteImport) siteImportRecord {
 		SiteID:        imp.SiteID.String(),
 		SourceURL:     imp.SourceURL,
 		Collection:    imp.Collection,
+		Mode:          imp.Mode,
 		Status:        imp.Status,
 		TotalCount:    imp.TotalCount,
 		ImportedCount: imp.ImportedCount,

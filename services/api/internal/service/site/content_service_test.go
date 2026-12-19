@@ -1,10 +1,13 @@
 package sitesvc
 
 import (
+	"archive/tar"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,6 +29,18 @@ type fakeContentEnvs struct {
 	env       *environmentdom.Environment
 	responses map[string]func(script string) (string, int, error)
 	execs     []string
+	// copies records every file upload: its destination directory and the archive
+	// members' names and bytes, so a test can assert what landed where.
+	copies []envFileCopy
+	// mu guards execs and copies: the stale-while-revalidate refreshes exec from a
+	// goroutine the test only watches, so the log needs locking to stay readable.
+	mu sync.Mutex
+}
+
+// envFileCopy is one recorded CopyToEnvironment call.
+type envFileCopy struct {
+	dest  string
+	files map[string][]byte
 }
 
 func (f *fakeContentEnvs) GetEnvironment(context.Context, uuid.UUID, uuid.UUID) (*environmentdom.Environment, error) {
@@ -44,13 +59,104 @@ func (f *fakeContentEnvs) ExecInEnvironment(_ context.Context, _ uuid.UUID, _ uu
 	if len(cmd) >= 3 {
 		script = cmd[2]
 	}
+	f.mu.Lock()
 	f.execs = append(f.execs, script)
+	f.mu.Unlock()
 	for marker, respond := range f.responses {
 		if strings.Contains(script, marker) {
 			return respond(script)
 		}
 	}
 	return "", 0, nil
+}
+
+// snapshot copies the recorded command lines, so a test can count them while a
+// background refresh keeps appending.
+func (f *fakeContentEnvs) snapshot() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.execs...)
+}
+
+// execTotal reports how many execs ran so far.
+func (f *fakeContentEnvs) execTotal() int { return len(f.snapshot()) }
+
+// CopyToEnvironment unpacks the archive the service streamed and records what
+// landed, which is how a test sees a payload that never went through exec.
+func (f *fakeContentEnvs) CopyToEnvironment(_ context.Context, _ uuid.UUID, _ uuid.UUID, destPath string, tarStream io.Reader) error {
+	files, err := readTarUpload(tarStream)
+	if err != nil {
+		return err
+	}
+	f.mu.Lock()
+	f.copies = append(f.copies, envFileCopy{dest: destPath, files: files})
+	f.mu.Unlock()
+	return nil
+}
+
+// readTarUpload unpacks an upload the way the sandbox backend would, so a test
+// asserts on the members that arrived instead of on a tar blob.
+func readTarUpload(tarStream io.Reader) (map[string][]byte, error) {
+	files := map[string][]byte{}
+	tr := tar.NewReader(tarStream)
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return files, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		body, err := io.ReadAll(tr)
+		if err != nil {
+			return nil, err
+		}
+		files[hdr.Name] = body
+	}
+}
+
+// copySnapshot copies the recorded uploads.
+func (f *fakeContentEnvs) copySnapshot() []envFileCopy {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]envFileCopy, 0, len(f.copies))
+	for _, c := range f.copies {
+		d := make(map[string][]byte, len(c.files))
+		for name, body := range c.files {
+			d[name] = body
+		}
+		out = append(out, envFileCopy{dest: c.dest, files: d})
+	}
+	return out
+}
+
+// copyTotal reports how many uploads arrived.
+func (f *fakeContentEnvs) copyTotal() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.copies)
+}
+
+// waitExecs blocks until the fake has seen want invocations carrying marker, or
+// fails the test — how a test observes a background refresh it cannot join.
+func (f *fakeContentEnvs) waitExecs(t *testing.T, marker string, want int) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		n := 0
+		for _, script := range f.snapshot() {
+			if strings.Contains(script, marker) {
+				n++
+			}
+		}
+		if n >= want {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("waited for %d exec(s) of %q, saw %d", want, marker, n)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func (f *fakeContentEnvs) ListFolders(context.Context, uuid.UUID, uuid.UUID, environmentdom.FolderFilter, *string, int) ([]*environmentdom.EnvironmentFolder, bool, int64, error) {
@@ -239,8 +345,11 @@ func TestListContentCollectionsCacheHitDoesNotExec(t *testing.T) {
 
 // Content files change outside the CMS too — an agent's «Edit with AI» turn,
 // a git operation in the environment, the import pass — so a cache past
-// contentSchemaTTL is re-dumped instead of answering with the stale list.
-func TestListContentCollectionsRedumpsStaleCache(t *testing.T) {
+// contentSchemaTTL is re-dumped. Stale-while-revalidate decides how: the reader
+// gets the answer it already has and the dump runs behind the response, because
+// waiting for an exec is exactly what turned opening the CMS into a multi-second
+// paint.
+func TestListContentCollectionsServesStaleCacheAndRefreshesBehind(t *testing.T) {
 	envs := &fakeContentEnvs{
 		env: runningEnv(),
 		responses: map[string]func(string) (string, int, error){
@@ -263,11 +372,84 @@ func TestListContentCollectionsRedumpsStaleCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListContentCollections: %v", err)
 	}
-	if len(collections) != 2 {
-		t.Fatalf("a stale cache must be re-dumped, got %+v", collections)
+	// The response carries the stale dump — one collection, not the fresh two.
+	if len(collections) != 1 || collections[0].Name != "posts" {
+		t.Fatalf("a stale cache must be served as it is, got %+v", collections)
 	}
-	if len(envs.execs) != 1 {
-		t.Fatalf("expected one dump exec, got %d", len(envs.execs))
+	// And the re-dump runs on its own: once it lands, the row describes the
+	// workspace again.
+	envs.waitExecs(t, "dump.mjs", 1)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		cached := repo.schemaSnapshot(site.ID)
+		if cached != nil && len(cached.Collections) == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the background refresh never rewrote the cache: %+v", cached)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := envs.execTotal(); got != 1 {
+		t.Fatalf("expected exactly one dump exec, got %d", got)
+	}
+}
+
+// Several reads of one stale cache mean one re-dump, not one per reader: the
+// refresh is a property of the cache, and N concurrent dumps of the same
+// workspace cost N exec slots to produce the same row.
+func TestListContentCollectionsRunsOneBackgroundRefresh(t *testing.T) {
+	gated := &gatedEnvs{
+		inner: &fakeContentEnvs{
+			env: runningEnv(),
+			responses: map[string]func(string) (string, int, error){
+				"dump.mjs": func(string) (string, int, error) {
+					return contentDumpJSON("posts", "pages"), 0, nil
+				},
+			},
+		},
+		enter:   make(chan struct{}),
+		unblock: make(chan struct{}),
+	}
+	svc, repo, site := contentReadySite(t, gated)
+	if err := repo.PutContentSchema(context.Background(), site.ID, &sitedom.ContentSchemaDump{
+		Collections: []sitedom.ContentCollection{{Name: "posts", Schema: json.RawMessage(`{}`), EntryPaths: []string{}}},
+		DumpedAt:    timeNow(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	svc.now = func() time.Time { return timeNow().Add(contentSchemaTTL + time.Minute) }
+
+	for i := 0; i < 3; i++ {
+		collections, err := svc.ListContentCollections(context.Background(), site.ProjectID, site.ID)
+		if err != nil {
+			t.Fatalf("ListContentCollections: %v", err)
+		}
+		if len(collections) != 1 {
+			t.Fatalf("read %d: expected the stale dump, got %+v", i, collections)
+		}
+	}
+	select {
+	case <-gated.enter:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the background refresh never reached the environment")
+	}
+	close(gated.unblock)
+
+	// The single parked exec woke up and finished; no second dump joined it.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		cached := repo.schemaSnapshot(site.ID)
+		if cached != nil && len(cached.Collections) == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the refresh never landed: %+v", cached)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := gated.inner.execTotal(); got != 1 {
+		t.Fatalf("expected one dump for three stale reads, got %d", got)
 	}
 }
 

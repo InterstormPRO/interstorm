@@ -1009,7 +1009,10 @@ func New(cfg *config.Config) (*App, error) {
 	// push) using the Git credential minter and the repository store above.
 	siteRepo := pgRepo.NewSiteRepository(db)
 	siteProvisioner := sitesvc.NewProvisioner(siteRepo, environmentService, gitService, gitRepoStore, log).
-		WithPublisher(publisher)
+		WithPublisher(publisher).
+		// The branding pass (migration 000144) reads the favicon's canonical
+		// bytes from the same store the request-path service uses.
+		WithSiteFiles(storageClient, cfg.Storage.Bucket)
 	siteProvisioningWorker := worker.NewSiteProvisioningWorker(siteRepo, siteProvisioner, log)
 	// The request-path service behind /sites: CreateSite writes the row and
 	// queues the environment through environmentService; the worker above
@@ -1042,7 +1045,13 @@ func New(cfg *config.Config) (*App, error) {
 		// SSH web-server wizard (slice F, variant B): fingerprints the
 		// web server on an ssh publish target, writes the domain's vhost
 		// and attempts the ACME certificate.
-		WithSSHWebServer(platformwebserver.New(nil))
+		WithSSHWebServer(platformwebserver.New(nil)).
+		// The site's canonical files (migrations 000144/000146): the favicon
+		// and the AI-materials documents live under 'sites/<siteID>/...' in
+		// the same object store attachments use, and a document's text is
+		// read by the same extractor a conversation upload runs through.
+		WithSiteFiles(storageClient, cfg.Storage.Bucket).
+		WithSiteDocuments(uploadExtractor, attachmentService)
 	// Auto-deploy (slice G): the Git router's push events trigger the
 	// site service's auto-deploy for the site behind the pushed repository
 	// — best-effort; errors only log, the router's agent routing never

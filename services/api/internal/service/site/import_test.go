@@ -281,6 +281,111 @@ func TestImportPageListKeepsTheSelectionHonest(t *testing.T) {
 	}
 }
 
+// TestImportPageListKeepsTheAliasHost is the other half of the fix: a manual
+// selection that spells the site with "www." while the source box says the bare
+// domain is accepted, and the page is then read from the "www." URL the user
+// wrote — the one that answers — not rewritten onto the origin's spelling.
+func TestImportPageListKeepsTheAliasHost(t *testing.T) {
+	origin := &url.URL{Scheme: "https", Host: "interstorm.ru"}
+
+	pages, err := importPageList(origin, []string{
+		"https://www.interstorm.ru/about",
+		"/blog",
+		"https://www.interstorm.ru/",
+	})
+	if err != nil {
+		t.Fatalf("page list: %v", err)
+	}
+	want := []string{
+		"https://www.interstorm.ru/about",
+		"https://interstorm.ru/blog",
+		"https://www.interstorm.ru",
+	}
+	if len(pages) != len(want) {
+		t.Fatalf("pages = %v, want %v", pages, want)
+	}
+	for i := range want {
+		if pages[i] != want[i] {
+			t.Fatalf("pages = %v, want %v", pages, want)
+		}
+	}
+
+	// The alias is not a wildcard: a name that only ends with the site's own is a
+	// different server, and the selection is refused as a whole.
+	for _, bad := range []string{
+		"https://interstorm.ru.evil.example/about",
+		"https://www.interstorm.ru.evil.example/about",
+		"https://www.evil.example/about",
+	} {
+		if _, err := importPageList(origin, []string{bad}); !errors.Is(err, sitedom.ErrImportPagesInvalid) {
+			t.Errorf("importPageList(%q) = %v, want ErrImportPagesInvalid", bad, err)
+		}
+	}
+
+	// Two spellings of one page are one page: the first spelling survives.
+	both, err := importPageList(origin, []string{"/legal", "https://www.interstorm.ru/legal"})
+	if err != nil {
+		t.Fatalf("page list: %v", err)
+	}
+	if len(both) != 1 || both[0] != "https://interstorm.ru/legal" {
+		t.Fatalf("pages = %v, want the single first spelling", both)
+	}
+}
+
+// TestSourcePageURLKeepsTheWrittenHost pins the builder both the discovery walk
+// and the selection share: origin scheme, written host, normalized path.
+func TestSourcePageURLKeepsTheWrittenHost(t *testing.T) {
+	origin := &url.URL{Scheme: "https", Host: "example.com"}
+	cases := []struct {
+		raw, p, want string
+	}{
+		{"https://www.example.com/sitemap-1.xml", "/sitemap-1.xml", "https://www.example.com/sitemap-1.xml"},
+		{"https://example.com/a", "/a", "https://example.com/a"},
+		{"/a", "/a", "https://example.com/a"},
+		{"plain.html", "/plain.html", "https://example.com/plain.html"},
+		// The other scheme is not kept: the origin's spelling is the one the user
+		// asked the import to speak.
+		{"http://www.example.com/a", "/a", "https://www.example.com/a"},
+	}
+	for _, c := range cases {
+		if got := sourcePageURL(origin, c.raw, c.p); got != c.want {
+			t.Errorf("sourcePageURL(%q, %q) = %q, want %q", c.raw, c.p, got, c.want)
+		}
+	}
+}
+
+// TestResolveOriginURLAcceptsTheAliasHost: the pictures of a www page are written
+// with www, and refusing them there would leave the imported entry linking at
+// the source instead of landing them in the library.
+func TestResolveOriginURLAcceptsTheAliasHost(t *testing.T) {
+	origin := &url.URL{Scheme: "https", Host: "example.com"}
+	accepted := []struct {
+		ref, want string
+	}{
+		{"https://www.example.com/i/logo.png", "https://www.example.com/i/logo.png"},
+		{"https://example.com/i/logo.png", "https://example.com/i/logo.png"},
+		{"/i/logo.png", "https://example.com/i/logo.png"},
+		{"http://www.example.com/i/a.png", "https://www.example.com/i/a.png"},
+	}
+	for _, c := range accepted {
+		got, ok := resolveOriginURL(origin, c.ref)
+		if !ok || got != c.want {
+			t.Errorf("resolveOriginURL(%q) = %q,%v, want %q,true", c.ref, got, ok, c.want)
+		}
+	}
+	for _, ref := range []string{
+		"https://cdn.example/i.png",
+		"https://example.com.evil.example/i.png",
+		"//cdn.example/i.png",
+		"javascript:i.png",
+		"data:image/png;base64,AAA",
+	} {
+		if got, ok := resolveOriginURL(origin, ref); ok {
+			t.Errorf("resolveOriginURL(%q) = %q,true, want refused", ref, got)
+		}
+	}
+}
+
 // -------------------------------------------------------------------------
 // The ledger
 // -------------------------------------------------------------------------
@@ -345,6 +450,12 @@ func (g *gatedEnvs) ExecInEnvironment(ctx context.Context, projectID, envID uuid
 		return "", 0, ctx.Err()
 	}
 	return g.inner.ExecInEnvironment(ctx, projectID, envID, cmd)
+}
+
+// CopyToEnvironment is not gated: the pass parks on its first exec, and a file
+// upload is not the step any test here needs to hold still.
+func (g *gatedEnvs) CopyToEnvironment(ctx context.Context, projectID, envID uuid.UUID, destPath string, tarStream io.Reader) error {
+	return g.inner.CopyToEnvironment(ctx, projectID, envID, destPath, tarStream)
 }
 
 func TestStartSiteImportQueuesThePassAndGuardsTheSite(t *testing.T) {
@@ -547,6 +658,47 @@ func TestExecuteImportWritesOneEntryPerPage(t *testing.T) {
 	// No repository is linked: the pass must not try to push.
 	if got := execCount(envs, "git push"); got != 0 {
 		t.Errorf("git pushes = %d, want none without a repository", got)
+	}
+}
+
+// TestExecuteImportStagesPayloadsAsUploads pins the transport a page needs: the
+// markdown body and the picture each land as one uploaded file, and no exec argument
+// carries page prose — which is what made a long article take dozens of round trips.
+func TestExecuteImportStagesPayloadsAsUploads(t *testing.T) {
+	src := newImportSource(t)
+	src.serveAbout()
+	envs := importEnvs(importDumpJSON("posts", importTitleSchema, "src/content/posts/first.json"))
+	svc, _, site := importReadyService(t, envs)
+	imp := &sitedom.SiteImport{ID: uuid.New(), SiteID: site.ID, SourceURL: src.URL, Status: sitedom.ImportStatusRunning}
+
+	if err := svc.executeImport(context.Background(), site, imp, []string{src.URL + "/about"}); err != nil {
+		t.Fatalf("pass: %v", err)
+	}
+	copies := envs.copySnapshot()
+	// Two files travel: the page's body and the picture's base64 staging file.
+	if len(copies) != 2 {
+		t.Fatalf("uploads = %d, want 2: %s", len(copies), copySummary(copies))
+	}
+	var body []byte
+	for _, c := range copies {
+		if c.dest != envScratchDir {
+			t.Fatalf("upload destination = %q, want %q: %s", c.dest, envScratchDir, copySummary(copies))
+		}
+		if b, ok := c.files[importBodyStagingName]; ok {
+			body = b
+		}
+	}
+	if body == nil {
+		t.Fatalf("the page body never landed as %s: %s", importBodyStagingName, copySummary(copies))
+	}
+	// Prose is uploaded as itself — no base64 layer, no decode exec.
+	if !strings.Contains(string(body), "About the company") {
+		t.Fatalf("staged body = %q", body)
+	}
+	for _, script := range envs.snapshot() {
+		if strings.Contains(script, "About the company") {
+			t.Fatalf("page prose rode an exec argument: %q", script)
+		}
 	}
 }
 

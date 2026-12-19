@@ -873,6 +873,17 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusNotFound, apierr.CodeSiteFaviconNotFound
 	case errors.Is(err, sitedom.ErrSiteStorageUnavailable):
 		return http.StatusServiceUnavailable, apierr.CodeSiteStorageUnavailable
+	// --- Site fonts (the branding panel's typography section) --------------------
+	case errors.Is(err, sitedom.ErrSiteFontInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteFontInvalid
+	case errors.Is(err, sitedom.ErrSiteFontTooLarge):
+		return http.StatusBadRequest, apierr.CodeSiteFontTooLarge
+	case errors.Is(err, sitedom.ErrSiteFontLimit):
+		return http.StatusBadRequest, apierr.CodeSiteFontLimit
+	case errors.Is(err, sitedom.ErrSiteFontNotFound):
+		return http.StatusNotFound, apierr.CodeSiteFontNotFound
+	case errors.Is(err, sitedom.ErrSiteFontSearchFailed):
+		return http.StatusBadGateway, apierr.CodeSiteFontSearchFailed
 	// --- Site AI documents (migration 000146) ----------------------------------
 	case errors.Is(err, sitedom.ErrSiteAIDocumentInvalid):
 		return http.StatusBadRequest, apierr.CodeSiteAIDocumentInvalid

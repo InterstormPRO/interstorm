@@ -82,6 +82,21 @@ type Service interface {
 	// GetSiteFavicon returns the stored favicon's bytes with their MIME
 	// type — the panel's preview and the published page's icon source.
 	GetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) (*SiteFaviconContent, error)
+	// --- Site fonts (the branding panel's typography section) -----------
+	// UploadSiteFonts stores one font package (zip archives and/or single
+	// font files), registers the families it parses into the branding set
+	// and re-applies the branding best effort, like the favicon writes.
+	UploadSiteFonts(ctx context.Context, projectID, siteID uuid.UUID, in UploadSiteFontsInput) (*Site, error)
+	// AddGoogleFont imports one open-licensed family from the Google Fonts
+	// catalog: the chosen weights (latin + cyrillic faces) are downloaded,
+	// stored and registered like an upload.
+	AddGoogleFont(ctx context.Context, projectID, siteID uuid.UUID, in AddGoogleFontInput) (*Site, error)
+	// DeleteSiteFont drops one collected family: its stored bytes, the row's
+	// entry, and any slot that used it.
+	DeleteSiteFont(ctx context.Context, projectID, siteID, familyID uuid.UUID) error
+	// SearchSiteFonts reads the open-font catalog (cached server-side) and
+	// answers the panel's search box.
+	SearchSiteFonts(ctx context.Context, query string) ([]FontSearchItem, error)
 	// --- Site AI documents (migration 000146 — the materials the site's
 	// AI editing receives as conversation attachments) ---
 

@@ -192,7 +192,7 @@ func (p *Provisioner) Provision(ctx context.Context, site *sitedom.Site) error {
 	// identity lands in history with the scaffold. Best effort like the i18n
 	// pass: the row keeps the choice either way, and the next branding save
 	// retries the workspace write.
-	if site.ThemesEnabled || site.Branding.HasColors() || site.FaviconKey != nil {
+	if site.ThemesEnabled || site.Branding.HasColors() || site.FaviconKey != nil || site.Branding.Fonts.HasFonts() {
 		var favicon []byte
 		var err error
 		if site.FaviconKey != nil && *site.FaviconKey != "" {
@@ -201,7 +201,17 @@ func (p *Provisioner) Provision(ctx context.Context, site *sitedom.Site) error {
 				p.log.Warn("site provisioning: favicon not readable", "site_id", site.ID, "slug", site.Slug, "error", err)
 			}
 		}
-		if _, err := runBrandingScript(ctx, p.envs, site, env, dir, favicon); err != nil {
+		var fontPlan *brandingFontsPlan
+		var fontBytes map[string][]byte
+		if site.Branding.Fonts.HasFonts() {
+			fontPlan = buildFontsPlan(site)
+			fontBytes, err = readFontPlanBytes(ctx, p.files, p.objectBucket, site, fontPlan)
+			if err != nil {
+				p.log.Warn("site provisioning: fonts not readable", "site_id", site.ID, "slug", site.Slug, "error", err)
+				fontPlan, fontBytes = nil, nil
+			}
+		}
+		if _, err := runBrandingScript(ctx, p.envs, site, env, dir, favicon, fontPlan, fontBytes); err != nil {
 			p.log.Warn("site provisioning: branding not written", "site_id", site.ID, "slug", site.Slug, "error", err)
 		}
 	}

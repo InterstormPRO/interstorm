@@ -434,6 +434,116 @@ func (h *SiteHandler) GetSiteFavicon(w http.ResponseWriter, r *http.Request) {
 }
 
 // -------------------------------------------------------------------------
+// Site fonts (the branding panel's typography section)
+// -------------------------------------------------------------------------
+
+// siteFontsBodyLimit caps one font-package body: the service stores at most
+// 32 MiB per site, so base64 (×4/3) plus the JSON envelope has generous room
+// here — and nothing past this limit is ever buffered.
+const siteFontsBodyLimit = 96 << 20
+
+// UploadSiteFonts handles POST .../sites/:siteId/branding/fonts — one font
+// package (single face files and/or .zip archives, base64-encoded). The
+// service parses the families out of the file names, enforces the type/size
+// policy and re-applies the branding, so it sits on sites:write like the
+// favicon routes.
+func (h *SiteHandler) UploadSiteFonts(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, siteFontsBodyLimit)
+	var req dto.UploadSiteFontsRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	in := sitedom.UploadSiteFontsInput{}
+	for _, f := range req.Files {
+		in.Files = append(in.Files, sitedom.SiteFontUploadFile{Name: f.Name, ContentB64: f.ContentB64})
+	}
+	site, err := h.svc.UploadSiteFonts(r.Context(), projectID, siteID, in)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteFromEntity(site))
+}
+
+// AddGoogleFont handles POST .../sites/:siteId/branding/fonts/google —
+// imports the chosen weights of one open-licensed catalog family.
+func (h *SiteHandler) AddGoogleFont(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.AddGoogleFontRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	site, err := h.svc.AddGoogleFont(r.Context(), projectID, siteID, sitedom.AddGoogleFontInput{
+		Family:        req.Family,
+		Weights:       req.Weights,
+		IncludeItalic: req.IncludeItalic,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteFromEntity(site))
+}
+
+// DeleteSiteFont handles DELETE .../sites/:siteId/branding/fonts/:familyId —
+// drops one collected family, its stored bytes and the slots that used it.
+func (h *SiteHandler) DeleteSiteFont(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	familyID, err := uuid.Parse(chi.URLParam(r, "familyId"))
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "familyId must be a UUID"))
+		return
+	}
+	if err := h.svc.DeleteSiteFont(r.Context(), projectID, siteID, familyID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"deleted": true})
+}
+
+// SearchSiteFonts handles GET .../sites/:siteId/branding/fonts/search?q= —
+// the open-font catalog. A read, but it lives behind sites:write like the
+// rest of the panel's non-public actions; the route gate is the project's.
+func (h *SiteHandler) SearchSiteFonts(w http.ResponseWriter, r *http.Request) {
+	if _, _, err := h.parseSite(r); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	items, err := h.svc.SearchSiteFonts(r.Context(), r.URL.Query().Get("q"))
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.FontSearchResponse{Results: items})
+}
+
+// ListStdFontStacks handles GET .../sites/:siteId/branding/fonts/standard —
+// the built-in typography catalog the slot selects render from. Static data,
+// no service call; the web ships no copy of the stacks so the domain stays
+// their single source of truth.
+func (h *SiteHandler) ListStdFontStacks(w http.ResponseWriter, r *http.Request) {
+	if _, _, err := h.parseSite(r); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.StdFontStacksResponse{Stacks: sitedom.StdFontStacks})
+}
+
+// -------------------------------------------------------------------------
 // Site AI documents (migration 000146 — the materials the site's AI editing
 // receives as conversation attachments)
 // -------------------------------------------------------------------------

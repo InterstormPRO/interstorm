@@ -1066,14 +1066,67 @@ export async function updateSiteLanguages(
 // ── Branding, themes and favicon (migration 000144) ──────────────────────────
 
 // The five identity colors — "#rrggbb" or "" (empty leaves the starter's own
-// palette in play). Mirrors sitedom.SiteBranding's json shape.
+// palette in play) — plus the typography set. Mirrors sitedom.SiteBranding's
+// json shape.
 export interface SiteBranding {
 	background: string;
 	surface: string;
 	text: string;
 	brand: string;
 	brand_secondary: string;
+	fonts?: SiteFonts;
 }
+
+// ── Site fonts (the branding panel's typography section) ─────────────────────
+
+// The three roles a font is chosen for: body text, headings (h1–h6) and code.
+// A slot is "" (the starter's font stays), "std:<id>" (a built-in CSS stack)
+// or the id of one of the site's collected families. Mirrors sitedom.SiteFonts.
+export interface SiteFonts {
+	body: string;
+	headings: string;
+	mono: string;
+	families: SiteFontFamily[];
+}
+
+// One collected family: uploaded by the user or imported from the open-font
+// catalog. The object-storage keys never travel — `files` carries the
+// workspace file names and face metadata only.
+export interface SiteFontFamily {
+	id: string;
+	name: string;
+	source: "upload" | "google";
+	files: SiteFontFile[];
+}
+
+export interface SiteFontFile {
+	name: string;
+	weight: number;
+	style: "normal" | "italic";
+	size?: number;
+}
+
+// One built-in typography choice (dto.StdFontStackResponse): an id the slot
+// stores as "std:<id>" and the CSS stack the panel previews with.
+export interface StdFontStack {
+	id: string;
+	stack: string;
+}
+
+// One open-catalog hit (dto.FontSearchResponse.results).
+export interface FontSearchItem {
+	family: string;
+	category: string;
+	subsets?: string[];
+}
+
+/** An empty typography set — what a site the panel never touched carries. */
+export const EMPTY_SITE_FONTS: SiteFonts = {
+	body: "",
+	headings: "",
+	mono: "",
+	families: [],
+};
 
 /** An empty set — what a site the panel has never touched carries. */
 export const EMPTY_SITE_BRANDING: SiteBranding = {
@@ -1082,11 +1135,16 @@ export const EMPTY_SITE_BRANDING: SiteBranding = {
 	text: "",
 	brand: "",
 	brand_secondary: "",
+	fonts: EMPTY_SITE_FONTS,
 };
 
 // The favicon's ceiling the service enforces (maxSiteFaviconBytes) — the
 // picker refuses a bigger file before any byte travels.
 export const SITE_FAVICON_MAX_BYTES = 512 * 1024;
+
+// The per-file ceiling the font service enforces (MaxSiteFontBytes); a zip
+// payload is checked against the same bar per entry.
+export const SITE_FONT_MAX_BYTES = 4 * 1024 * 1024;
 
 // Mirrors dto.SiteBrandingResponse: the set is always persisted; `applied`
 // says whether the workspace was configured by the same call, `reason` why
@@ -1201,6 +1259,81 @@ export function siteFaviconContentUrl(
 	siteId: string,
 ): string {
 	return `/api/v1/projects/${projectId}/sites/${siteId}/favicon`;
+}
+
+// ── Site font calls ──────────────────────────────────────────────────────────
+// The slot values themselves travel inside the branding PUT (the panel always
+// submits the whole set); these five calls are the immediate mutations the
+// typography section performs on the family collection, mirroring the
+// favicon's upload/delete posture. A rejected package answers SITE_FONT_INVALID,
+// a cap SITE_FONT_LIMIT / SITE_FONT_TOO_LARGE, a vanished family
+// SITE_FONT_NOT_FOUND, an unreachable catalog SITE_FONT_SEARCH_FAILED.
+
+// fetchStdFontStacks returns the built-in CSS stacks the domain owns — the
+// panel never hard-codes a stack, so a future addition needs no web change.
+export async function fetchStdFontStacks(
+	projectId: string,
+	siteId: string,
+): Promise<StdFontStack[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ stacks: StdFontStack[] }>
+	>(`/projects/${projectId}/sites/${siteId}/branding/fonts/standard`);
+	return data.data.stacks ?? [];
+}
+
+// uploadSiteFonts sends one package: single face files and/or .zip archives,
+// each base64-encoded under its own name. The service reads the family, weight
+// and style out of the names and answers the refreshed site.
+export async function uploadSiteFonts(
+	projectId: string,
+	siteId: string,
+	files: { name: string; content_base64: string }[],
+): Promise<Site> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<Site>>(
+		`/projects/${projectId}/sites/${siteId}/branding/fonts`,
+		{ files },
+	);
+	return data.data;
+}
+
+// addGoogleFont imports the chosen weights of one catalog family (italics
+// optional) and answers the refreshed site.
+export async function addGoogleFont(
+	projectId: string,
+	siteId: string,
+	payload: { family: string; weights: number[]; include_italic: boolean },
+): Promise<Site> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<Site>>(
+		`/projects/${projectId}/sites/${siteId}/branding/fonts/google`,
+		payload,
+	);
+	return data.data;
+}
+
+// searchGoogleFonts looks one query up in the open-font catalog.
+export async function searchGoogleFonts(
+	projectId: string,
+	siteId: string,
+	query: string,
+): Promise<FontSearchItem[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ results: FontSearchItem[] }>
+	>(`/projects/${projectId}/sites/${siteId}/branding/fonts/search`, {
+		params: { q: query },
+	});
+	return data.data.results ?? [];
+}
+
+// deleteSiteFont drops one collected family, its stored bytes and any slot
+// that pointed at it.
+export async function deleteSiteFont(
+	projectId: string,
+	siteId: string,
+	familyId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/projects/${projectId}/sites/${siteId}/branding/fonts/${familyId}`,
+	);
 }
 
 // ── AI documents (migration 000146 — the materials the site's AI editing receives)

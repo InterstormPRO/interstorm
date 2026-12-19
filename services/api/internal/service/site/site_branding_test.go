@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -138,7 +139,9 @@ func TestNormalizeBrandingLowercasesAndRefusesNonHex(t *testing.T) {
 		t.Fatalf("normalizeBranding: %v", err)
 	}
 	want := sitedom.SiteBranding{Background: "#ffffff", Surface: "#1a1a1a", Brand: "#ff0000aa"}
-	if got != want {
+	// SiteBranding carries the font set (a slice inside), so it no longer
+	// compares with ==; the shapes are compared element-wise instead.
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("normalized = %+v, want %+v", got, want)
 	}
 
@@ -493,7 +496,7 @@ func TestProposeSiteBranding(t *testing.T) {
 		t.Fatalf("ProposeSiteBranding: %v", err)
 	}
 	want := sitedom.SiteBranding{Background: "#ffffff", Surface: "#f5f5f5", Brand: "#0055ff"}
-	if prop.Colors != want {
+	if !reflect.DeepEqual(prop.Colors, want) {
 		t.Errorf("colors = %+v, want %+v (rgb() and empties dropped)", prop.Colors, want)
 	}
 	if len(prop.FaviconURLs) != 1 || prop.FaviconURLs[0] != "https://example.com/favicon.ico" {

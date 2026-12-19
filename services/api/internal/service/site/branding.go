@@ -77,7 +77,8 @@ func (s *Service) WithSiteFiles(store siteObjectStore, bucket string) *Service {
 // normalizeBranding validates and canonicalises the submitted color set: every
 // field is an empty string (a real state — the starter's own palette stays in
 // play) or a "#rrggbb"/"#rrggbbaa" hex, lowercased so the stylesheet and the
-// panel compare the same spelling.
+// panel compare the same spelling. The font set rides the same save and is
+// validated against its own rules (slots resolve, families are CSS-safe).
 func normalizeBranding(in sitedom.SetSiteBrandingInput) (sitedom.SiteBranding, error) {
 	b := in.Branding
 	fields := []*string{&b.Background, &b.Surface, &b.Text, &b.Brand, &b.BrandSecondary}
@@ -91,6 +92,9 @@ func normalizeBranding(in sitedom.SetSiteBrandingInput) (sitedom.SiteBranding, e
 			return sitedom.SiteBranding{}, fmt.Errorf("%w: %q is not a #rrggbb color", sitedom.ErrSiteBrandingInvalid, v)
 		}
 		*p = strings.ToLower(v)
+	}
+	if err := b.Fonts.Validate(); err != nil {
+		return sitedom.SiteBranding{}, err
 	}
 	return b, nil
 }
@@ -114,6 +118,11 @@ func (s *Service) SetSiteBranding(ctx context.Context, projectID, siteID uuid.UU
 	if err != nil {
 		return nil, err
 	}
+	// The family collection belongs to the font endpoints (upload, catalog
+	// import, delete) — a branding save only picks the slots. Adopting the
+	// row's families also means a client echoing back the view (which never
+	// carries the storage keys) cannot rewrite or strand the faces.
+	in.Branding.Fonts.Families = site.Branding.Fonts.Families
 	branding, err := normalizeBranding(in)
 	if err != nil {
 		return nil, err
@@ -158,7 +167,12 @@ func (s *Service) applySiteBranding(ctx context.Context, projectID, siteID uuid.
 	if err != nil {
 		return err
 	}
-	if _, err := runBrandingScript(ctx, s.contentEnv, site, env, dir, favicon); err != nil {
+	plan := buildFontsPlan(site)
+	fontBytes, err := readFontPlanBytes(ctx, s.files, s.objectBucket, site, plan)
+	if err != nil {
+		return err
+	}
+	if _, err := runBrandingScript(ctx, s.contentEnv, site, env, dir, favicon, plan, fontBytes); err != nil {
 		return err
 	}
 	if site.RepositoryID != nil {
@@ -171,13 +185,119 @@ func (s *Service) applySiteBranding(ctx context.Context, projectID, siteID uuid.
 
 // brandingScriptInput is what brand.mjs receives: the whole set in one base64
 // JSON argv — colors, the theme switch, the favicon's file extension (null
-// when the site has none) and the default locale the theme toggle's labels
-// follow.
+// when the site has none), the resolved font plan (null when no slot is
+// chosen) and the default locale the theme toggle's labels follow.
 type brandingScriptInput struct {
 	Branding      sitedom.SiteBranding `json:"branding"`
 	Themes        bool                 `json:"themes"`
 	Favicon       *string              `json:"favicon"`
+	Fonts         *brandingFontsPlan   `json:"fonts,omitempty"`
 	DefaultLocale string               `json:"defaultLocale"`
+}
+
+// brandingFontsPlan is the script's whole typography instruction: the three
+// slot values already resolved to CSS (a built-in stack verbatim, a collected
+// family quoted with its generic fallback) and the faces whose bytes the
+// staging step lands in /tmp. The server resolves everything the script must
+// not guess at; brand.mjs only concatenates validated shapes.
+type brandingFontsPlan struct {
+	Body     string         `json:"body,omitempty"`
+	Headings string         `json:"headings,omitempty"`
+	Mono     string         `json:"mono,omitempty"`
+	Faces    []brandingFace `json:"faces,omitempty"`
+}
+
+// brandingFace is one @font-face to write: the family name to declare, the
+// public/fonts/ file name to write, the /tmp staging file holding its base64
+// bytes, and the declaration fields.
+type brandingFace struct {
+	Family string `json:"family"`
+	File   string `json:"file"`
+	Staged string `json:"staged"`
+	Weight int    `json:"weight"`
+	Style  string `json:"style"`
+	Ranges string `json:"ranges,omitempty"`
+}
+
+// buildFontsPlan resolves the site's font set into the script's plan. nil
+// means "no slot chosen" — brand.mjs then removes any stale font section.
+func buildFontsPlan(site *sitedom.Site) *brandingFontsPlan {
+	fonts := site.Branding.Fonts
+	if !fonts.HasFonts() {
+		return nil
+	}
+	plan := &brandingFontsPlan{}
+	staged := map[string]bool{}
+	nextStaging := 0
+	resolve := func(slot, fallback string) string {
+		if slot == "" {
+			return ""
+		}
+		if id, ok := sitedom.StdID(slot); ok {
+			if stack, found := sitedom.StdFontStackByID(id); found {
+				return stack.Stack
+			}
+			return ""
+		}
+		fam, ok := fonts.FamilyByID(slot)
+		if !ok {
+			return ""
+		}
+		for _, file := range fam.Files {
+			name := fmt.Sprintf("paca-font-%d.b64", nextStaging)
+			nextStaging++
+			// One family referenced by two slots stages its faces once; the
+			// plan lists them per (family, weight, style) regardless.
+			key := fam.ID.String() + "|" + file.Key
+			if staged[key] {
+				continue
+			}
+			staged[key] = true
+			plan.Faces = append(plan.Faces, brandingFace{
+				Family: fam.Name, File: file.Name, Staged: name,
+				Weight: file.Weight, Style: file.Style, Ranges: file.Ranges,
+			})
+		}
+		return `"` + fam.Name + `", ` + fallback
+	}
+	plan.Body = resolve(fonts.Body, "sans-serif")
+	plan.Headings = resolve(fonts.Headings, "sans-serif")
+	plan.Mono = resolve(fonts.Mono, "monospace")
+	if plan.Body == "" && plan.Headings == "" && plan.Mono == "" && len(plan.Faces) == 0 {
+		return nil
+	}
+	return plan
+}
+
+// readFontPlanBytes loads the staged bytes for a plan's faces. A deployment
+// wired no store (or a vanished object) fails the apply rather than writing a
+// stylesheet whose @font-face points at nothing.
+func readFontPlanBytes(ctx context.Context, store siteObjectStore, bucket string, site *sitedom.Site, plan *brandingFontsPlan) (map[string][]byte, error) {
+	if plan == nil || len(plan.Faces) == 0 {
+		return nil, nil
+	}
+	if store == nil || bucket == "" {
+		return nil, fmt.Errorf("%w: apply branding needs the font files' canonical bytes", sitedom.ErrSiteStorageUnavailable)
+	}
+	byName := map[string]sitedom.FontFile{}
+	for _, fam := range site.Branding.Fonts.Families {
+		for _, file := range fam.Files {
+			byName[file.Name] = file
+		}
+	}
+	out := map[string][]byte{}
+	for _, face := range plan.Faces {
+		file, ok := byName[face.File]
+		if !ok {
+			return nil, fmt.Errorf("%w: font file %q left the collection", sitedom.ErrSiteFontNotFound, face.File)
+		}
+		data, err := store.GetObject(ctx, bucket, file.Key, sitedom.MaxSiteFontBytes)
+		if err != nil {
+			return nil, fmt.Errorf("site fonts: read object: %w", err)
+		}
+		out[face.Staged] = data
+	}
+	return out, nil
 }
 
 // brandingReport is brand.mjs's answer: what each of the writes did to the
@@ -187,6 +307,7 @@ type brandingReport struct {
 	CSS     string `json:"css"`
 	Theme   string `json:"theme"`
 	Favicon string `json:"favicon"`
+	Fonts   string `json:"fonts"`
 	Patched int    `json:"patched"`
 }
 
@@ -194,12 +315,19 @@ type brandingReport struct {
 // Package-level rather than a Service method because provisioning runs it too:
 // a site's identity is written the same way whichever path got there first.
 // favicon carries the canonical bytes when the site has one — nil otherwise,
-// and brand.mjs then removes any stale copy.
-func runBrandingScript(ctx context.Context, envs siteEnvironmentAccess, site *sitedom.Site, env *environmentdom.Environment, dir string, favicon []byte) (*brandingReport, error) {
+// and brand.mjs then removes any stale copy. plan/fontBytes carry the resolved
+// typography and the staged face files; a nil plan tells the script to drop
+// the font section entirely.
+func runBrandingScript(ctx context.Context, envs siteEnvironmentAccess, site *sitedom.Site, env *environmentdom.Environment, dir string, favicon []byte, plan *brandingFontsPlan, fontBytes map[string][]byte) (*brandingReport, error) {
+	staging := map[string][]byte{}
 	if len(favicon) > 0 {
-		if err := uploadFiles(ctx, envs, site.ProjectID, env, envScratchDir, map[string][]byte{
-			siteFaviconStagingName: []byte(base64.StdEncoding.EncodeToString(favicon)),
-		}); err != nil {
+		staging[siteFaviconStagingName] = []byte(base64.StdEncoding.EncodeToString(favicon))
+	}
+	for name, data := range fontBytes {
+		staging[name] = []byte(base64.StdEncoding.EncodeToString(data))
+	}
+	if len(staging) > 0 {
+		if err := uploadFiles(ctx, envs, site.ProjectID, env, envScratchDir, staging); err != nil {
 			return nil, err
 		}
 	}
@@ -207,6 +335,7 @@ func runBrandingScript(ctx context.Context, envs siteEnvironmentAccess, site *si
 		Branding:      site.Branding,
 		Themes:        site.ThemesEnabled,
 		Favicon:       faviconScriptExt(site),
+		Fonts:         plan,
 		DefaultLocale: site.DefaultLocale,
 	})
 	if err != nil {

@@ -1,49 +1,97 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Globe, ImagePlus, Link2, Palette, Trash2, Wand2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	Globe,
+	ImagePlus,
+	Link2,
+	Palette,
+	Search,
+	Trash2,
+	Type,
+	Upload,
+	Wand2,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ColorSwatchPicker } from "@/components/ui/color-swatch-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	NativeSelect,
+	NativeSelectOptGroup,
+	NativeSelectOption,
+} from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import {
+	addGoogleFont,
 	clearSiteFavicon,
+	deleteSiteFont,
 	EMPTY_SITE_BRANDING,
+	EMPTY_SITE_FONTS,
+	type FontSearchItem,
+	fetchStdFontStacks,
 	proposeSiteBranding,
 	SITE_FAVICON_MAX_BYTES,
+	SITE_FONT_MAX_BYTES,
 	type Site,
 	type SiteBranding,
 	type SiteBrandingProposal,
 	type SiteBrandingResult,
+	type SiteFonts,
+	type StdFontStack,
+	searchGoogleFonts,
 	setSiteFaviconFromURL,
 	sitesKey,
 	updateSiteBranding,
 	uploadSiteFavicon,
+	uploadSiteFonts,
 } from "@/lib/site-api";
 
 // The Branding & themes section of a site (migration 000144): the five
-// identity colors, the theme switch and the favicon. Like the languages
-// panel, the row is the source of truth — saving carries the set into the
-// workspace through brand.mjs (a staged favicon copy included) and answers
-// whether that pass happened, because a site that is still provisioning
-// keeps its choice and the provisioner replays the pass before the first
-// commit. The "propose from link" flow renders the URL inside the site's
-// environment and only fills the form — nothing is stored until Save.
+// identity colors, the typography set, the theme switch and the favicon. Like
+// the languages panel, the row is the source of truth — saving carries the set
+// into the workspace through brand.mjs (a staged favicon and font-file copy
+// included) and answers whether that pass happened, because a site that is
+// still provisioning keeps its choice and the provisioner replays the pass
+// before the first commit. The "propose from link" flow renders the URL inside
+// the site's environment and only fills the form — nothing is stored until
+// Save. The fonts are the exception: the family collection is written by its
+// own endpoints (upload, catalog import, delete) the moment the user acts,
+// while the three slot choices travel with the ordinary Save.
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 // The five identity colors in display order — the keys mirror
 // sitedom.SiteBranding's json shape one-for-one.
-const COLOR_FIELDS: { key: keyof SiteBranding }[] = [
+type ColorField =
+	| "background"
+	| "surface"
+	| "text"
+	| "brand"
+	| "brand_secondary";
+
+const COLOR_FIELDS: { key: ColorField }[] = [
 	{ key: "background" },
 	{ key: "surface" },
 	{ key: "text" },
 	{ key: "brand" },
 	{ key: "brand_secondary" },
 ];
+
+// The three typography roles the panel offers, in the order it renders them.
+const FONT_SLOTS = ["body", "headings", "mono"] as const;
+type FontSlot = (typeof FONT_SLOTS)[number];
+
+// The weights the catalog import can ask for; css2 answers one file per
+// weight and subset, so the ceiling is the family's face cap, not this list.
+const FONT_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+
+// How many face files one upload call may carry — the dto's `max=32`.
+const FONT_UPLOAD_MAX_FILES = 32;
 
 /** Reads a file as bare base64 — the same posture the image library takes. */
 function fileToBase64(file: File): Promise<string> {
@@ -56,6 +104,54 @@ function fileToBase64(file: File): Promise<string> {
 		};
 		reader.readAsDataURL(file);
 	});
+}
+
+// The row's JSON omits an empty typography set (and every empty slot inside
+// it), so the panel always works on a filled-in copy — comparing those copies
+// is what keeps the «dirty» signal from firing on a site nobody styled.
+type NormalizedBranding = Omit<SiteBranding, "fonts"> & { fonts: SiteFonts };
+
+function normalizeBrandingFonts(branding: SiteBranding): NormalizedBranding {
+	const fonts = branding.fonts ?? EMPTY_SITE_FONTS;
+	return {
+		...branding,
+		fonts: {
+			body: fonts.body ?? "",
+			headings: fonts.headings ?? "",
+			mono: fonts.mono ?? "",
+			families: fonts.families ?? [],
+		},
+	};
+}
+
+// A drafted slot survives a row refresh only while it still names something
+// that exists: a family deletion clears the slot server-side, and reviving it
+// here would only make the next Save fail.
+function fontSlotSurvives(slot: string, fonts: SiteFonts): boolean {
+	if (slot === "" || slot.startsWith("std:")) return true;
+	return fonts.families.some((family) => family.id === slot);
+}
+
+// The CSS the slot's own preview renders with. A standard stack is a real
+// font list the browser can resolve here; a collected family names a file the
+// panel never loads, so its preview falls back to the surrounding UI font —
+// the name, not the typeface, is what the row shows for those.
+function fontSlotPreview(
+	slot: string,
+	stacks: StdFontStack[],
+	families: SiteFonts["families"],
+): string | undefined {
+	if (slot.startsWith("std:")) {
+		return stacks.find((s) => `std:${s.id}` === slot)?.stack;
+	}
+	const family = families.find((f) => f.id === slot);
+	return family ? `"${family.name}", sans-serif` : undefined;
+}
+
+// The import always asks for latin and cyrillic; a catalog family without a
+// cyrillic subset still imports, the panel just says what it will not cover.
+function fontSearchLacksCyrillic(item: FontSearchItem): boolean {
+	return !(item.subsets ?? []).includes("cyrillic");
 }
 
 export function SiteBrandingPanel({
@@ -72,41 +168,92 @@ export function SiteBrandingPanel({
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
 	const faviconInputRef = useRef<HTMLInputElement | null>(null);
+	const fontInputRef = useRef<HTMLInputElement | null>(null);
 
 	// The stored set as one key, so a realtime refetch that carries the same
-	// branding does not roll back what the user is typing. The favicon lives
-	// on its own endpoints — changing it must not touch the color drafts.
+	// branding does not roll back what the user is typing. The favicon and the
+	// font collection live on their own endpoints — changing them must not
+	// touch the color drafts.
 	const storedBranding = JSON.stringify(site.branding ?? EMPTY_SITE_BRANDING);
 	const storedThemes = site.themes_enabled;
 
-	const [draft, setDraft] = useState<SiteBranding>({
-		...(site.branding ?? EMPTY_SITE_BRANDING),
-	});
+	const [draft, setDraft] = useState<NormalizedBranding>(() =>
+		normalizeBrandingFonts(site.branding ?? EMPTY_SITE_BRANDING),
+	);
 	const [themes, setThemes] = useState(storedThemes);
 	const [result, setResult] = useState<SiteBrandingResult | null>(null);
 
 	// The favicon "take by link" input and the shared error line of the
-	// favicon/suggest actions (they are independent writes, one message).
+	// favicon/suggest/font actions (they are independent writes, one message).
 	const [faviconUrl, setFaviconUrl] = useState("");
 	const [actionError, setActionError] = useState<string | null>(null);
+
+	// The open-catalog search: the typed text, the debounced query the network
+	// sees, and the family whose weight picker is currently expanded.
+	const [fontSearchText, setFontSearchText] = useState("");
+	const [fontSearchArgs, setFontSearchArgs] = useState("");
+	const [fontImport, setFontImport] = useState<string | null>(null);
+	const [fontWeights, setFontWeights] = useState<number[]>([400, 700]);
+	const [fontItalic, setFontItalic] = useState(false);
+
+	// What the row held on the previous arrival, so a font call that rewrote
+	// only the typography can be told from a save that moved the colors.
+	const previousStored = useRef(storedBranding);
 
 	// The proposal — rendered in its own block until «Apply» fills the form.
 	const [proposeUrl, setProposeUrl] = useState("");
 	const [proposal, setProposal] = useState<SiteBrandingProposal | null>(null);
 
 	useEffect(() => {
-		setDraft(JSON.parse(storedBranding) as SiteBranding);
+		const next = normalizeBrandingFonts(
+			JSON.parse(storedBranding) as SiteBranding,
+		);
+		const previous = normalizeBrandingFonts(
+			JSON.parse(previousStored.current) as SiteBranding,
+		);
+		previousStored.current = storedBranding;
+		setDraft((current) => {
+			// Only the typography moved (an upload, an import, a deletion):
+			// adopt the server's family collection, keep the colors the user
+			// has not saved yet and the slots that still name something.
+			const colorsUnmoved = COLOR_FIELDS.every(
+				(field) => previous[field.key] === next[field.key],
+			);
+			if (!colorsUnmoved) return next;
+			const fonts: SiteFonts = { ...next.fonts };
+			for (const slot of FONT_SLOTS) {
+				const drafted = current.fonts[slot];
+				if (fontSlotSurvives(drafted, next.fonts)) {
+					fonts[slot] = drafted;
+				}
+			}
+			return {
+				...next,
+				background: current.background,
+				surface: current.surface,
+				text: current.text,
+				brand: current.brand,
+				brand_secondary: current.brand_secondary,
+				fonts,
+			};
+		});
 		setThemes(storedThemes);
 		setResult(null);
 	}, [storedBranding, storedThemes]);
 
-	const setColor = (key: keyof SiteBranding, value: string) => {
+	const setColor = (key: ColorField, value: string) => {
 		setDraft((prev) => ({ ...prev, [key]: value }));
+	};
+
+	// The slot picks are drafts too — the set only lands in the row (and the
+	// workspace) through the ordinary Save below.
+	const setFontSlot = (slot: FontSlot, value: string) => {
+		setDraft((prev) => ({ ...prev, fonts: { ...prev.fonts, [slot]: value } }));
 	};
 
 	// Typed i18n wants literal keys, so the five colour labels live here
 	// rather than in a labelKey field on COLOR_FIELDS.
-	const colorLabel = (key: keyof SiteBranding) =>
+	const colorLabel = (key: ColorField) =>
 		key === "background"
 			? t("sites.detail.branding.colorBackground")
 			: key === "surface"
@@ -117,11 +264,50 @@ export function SiteBrandingPanel({
 						? t("sites.detail.branding.colorBrand")
 						: t("sites.detail.branding.colorBrandSecondary");
 
+	const slotLabel = (slot: FontSlot) =>
+		slot === "body"
+			? t("sites.detail.branding.fonts.slotBody")
+			: slot === "headings"
+				? t("sites.detail.branding.fonts.slotHeadings")
+				: t("sites.detail.branding.fonts.slotMono");
+
+	const slotHint = (slot: FontSlot) =>
+		slot === "body"
+			? t("sites.detail.branding.fonts.slotBodyHint")
+			: slot === "headings"
+				? t("sites.detail.branding.fonts.slotHeadingsHint")
+				: t("sites.detail.branding.fonts.slotMonoHint");
+
+	// The six built-in stacks read as names, not as CSS, in every language.
+	const stdStackLabel = (id: string) =>
+		id === "system"
+			? t("sites.detail.branding.fonts.stdSystem")
+			: id === "arial"
+				? t("sites.detail.branding.fonts.stdArial")
+				: id === "georgia"
+					? t("sites.detail.branding.fonts.stdGeorgia")
+					: id === "times"
+						? t("sites.detail.branding.fonts.stdTimes")
+						: id === "courier"
+							? t("sites.detail.branding.fonts.stdCourier")
+							: id === "mono"
+								? t("sites.detail.branding.fonts.stdMono")
+								: id;
+
 	const colorInvalid = COLOR_FIELDS.some(
 		(f) => draft[f.key] !== "" && !HEX_PATTERN.test(draft[f.key]),
 	);
+	// The row's copy in the shape the draft carries, so an omitted typography
+	// set never reads as an edit.
+	const storedNormalized = useMemo(
+		() =>
+			JSON.stringify(
+				normalizeBrandingFonts(site.branding ?? EMPTY_SITE_BRANDING),
+			),
+		[site.branding],
+	);
 	const dirty =
-		JSON.stringify(draft) !== storedBranding || themes !== storedThemes;
+		JSON.stringify(draft) !== storedNormalized || themes !== storedThemes;
 
 	// ── Save (the whole set travels, colors and theme switch alike) ────────
 
@@ -248,6 +434,137 @@ export function SiteBrandingPanel({
 		uploadFaviconMutation.isPending ||
 		faviconUrlMutation.isPending ||
 		clearFaviconMutation.isPending;
+
+	// ── Fonts (package upload, open-catalog import, removal, three slots) ───
+
+	const fontErrorFor = (error: unknown): string => {
+		switch (getApiErrorCode(error)) {
+			case ApiErrorCode.SiteFontTooLarge:
+				return t("sites.detail.branding.fonts.errorTooLarge");
+			case ApiErrorCode.SiteFontLimit:
+				return t("sites.detail.branding.fonts.errorLimit");
+			case ApiErrorCode.SiteFontNotFound:
+				return t("sites.detail.branding.fonts.errorNotFound");
+			case ApiErrorCode.SiteFontSearchFailed:
+				return t("sites.detail.branding.fonts.errorSearchFailed");
+			case ApiErrorCode.SiteStorageUnavailable:
+				return t("sites.detail.branding.errorStorageUnavailable");
+			default:
+				return t("sites.detail.branding.fonts.errorInvalid");
+		}
+	};
+
+	// The built-in stacks come from the domain, not from a copy here, so a new
+	// stack needs no web change; the list is static enough to cache per site.
+	const stdStacksQuery = useQuery({
+		queryKey: [...sitesKey(projectId), siteId, "fonts-standard"] as const,
+		queryFn: () => fetchStdFontStacks(projectId, siteId),
+		staleTime: Infinity,
+	});
+
+	// One keystroke per 400 ms reaches the catalog, not one per character.
+	useEffect(() => {
+		const timer = window.setTimeout(
+			() => setFontSearchArgs(fontSearchText.trim()),
+			400,
+		);
+		return () => window.clearTimeout(timer);
+	}, [fontSearchText]);
+
+	const fontSearchQuery = useQuery({
+		queryKey: [
+			...sitesKey(projectId),
+			siteId,
+			"fonts-search",
+			fontSearchArgs,
+		] as const,
+		queryFn: () => searchGoogleFonts(projectId, siteId, fontSearchArgs),
+		enabled: fontSearchArgs !== "",
+		staleTime: 5 * 60 * 1000,
+	});
+
+	// What the two queries answered — the selects and the result list render
+	// from these, empty while a request is still on the wire.
+	const stdStacks = stdStacksQuery.data ?? [];
+	const fontResults = fontSearchQuery.data ?? [];
+
+	const uploadFontsMutation = useMutation({
+		meta: { silent: true },
+		mutationFn: async (files: File[]) => {
+			if (files.length === 0 || files.length > FONT_UPLOAD_MAX_FILES) {
+				throw new Error("too-many-files");
+			}
+			if (files.some((file) => file.size > SITE_FONT_MAX_BYTES)) {
+				throw new Error("too-large");
+			}
+			const payload = await Promise.all(
+				files.map(async (file) => ({
+					name: file.name,
+					content_base64: await fileToBase64(file),
+				})),
+			);
+			await uploadSiteFonts(projectId, siteId, payload);
+		},
+		onSuccess: () => {
+			setActionError(null);
+			if (fontInputRef.current) fontInputRef.current.value = "";
+			invalidateSite();
+		},
+		onError: (error) => {
+			setActionError(
+				error instanceof Error && error.message === "too-large"
+					? t("sites.detail.branding.fonts.errorTooLarge")
+					: error instanceof Error && error.message === "too-many-files"
+						? t("sites.detail.branding.fonts.errorLimit")
+						: fontErrorFor(error),
+			);
+		},
+	});
+
+	const addGoogleFontMutation = useMutation({
+		meta: { silent: true },
+		mutationFn: (family: string) =>
+			addGoogleFont(projectId, siteId, {
+				family,
+				weights: [...fontWeights].sort((a, b) => a - b),
+				include_italic: fontItalic,
+			}),
+		onSuccess: () => {
+			setActionError(null);
+			setFontImport(null);
+			invalidateSite();
+		},
+		onError: (error) => setActionError(fontErrorFor(error)),
+	});
+
+	const deleteFontMutation = useMutation({
+		meta: { silent: true },
+		mutationFn: (familyId: string) =>
+			deleteSiteFont(projectId, siteId, familyId),
+		onSuccess: () => {
+			setActionError(null);
+			invalidateSite();
+		},
+		onError: (error) => setActionError(fontErrorFor(error)),
+	});
+
+	const fontBusy =
+		uploadFontsMutation.isPending ||
+		addGoogleFontMutation.isPending ||
+		deleteFontMutation.isPending;
+
+	const toggleFontWeight = (weight: number) => {
+		setFontWeights((prev) =>
+			prev.includes(weight)
+				? prev.filter((w) => w !== weight)
+				: [...prev, weight].sort((a, b) => a - b),
+		);
+	};
+
+	// The families the row holds, keyed for the «already added» marker.
+	const addedFamilies = new Set(
+		draft.fonts.families.map((family) => family.name.toLowerCase()),
+	);
 
 	// ── Propose from link (renders inside the site's environment) ──────────
 
@@ -442,6 +759,295 @@ export function SiteBrandingPanel({
 				)}
 			</div>
 
+			{/* Fonts — the three slots, the collected families, a package
+			    upload and the open-catalog import. The slots travel with
+			    Save; the collection is written by its own call at once. */}
+			<div className="space-y-2">
+				<div className="flex items-center gap-2">
+					<Type className="size-4 text-muted-foreground" />
+					<p className="text-xs font-medium">
+						{t("sites.detail.branding.fonts.title")}
+					</p>
+				</div>
+				<p className="text-xs text-muted-foreground">
+					{t("sites.detail.branding.fonts.hint")}
+				</p>
+				<div className="grid gap-2 sm:grid-cols-3">
+					{FONT_SLOTS.map((slot) => {
+						const value = draft.fonts[slot];
+						const preview = fontSlotPreview(
+							value,
+							stdStacks,
+							draft.fonts.families,
+						);
+						return (
+							<div key={slot} className="min-w-0">
+								<Label htmlFor={`branding-font-${slot}`} className="text-xs">
+									{slotLabel(slot)}
+								</Label>
+								<NativeSelect
+									id={`branding-font-${slot}`}
+									value={value}
+									onChange={(event) => setFontSlot(slot, event.target.value)}
+									disabled={!canWrite}
+									style={preview ? { fontFamily: preview } : undefined}
+									className="mt-0.5 w-full"
+								>
+									<NativeSelectOption value="">
+										{t("sites.detail.branding.fonts.slotDefault")}
+									</NativeSelectOption>
+									{stdStacks.length > 0 && (
+										<NativeSelectOptGroup
+											label={t("sites.detail.branding.fonts.groupStandard")}
+										>
+											{stdStacks.map((stack) => (
+												<NativeSelectOption
+													key={stack.id}
+													value={`std:${stack.id}`}
+													style={{ fontFamily: stack.stack }}
+												>
+													{stdStackLabel(stack.id)}
+												</NativeSelectOption>
+											))}
+										</NativeSelectOptGroup>
+									)}
+									{draft.fonts.families.length > 0 && (
+										<NativeSelectOptGroup
+											label={t("sites.detail.branding.fonts.groupSite")}
+										>
+											{draft.fonts.families.map((family) => (
+												<NativeSelectOption
+													key={family.id}
+													value={family.id}
+													style={{
+														fontFamily: `"${family.name}", sans-serif`,
+													}}
+												>
+													{family.name}
+												</NativeSelectOption>
+											))}
+										</NativeSelectOptGroup>
+									)}
+								</NativeSelect>
+								<p className="mt-0.5 text-[11px] text-muted-foreground">
+									{slotHint(slot)}
+								</p>
+							</div>
+						);
+					})}
+				</div>
+
+				{/* The collected families — where each came from, how many
+				    faces it carries, and the way out of the collection. */}
+				{draft.fonts.families.length > 0 && (
+					<div className="space-y-1">
+						{draft.fonts.families.map((family) => (
+							<div
+								key={family.id}
+								className="flex items-center gap-2 rounded-md border border-border/50 px-2 py-1"
+							>
+								<span className="min-w-0 flex-1 truncate text-xs font-medium">
+									{family.name}
+								</span>
+								<Badge variant="outline" className="text-[10px]">
+									{family.source === "google"
+										? t("sites.detail.branding.fonts.sourceGoogle")
+										: t("sites.detail.branding.fonts.sourceUpload")}
+								</Badge>
+								<span className="text-[11px] text-muted-foreground">
+									{t("sites.detail.branding.fonts.faces", {
+										count: family.files.length,
+									})}
+								</span>
+								{canWrite && (
+									<Button
+										size="sm"
+										variant="ghost"
+										className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+										onClick={() => deleteFontMutation.mutate(family.id)}
+										disabled={fontBusy}
+									>
+										<Trash2 className="size-3.5 mr-1" />
+										{t("sites.detail.branding.fonts.remove")}
+									</Button>
+								)}
+							</div>
+						))}
+					</div>
+				)}
+
+				{canWrite && (
+					<div className="flex flex-wrap items-center gap-2">
+						<input
+							ref={fontInputRef}
+							type="file"
+							multiple
+							accept=".zip,.woff2,.woff,.ttf,.otf"
+							className="hidden"
+							onChange={(event) => {
+								const files = event.target.files
+									? Array.from(event.target.files)
+									: [];
+								if (files.length > 0) uploadFontsMutation.mutate(files);
+							}}
+						/>
+						<Button
+							size="sm"
+							variant="outline"
+							onClick={() => fontInputRef.current?.click()}
+							disabled={fontBusy}
+						>
+							{uploadFontsMutation.isPending ? (
+								<>
+									<Spinner aria-hidden="true" className="mr-1.5" />
+									{t("sites.detail.branding.fonts.uploading")}
+								</>
+							) : (
+								<>
+									<Upload className="size-4 mr-1.5" />
+									{t("sites.detail.branding.fonts.upload")}
+								</>
+							)}
+						</Button>
+						<p className="text-[11px] text-muted-foreground">
+							{t("sites.detail.branding.fonts.uploadHint")}
+						</p>
+					</div>
+				)}
+
+				{/* Open fonts — the catalog search, the weight picker, the
+				    import. Nothing is fetched until a debounced query exists. */}
+				{canWrite && (
+					<div className="space-y-2 rounded-lg border border-border/50 bg-muted/20 px-3 py-3">
+						<p className="text-xs font-medium">
+							{t("sites.detail.branding.fonts.searchTitle")}
+						</p>
+						<p className="text-xs text-muted-foreground">
+							{t("sites.detail.branding.fonts.searchHint")}
+						</p>
+						<div className="flex flex-wrap items-center gap-2">
+							<Input
+								value={fontSearchText}
+								onChange={(event) => setFontSearchText(event.target.value)}
+								placeholder={t("sites.detail.branding.fonts.searchPlaceholder")}
+								aria-label={t("sites.detail.branding.fonts.searchTitle")}
+								disabled={fontSearchQuery.isFetching}
+								className="h-8 flex-1 min-w-56 text-xs"
+							/>
+							{fontSearchQuery.isFetching && (
+								<Spinner aria-hidden="true" className="size-4" />
+							)}
+						</div>
+						{fontSearchQuery.isError && (
+							<p className="text-xs text-destructive">
+								{fontErrorFor(fontSearchQuery.error)}
+							</p>
+						)}
+						{!fontSearchQuery.isError &&
+							!fontSearchQuery.isFetching &&
+							fontSearchArgs !== "" &&
+							fontResults.length === 0 && (
+								<p className="text-xs text-muted-foreground">
+									{t("sites.detail.branding.fonts.searchEmpty")}
+								</p>
+							)}
+						{fontResults.length > 0 && (
+							<div className="max-h-64 space-y-1 overflow-y-auto">
+								{fontResults.map((item, index) => (
+									<div
+										key={item.family}
+										className="rounded-md border border-border/50"
+									>
+										<Button
+											size="sm"
+											variant="ghost"
+											className="w-full justify-between px-2 py-1 text-xs"
+											onClick={() =>
+												setFontImport(
+													fontImport === item.family ? null : item.family,
+												)
+											}
+										>
+											<span className="min-w-0 truncate">{item.family}</span>
+											<span className="flex items-center gap-2 text-[11px] text-muted-foreground">
+												{item.category && <span>{item.category}</span>}
+												{addedFamilies.has(item.family.toLowerCase()) && (
+													<Badge variant="secondary" className="text-[10px]">
+														{t("sites.detail.branding.fonts.added")}
+													</Badge>
+												)}
+											</span>
+										</Button>
+										{fontImport === item.family && (
+											<div className="space-y-2 border-t border-border/50 px-2 py-2">
+												<div className="flex flex-wrap gap-x-3 gap-y-1.5">
+													{FONT_WEIGHTS.map((weight) => (
+														<label
+															key={weight}
+															htmlFor={`branding-font-weight-${index}-${weight}`}
+															className="flex items-center gap-1.5 text-[11px]"
+														>
+															<Checkbox
+																id={`branding-font-weight-${index}-${weight}`}
+																checked={fontWeights.includes(weight)}
+																onCheckedChange={() => toggleFontWeight(weight)}
+															/>
+															{weight}
+														</label>
+													))}
+													<label
+														htmlFor={`branding-font-italic-${index}`}
+														className="flex items-center gap-1.5 text-[11px]"
+													>
+														<Checkbox
+															id={`branding-font-italic-${index}`}
+															checked={fontItalic}
+															onCheckedChange={(checked) =>
+																setFontItalic(checked === true)
+															}
+														/>
+														{t("sites.detail.branding.fonts.italic")}
+													</label>
+												</div>
+												<div className="flex items-center gap-2">
+													<Button
+														size="sm"
+														onClick={() =>
+															addGoogleFontMutation.mutate(item.family)
+														}
+														disabled={fontWeights.length === 0 || fontBusy}
+													>
+														{addGoogleFontMutation.isPending ? (
+															<>
+																<Spinner
+																	aria-hidden="true"
+																	className="mr-1.5"
+																/>
+																{t("sites.detail.branding.fonts.adding")}
+															</>
+														) : (
+															<>
+																<Search className="size-4 mr-1.5" />
+																{t("sites.detail.branding.fonts.add")}
+															</>
+														)}
+													</Button>
+													{fontSearchLacksCyrillic(item) && (
+														<p className="text-[11px] text-muted-foreground">
+															{t("sites.detail.branding.fonts.noCyrillic")}
+														</p>
+													)}
+												</div>
+											</div>
+										)}
+									</div>
+								))}
+							</div>
+						)}
+					</div>
+				)}
+			</div>
+
 			{/* Propose from link — the probe renders the URL and suggests;
 			    nothing is stored until the form is applied and saved. */}
 			{canWrite && (
@@ -541,7 +1147,16 @@ export function SiteBrandingPanel({
 								size="sm"
 								variant="outline"
 								onClick={() => {
-									setDraft({ ...proposal.colors });
+									// The probe reads colors only — the
+									// picked typography stays as it was.
+									setDraft((prev) => ({
+										...prev,
+										background: proposal.colors.background,
+										surface: proposal.colors.surface,
+										text: proposal.colors.text,
+										brand: proposal.colors.brand,
+										brand_secondary: proposal.colors.brand_secondary,
+									}));
 									setProposal(null);
 								}}
 							>
@@ -594,7 +1209,11 @@ export function SiteBrandingPanel({
 						size="sm"
 						variant="ghost"
 						onClick={() => {
-							setDraft(JSON.parse(storedBranding) as SiteBranding);
+							setDraft(
+								normalizeBrandingFonts(
+									JSON.parse(storedBranding) as SiteBranding,
+								),
+							);
 							setThemes(storedThemes);
 							setResult(null);
 						}}

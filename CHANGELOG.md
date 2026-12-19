@@ -39,6 +39,16 @@ the released version with its date.
   picked by a checkbox in the create dialog (Russian locked as the default
   language, English optional, the rest added by hand) and toggled later
   from the branding panel.
+- **Site typography: three font slots, uploaded packages, open fonts.** The
+  branding panel also decides the faces for the three places a site sets type:
+  body, headings and code. Each slot takes one of six system CSS stacks, a
+  package the user uploads (a zip or loose woff2/woff/ttf/otf files whose
+  family, weight and style are read out of their names) or an open font found
+  by search in the panel and imported latin + cyrillic from the Google Fonts
+  catalog. Imported faces live in object storage under the prefix of the site
+  the way the favicon ones do, and brand.mjs writes them into public/fonts/
+  with the matching @font-face block and --paca-font-* tokens, deleting only
+  its own paca-* files.
 - **JS-aware scanning and an HTML import mode.** Site scanning now renders
   pages that need scripts in a headless Chromium, so JS-driven sources
   discover properly; import gained a second mode that copies pages as

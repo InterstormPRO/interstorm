@@ -1828,6 +1828,15 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/favicon/from-url", deps.Site.SetSiteFaviconFromURL)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/favicon", deps.Site.ClearSiteFavicon)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/favicon", deps.Site.GetSiteFavicon)
+						// Site fonts (the branding panel's typography section):
+						// the package upload, the open-catalog search and the
+						// Google import all touch the workspace, so they sit on
+						// sites:write; the standard-stack catalog is a plain read.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/branding/fonts", deps.Site.UploadSiteFonts)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/branding/fonts/google", deps.Site.AddGoogleFont)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/branding/fonts/{familyId}", deps.Site.DeleteSiteFont)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Get("/{siteId}/branding/fonts/search", deps.Site.SearchSiteFonts)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/branding/fonts/standard", deps.Site.ListStdFontStacks)
 						// Site AI documents (migration 000146): the materials the
 						// site's AI editing receives as conversation attachments.
 						// Uploads, deletes and the attach copy act on the site's

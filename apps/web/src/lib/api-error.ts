@@ -479,6 +479,13 @@ export const ApiErrorCode = {
 	SiteFaviconNotFound: "SITE_FAVICON_NOT_FOUND",
 	// The deployment has no object storage wired for site files — 503.
 	SiteStorageUnavailable: "SITE_STORAGE_UNAVAILABLE",
+	// Site fonts (the branding panel's typography section) — a rejected
+	// package/family, a cap, a vanished family or an unreachable catalog.
+	SiteFontInvalid: "SITE_FONT_INVALID",
+	SiteFontTooLarge: "SITE_FONT_TOO_LARGE",
+	SiteFontLimit: "SITE_FONT_LIMIT",
+	SiteFontNotFound: "SITE_FONT_NOT_FOUND",
+	SiteFontSearchFailed: "SITE_FONT_SEARCH_FAILED",
 	// AI documents (the agent's material library) — see
 	// components/projects/sites/site-ai-files-panel.tsx.
 	SiteAIDocumentInvalid: "SITE_AI_DOCUMENT_INVALID",

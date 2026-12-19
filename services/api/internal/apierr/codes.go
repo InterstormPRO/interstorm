@@ -815,6 +815,21 @@ const (
 	// storage — a canonical-file operation (favicon, AI document) has nowhere
 	// to keep its bytes.
 	CodeSiteStorageUnavailable Code = "SITE_STORAGE_UNAVAILABLE"
+	// CodeSiteFontInvalid indicates a font operation the product refuses: a
+	// non-font extension, a bad file signature, an unsafe family name or a
+	// slot value that names no known family.
+	CodeSiteFontInvalid Code = "SITE_FONT_INVALID"
+	// CodeSiteFontTooLarge indicates one font file exceeded the per-file cap.
+	CodeSiteFontTooLarge Code = "SITE_FONT_TOO_LARGE"
+	// CodeSiteFontLimit indicates the site's font collection is full: too
+	// many families, faces or stored bytes.
+	CodeSiteFontLimit Code = "SITE_FONT_LIMIT"
+	// CodeSiteFontNotFound indicates the requested font family does not
+	// exist in the site's collection.
+	CodeSiteFontNotFound Code = "SITE_FONT_NOT_FOUND"
+	// CodeSiteFontSearchFailed indicates the open-font catalog could not be
+	// read or answered with nothing usable.
+	CodeSiteFontSearchFailed Code = "SITE_FONT_SEARCH_FAILED"
 	// CodeSiteAIDocumentInvalid indicates an upload the AI-document policy
 	// refuses: a non-whitelisted type or an unsafe filename (migration 000146).
 	CodeSiteAIDocumentInvalid Code = "SITE_AI_DOCUMENT_INVALID"

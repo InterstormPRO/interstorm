@@ -229,7 +229,7 @@ func SiteFromEntity(s *sitedom.Site) SiteResponse {
 		AutoDeploy:    s.AutoDeploy,
 		Locales:       locales,
 		DefaultLocale: s.DefaultLocale,
-		Branding:      s.Branding,
+		Branding:      brandingForView(s.Branding),
 		ThemesEnabled: s.ThemesEnabled,
 		FaviconURL:    faviconURL,
 		IngestNodeID:  s.IngestNodeID,
@@ -710,6 +710,66 @@ type UploadSiteFaviconRequest struct {
 // absolute http(s) URL the icon is downloaded from.
 type SiteFaviconFromURLRequest struct {
 	URL string `json:"url" binding:"required"`
+}
+
+// =========================================================================
+// Site fonts (the branding panel's typography section)
+// =========================================================================
+
+// brandingForView is the site response's branding half: a copy of the set
+// with every stored font file's object-storage key cleared — the panel needs
+// the family/face shapes to render selects and previews, never the storage
+// layout behind them (the favicon's key is already absent from the row view).
+func brandingForView(b sitedom.SiteBranding) sitedom.SiteBranding {
+	if len(b.Fonts.Families) == 0 {
+		return b
+	}
+	out := b
+	out.Fonts.Families = make([]sitedom.FontFamily, len(b.Fonts.Families))
+	for i, fam := range b.Fonts.Families {
+		f := fam
+		f.Files = make([]sitedom.FontFile, len(fam.Files))
+		for j, file := range fam.Files {
+			file.Key = ""
+			f.Files[j] = file
+		}
+		out.Fonts.Families[i] = f
+	}
+	return out
+}
+
+// UploadSiteFontsRequest is the body for POST .../sites/:siteId/branding/fonts
+// — one font package: every entry is a single font file or a .zip archive of
+// them, base64-encoded. The service enforces the type, size and count policy.
+type UploadSiteFontsRequest struct {
+	Files []UploadSiteFontFile `json:"files" binding:"required,min=1,max=32"`
+}
+
+// UploadSiteFontFile is one uploaded payload inside the package.
+type UploadSiteFontFile struct {
+	Name       string `json:"name" binding:"required,max=255"`
+	ContentB64 string `json:"content_base64" binding:"required"`
+}
+
+// AddGoogleFontRequest is the body for POST .../branding/fonts/google — the
+// catalog family to import, which weights to keep and whether the italics
+// come along.
+type AddGoogleFontRequest struct {
+	Family        string `json:"family" binding:"required,max=64"`
+	Weights       []int  `json:"weights"`
+	IncludeItalic bool   `json:"include_italic"`
+}
+
+// FontSearchResponse is the catalog answer for GET .../branding/fonts/search.
+type FontSearchResponse struct {
+	Results []sitedom.FontSearchItem `json:"results"`
+}
+
+// StdFontStacksResponse is GET .../branding/fonts/standard: the built-in
+// typography choices the slot selects render from (id plus the CSS stack the
+// panel previews with).
+type StdFontStacksResponse struct {
+	Stacks []sitedom.StdFontStack `json:"stacks"`
 }
 
 // =========================================================================

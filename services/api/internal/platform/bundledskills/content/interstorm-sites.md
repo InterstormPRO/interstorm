@@ -97,6 +97,6 @@ Report back: what the visitor now sees, which files/collections you touched, the
 
 ## Tool reference
 
-**Sites:** `list_sites` (find a site and its id; `search`, `statuses`) · `get_site` (one site's state: status, the error reason, repository, environment, domain, languages) · `create_site` (starter, slug, optional `repositoryId`) · `duplicate_site` (name, slug, optional `repositoryId`; copies a `ready` site's files, not its domain or lead intake) · `generate_site_image` (prompt, name, size → library url) · `commit_site` (message; pushes and triggers auto-deploy)
+**Sites:** `list_sites` (find a site and its id; narrow it by the search text or by status) · `get_site` (one site's state: status, the error reason, repository, environment, domain, languages) · `create_site` (starter, slug, optional `repositoryId`) · `duplicate_site` (name, slug, optional `repositoryId`; copies a provisioned site's files, not its domain or lead intake) · `generate_site_image` (prompt, name, size → library url) · `commit_site` (message; pushes and triggers auto-deploy)
 **Site content (the CMS):** `list_site_collections` (collections, the schema each really enforces, the entries it holds) · `read_site_entry` (one entry's data) · `write_site_entry` (create or update an entry's data; schema-validated, auto-committed, a markdown body left untouched)
 **Around a site:** `list_repositories` · environment file and terminal tools (read, edit, `npm run build`)

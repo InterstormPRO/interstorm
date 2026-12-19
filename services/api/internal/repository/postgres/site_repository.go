@@ -72,14 +72,14 @@ type siteRecord struct {
 	// Favicon (migration 000144): the object-storage key of the canonical
 	// favicon bytes plus its name and MIME type. All nil/empty until a
 	// favicon is set — the workspace copy is what brand.mjs writes.
-	FaviconKey   *string    `db:"favicon_key"`
-	FaviconName  string     `db:"favicon_name"`
-	FaviconMime  string     `db:"favicon_mime"`
-	ErrorMessage *string    `db:"error_message"`
-	CreatedBy    *string    `db:"created_by"`
-	CreatedAt    time.Time  `db:"created_at"`
-	UpdatedAt    time.Time  `db:"updated_at"`
-	DeletedAt    *time.Time `db:"deleted_at"`
+	FaviconKey  *string `db:"favicon_key"`
+	FaviconName string  `db:"favicon_name"`
+	FaviconMime string  `db:"favicon_mime"`
+	ErrorMessage  *string         `db:"error_message"`
+	CreatedBy     *string         `db:"created_by"`
+	CreatedAt     time.Time       `db:"created_at"`
+	UpdatedAt     time.Time       `db:"updated_at"`
+	DeletedAt     *time.Time      `db:"deleted_at"`
 }
 
 type sitePublishTargetRecord struct {
@@ -114,10 +114,10 @@ type siteDeployRecord struct {
 // 000139). Pages is the per-page report as JSONB — the shape the wizard
 // renders while the pass runs.
 type siteImportRecord struct {
-	ID         string `db:"id"`
-	SiteID     string `db:"site_id"`
-	SourceURL  string `db:"source_url"`
-	Collection string `db:"collection"`
+	ID            string          `db:"id"`
+	SiteID        string          `db:"site_id"`
+	SourceURL     string          `db:"source_url"`
+	Collection    string          `db:"collection"`
 	// Mode (migration 000145) is the import kind — 'content' (the original
 	// behaviour) or 'html' (raw pages with their scripts). Mirrors the
 	// CHECK constraint; every INSERT passes it explicitly.
@@ -154,7 +154,11 @@ const siteCols = `id, project_id, name, slug, starter, clone_from_site_id, repos
 	ingest_node_id, lead_automation_id, lead_sealed_token,
 	lead_project_id, lead_tags, lead_assignee_id,
 	locales, default_locale,
-	branding, themes_enabled, favicon_key, favicon_name, favicon_mime,
+	branding, themes_enabled, favicon_key,
+	-- ALTER TABLE ADD COLUMN (000144) left NULLs on the pre-branding rows
+	-- while the record models name/mime as plain strings — coalesce or the
+	-- scan of any old site fails with "converting NULL to string".
+	COALESCE(favicon_name, '') AS favicon_name, COALESCE(favicon_mime, '') AS favicon_mime,
 	error_message, created_by, created_at, updated_at, deleted_at`
 
 const sitePublishTargetCols = `id, project_id, name, kind, config, secret, created_by, created_at, updated_at, deleted_at`

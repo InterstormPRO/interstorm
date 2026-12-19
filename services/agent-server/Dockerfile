@@ -295,9 +295,14 @@ RUN set -e; \
 # PLAYWRIGHT_BROWSERS_PATH moves the download out of $HOME so it lands in the
 # image, not on whatever volume a recreate mounts over /home/goose. The
 # `node -e` check fails the build when the browser is missing or cannot start,
-# the same posture as the pip layer's import check.
+# the same posture as the pip layer's import check. The npm prefix override pins
+# the install to /usr/local: this image's node comes from apt, whose default
+# global prefix is /usr, while the render script only resolves playwright from
+# /usr/local/lib/node_modules. The override stays inside this RUN so later
+# global installs keep the image's default layout.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
-RUN npm install -g playwright@1.65.2 \
+RUN export NPM_CONFIG_PREFIX=/usr/local \
+    && npm install -g playwright@1.65.2 \
     && npx playwright install --with-deps chromium \
     && node -e "const {chromium}=require('/usr/local/lib/node_modules/playwright');chromium.launch({headless:true,args:['--no-sandbox']}).then(b=>b.close()).then(()=>console.log('playwright chromium ok'))"
 

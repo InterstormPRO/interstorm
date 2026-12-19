@@ -1,9 +1,16 @@
 package executor
 
 import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
+
+	"github.com/google/uuid"
 
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 )
@@ -213,4 +220,115 @@ func TestBuildEnvironmentContext_NoLeadingSeparatorButEndsWithBlankLine(t *testi
 			}
 		})
 	}
+}
+
+// TestEnvironmentNotReadyError_BaseStringStable pins the exact wording this
+// error had before a stored reason could be appended to it: services/api's
+// Sites UI and its tests match on this text, so appending must never disturb
+// the prefix.
+func TestEnvironmentNotReadyError_BaseStringStable(t *testing.T) {
+	id := uuid.MustParse("b035c53e-0000-4000-8000-000000000001")
+	for _, status := range []string{"stopping", "deleting", "creating"} {
+		got := environmentNotReadyError(&postgres.Environment{ID: id, Status: status}).Error()
+		want := "executor: environment is not ready (environment_id=" + id.String() + ", status=" + status + ")"
+		if got != want {
+			t.Errorf("environmentNotReadyError(%s) =\n%q\nwant\n%q", status, got, want)
+		}
+	}
+}
+
+// TestEnvironmentNotReadyError_StoredReasonOnlyForErrorStatus checks the one
+// addition: an "error" row's error_message is surfaced, while a row in any
+// other status keeps quiet even when a stale message is still on it, and an
+// "error" row without a message reports the plain base string rather than a
+// dangling ": " suffix.
+func TestEnvironmentNotReadyError_StoredReasonOnlyForErrorStatus(t *testing.T) {
+	msg := "sandbox/docker: start environment: container not found"
+	for _, tc := range []struct {
+		name       string
+		env        *postgres.Environment
+		wantReason bool
+	}{
+		{"error with message", &postgres.Environment{Status: "error", ErrorMessage: &msg}, true},
+		{"error without message", &postgres.Environment{Status: "error"}, false},
+		{"error with empty message", func() *postgres.Environment {
+			empty := ""
+			return &postgres.Environment{Status: "error", ErrorMessage: &empty}
+		}(), false},
+		{"stopping keeps quiet", &postgres.Environment{Status: "stopping", ErrorMessage: &msg}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := environmentNotReadyError(tc.env).Error()
+			if !strings.HasPrefix(got, "executor: environment is not ready (environment_id=") {
+				t.Errorf("base wording lost: %q", got)
+			}
+			if tc.wantReason != strings.Contains(got, msg) {
+				t.Errorf("stored reason present = %v, want %v: %q", strings.Contains(got, msg), tc.wantReason, got)
+			}
+			if strings.HasSuffix(got, ": ") {
+				t.Errorf("message ends with a dangling separator: %q", got)
+			}
+		})
+	}
+}
+
+// quietLogger is a *slog.Logger that throws everything away, for the tests
+// below: the code they exercise logs its outcome instead of returning it.
+func quietLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+// TestRunPostStartBootstrapBoundedAndBestEffort guards the two promises the
+// attach path makes about the bootstrap: it runs under its own deadline (so a
+// container that accepts an exec but never finishes one cannot stall the turn
+// for the whole sandbox budget) and it never propagates an error to the turn.
+func TestRunPostStartBootstrapBoundedAndBestEffort(t *testing.T) {
+	var gotEnvID uuid.UUID
+	var gotRef string
+	var deadline time.Duration
+	var called bool
+
+	e := &Executor{log: quietLogger(), opts: Options{PostStartBootstrap: func(ctx context.Context, environmentID uuid.UUID, backendRef string) error {
+		called = true
+		gotEnvID, gotRef = environmentID, backendRef
+		d, ok := ctx.Deadline()
+		if !ok {
+			t.Error("bootstrap must run under a deadline of its own")
+		} else {
+			deadline = time.Until(d)
+		}
+		return errors.New("boom")
+	}}}
+
+	envID := uuid.New()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		// Run in its own goroutine so a bootstrap that never returns fails
+		// the watchdog below instead of hanging the whole test binary.
+		e.runPostStartBootstrap(context.Background(), envID, "container-1")
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("runPostStartBootstrap did not return")
+	}
+
+	if !called {
+		t.Fatal("PostStartBootstrap was never called")
+	}
+	if gotEnvID != envID || gotRef != "container-1" {
+		t.Errorf("bootstrap received environment_id=%s backend_ref=%q", gotEnvID, gotRef)
+	}
+	if deadline <= 0 || deadline > environmentBootstrapTimeout {
+		t.Errorf("bootstrap deadline = %s, want at most %s", deadline, environmentBootstrapTimeout)
+	}
+}
+
+// TestRunPostStartBootstrapWithoutOption is the nil-safety contract every
+// other executor Options field follows: unwired (every existing test and any
+// tool that builds an Executor from outside main.go) means no-op, not panic.
+func TestRunPostStartBootstrapWithoutOption(t *testing.T) {
+	e := &Executor{log: quietLogger()}
+	e.runPostStartBootstrap(context.Background(), uuid.New(), "container-1")
 }

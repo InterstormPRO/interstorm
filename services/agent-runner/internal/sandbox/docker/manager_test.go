@@ -1,8 +1,15 @@
 package docker
 
 import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"io"
 	"net/netip"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/moby/moby/api/types/network"
 )
@@ -134,4 +141,140 @@ func TestSetStateThenPopState_RoundTripsAndForgets(t *testing.T) {
 	if again := m.popState("container-1"); again != (handleState{}) {
 		t.Errorf("popState after the entry was already popped = %+v, want the zero value", again)
 	}
+}
+
+// stdoutFrame/stderrFrame are the two stream-type values stdcopy writes into
+// byte 0 of every multiplexed frame header — named here rather than spelled
+// as magic numbers in the fixtures below.
+const (
+	stdoutFrame byte = 1
+	stderrFrame byte = 2
+)
+
+// encodeExecFrame builds one Docker multiplexed frame, the wire format a
+// non-TTY exec attach stream carries: an 8-byte header (stream type, three
+// zero bytes, big-endian payload length) followed by the payload. Written by
+// hand instead of via stdcopy.NewStdWriter so these tests assert against the
+// format the daemon actually produces rather than against whatever another
+// helper in the same package happens to emit.
+func encodeExecFrame(streamType byte, payload string) []byte {
+	header := make([]byte, 8)
+	header[0] = streamType
+	binary.BigEndian.PutUint32(header[4:], uint32(len(payload)))
+	return append(header, payload...)
+}
+
+// TestCopyExecStreamReadsMultiplexedOutput is the happy path: both stdout and
+// stderr frames land in the one returned string, in arrival order, since
+// Exec's callers only ever want combined output. The reader is a plain
+// in-memory buffer, so there is nothing for the cancel hook to tear down.
+func TestCopyExecStreamReadsMultiplexedOutput(t *testing.T) {
+	in := append(encodeExecFrame(stdoutFrame, "out line\n"), encodeExecFrame(stderrFrame, "err line\n")...)
+
+	got, err := copyExecStream(context.Background(), bytes.NewReader(in), func() {})
+	if err != nil {
+		t.Fatalf("copyExecStream: %v", err)
+	}
+	if want := "out line\nerr line\n"; got != want {
+		t.Errorf("copyExecStream = %q, want %q", got, want)
+	}
+}
+
+// blockedExecStream never yields to a reader until its own Close is called —
+// the shape of a hijacked exec connection whose process hangs. That close is
+// exactly what the cancellation tests below assert copyExecStream performs,
+// and closeOnce keeps it idempotent, since the surrounding Exec also closes
+// the attach result through its own defer.
+type blockedExecStream struct {
+	closed    chan struct{}
+	closeOnce sync.Once
+}
+
+func (s *blockedExecStream) Read(_ []byte) (int, error) {
+	<-s.closed
+	return 0, io.ErrClosedPipe
+}
+
+func (s *blockedExecStream) Close() {
+	s.closeOnce.Do(func() { close(s.closed) })
+}
+
+// TestCopyExecStreamUnblocksOnContextCancel is the regression test for the
+// environment-start hang: a plain stdcopy.StdCopy blocks on the socket
+// regardless of ctx, so a cancelled caller (an expired op timeout, a client
+// that hung up) never returned and kept its semaphore slot, DB connection and
+// advisory start lock forever. Cancelling ctx must now end the read.
+func TestCopyExecStreamUnblocksOnContextCancel(t *testing.T) {
+	stream := &blockedExecStream{closed: make(chan struct{})}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := copyExecStream(ctx, stream, stream.Close)
+		done <- err
+	}()
+
+	// Give the read time to actually park on the socket before cancelling,
+	// otherwise this would pass by finishing before cancellation ever
+	// became relevant.
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("copyExecStream after cancel = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("copyExecStream ignored ctx cancellation — the un-cancelled StdCopy hang")
+	}
+}
+
+// TestCopyExecStreamReturnsPartialOutputOnCancel covers the diagnostic
+// contract diagnoseUnready relies on: output read before the stream was torn
+// down comes back alongside the error instead of being discarded, so a
+// truncated log tail still says something.
+func TestCopyExecStreamReturnsPartialOutputOnCancel(t *testing.T) {
+	stream := &blockedExecStream{closed: make(chan struct{})}
+	frame := encodeExecFrame(stdoutFrame, "first line\n")
+	reader := &framedThenBlockedReader{prefix: frame, rest: stream}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan string, 1)
+	go func() {
+		got, _ := copyExecStream(ctx, reader, stream.Close)
+		done <- got
+	}()
+
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+
+	select {
+	case got := <-done:
+		if want := "first line\n"; got != want {
+			t.Errorf("copyExecStream partial output = %q, want %q", got, want)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("copyExecStream ignored ctx cancellation — the un-cancelled StdCopy hang")
+	}
+}
+
+// framedThenBlockedReader hands out prefix first, then blocks exactly like the
+// stream behind it — a way to have bytes already demultiplexed before the
+// cancellation lands.
+type framedThenBlockedReader struct {
+	prefix []byte
+	rest   io.Reader
+}
+
+func (r *framedThenBlockedReader) Read(p []byte) (int, error) {
+	if len(r.prefix) > 0 {
+		n := copy(p, r.prefix)
+		r.prefix = r.prefix[n:]
+		return n, nil
+	}
+	return r.rest.Read(p)
 }

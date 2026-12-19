@@ -145,6 +145,17 @@ type Options struct {
 	// turn can open the template or reference material it was taught rather than
 	// recreating it. nil leaves a turn running without any: see memory_files.go.
 	MemoryFiles MemoryFileSource
+	// PostStartBootstrap performs the in-container preparations an environment's
+	// own lifecycle handlers run right after a container/Pod starts (provider-CLI
+	// home directories, authorized_keys + sshd) — see
+	// internal/acpbridge.Server.BootstrapEnvironment, which is what main.go wires
+	// here. The executor's attach path used to skip them, so an environment
+	// brought back by a conversation turn rather than by an explicit start
+	// command came up missing exactly what an SSH or CLI session needs, and
+	// nothing reported it. Best-effort by contract: coldStartEnvironment logs the
+	// error it returns and never fails the turn over it. nil (every test, and any
+	// wiring that omits it) leaves the attach path exactly as it behaved before.
+	PostStartBootstrap func(ctx context.Context, environmentID uuid.UUID, backendRef string) error
 }
 
 // Executor runs conversations for one process — holds the shared sandbox
@@ -674,6 +685,58 @@ func environmentReadyToStart(env *postgres.Environment) bool {
 		env.Status != "error" && env.Status != "deleting" && env.Status != "stopping"
 }
 
+// environmentNotReadyError builds the failure coldStartEnvironment returns when
+// environmentReadyToStart says no. The status alone rarely explains anything to
+// the person reading a failed turn: an environment sitting in "error" already
+// holds the reason it got there, written by whichever path failed (the start
+// handler, this file's own StartEnvironment error branch, the boot reconciler)
+// and surfaced on the environments page — so appending it here is what makes the
+// turn's error and the UI's error say the same thing instead of the turn dead-
+// ending at "status=error".
+//
+// The base string is kept byte-for-byte identical to what this used to report
+// (including for statuses other than "error", where there is no stored reason to
+// add): callers and tests match on it.
+func environmentNotReadyError(env *postgres.Environment) error {
+	err := fmt.Errorf("executor: environment is not ready (environment_id=%s, status=%s)", env.ID, env.Status)
+	if env.Status == "error" && env.ErrorMessage != nil && *env.ErrorMessage != "" {
+		return fmt.Errorf("%w: %s", err, *env.ErrorMessage)
+	}
+	return err
+}
+
+// environmentBootstrapTimeout bounds the post-start bootstrap an attach
+// performs. Mirrors internal/acpbridge's own constant of the same name, which
+// caps the very same steps on the command-driven path: the steps shell into the
+// container, so without a ceiling of their own a container that accepts an exec
+// but never completes one would stall this turn for all of ctx's (the sandbox
+// operation's) budget rather than just doing without the bootstrap.
+const environmentBootstrapTimeout = 60 * time.Second
+
+// runPostStartBootstrap calls opts.PostStartBootstrap under its own deadline and
+// reports the outcome in the log only — never as an error to the caller. The
+// bootstrap makes an environment pleasant to reach over SSH/CLI, while the turn
+// that just started the container needs nothing from it, so failing here must not
+// cost the user their reply.
+func (e *Executor) runPostStartBootstrap(ctx context.Context, environmentID uuid.UUID, backendRef string) {
+	if e.opts.PostStartBootstrap == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, environmentBootstrapTimeout)
+	defer cancel()
+
+	started := time.Now()
+	if err := e.opts.PostStartBootstrap(ctx, environmentID, backendRef); err != nil {
+		e.log.Warn("executor: post-start environment bootstrap failed",
+			"environment_id", environmentID, "backend_ref", backendRef,
+			"duration", time.Since(started).String(), "error", err)
+		return
+	}
+	e.log.Info("executor: post-start environment bootstrap finished",
+		"environment_id", environmentID, "backend_ref", backendRef,
+		"duration", time.Since(started).String())
+}
+
 // coldStartEnvironment attaches trigger to trigger.EnvironmentID's already-
 // created static environment instead of spinning up a fresh disposable
 // sandbox — the environment counterpart to coldStart. ctx bounds
@@ -742,7 +805,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	// or simply the user's next message) finds status "stopped" instead
 	// and proceeds normally.
 	if !environmentReadyToStart(env) {
-		return nil, "", "", fmt.Errorf("executor: environment is not ready (environment_id=%s, status=%s)", environmentID, env.Status)
+		return nil, "", "", environmentNotReadyError(env)
 	}
 
 	// Fetched once, here, and reused below for both StartEnvironment's own
@@ -869,7 +932,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 		return nil, "", "", fmt.Errorf("executor: re-check environment %s after acquiring start lock: %w", environmentID, err)
 	}
 	if !environmentReadyToStart(env) {
-		return nil, "", "", fmt.Errorf("executor: environment is not ready (environment_id=%s, status=%s)", environmentID, env.Status)
+		return nil, "", "", environmentNotReadyError(env)
 	}
 
 	// Always calls StartEnvironment, even if env.Status already says
@@ -935,6 +998,11 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	if err := e.envRepo.TouchEnvironment(ctx, environmentID); err != nil {
 		e.log.Warn("executor: failed to touch environment", "environment_id", environmentID, "error", err)
 	}
+	// Same post-start preparations the environment lifecycle handlers perform,
+	// against the container this attach just started — handle.BackendRef, not
+	// env.BackendRef, since StartEnvironment may have recreated a container
+	// removed outside of Interstorm PRO and the new ID is the reachable one.
+	e.runPostStartBootstrap(ctx, environmentID, handle.BackendRef)
 
 	if cfg.AgentType == agent.AgentTypeProviderCLI {
 		// Goose ignores its own extension/skill config entirely once a CLI

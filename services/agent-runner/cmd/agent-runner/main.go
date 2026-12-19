@@ -115,15 +115,47 @@ func run(log *slog.Logger) error {
 	// executor lists the files those memories hold into a working directory.
 	memoryRepo := postgres.NewMemoryRepository(db)
 
+	// The environment lifecycle server is built before the executor rather than
+	// after it, because the executor needs one of its methods: an environment a
+	// conversation turn brings back up has to get the same in-container
+	// preparations an explicit start command gives it (see
+	// executor.Options.PostStartBootstrap). Everything acpbridge.Server reads is
+	// already constructed at this point, so nothing else about startup ordering
+	// changes.
+	publisher := messaging.NewPublisher(redisClient)
+	agentRepo := postgres.NewAgentRepository(db)
+	acpRegistry := acpbridge.New(redisClient, publisher, log)
+
+	acpServer := &acpbridge.Server{
+		Registry:              acpRegistry,
+		AgentRepo:             agentRepo,
+		ConvRepo:              convRepo,
+		Publisher:             publisher,
+		InternalToken:         settings.InternalAPIKey,
+		LLMModelsPath:         settings.LLMModelsPath,
+		SandboxMgr:            sandboxBackend,
+		EnvironmentRepo:       envRepo,
+		SSHKeyRepo:            sshKeyRepo,
+		SSHPortRangeStart:     settings.SSHBastionPortRangeStart,
+		SSHPortRangeEnd:       settings.SSHBastionPortRangeEnd,
+		PortForwardRepo:       portForwardRepo,
+		PortForwardRangeStart: settings.PortForwardRangeStart,
+		PortForwardRangeEnd:   settings.PortForwardRangeEnd,
+		Backend:               settings.SandboxBackend,
+		MCPDevSourceDir:       settings.MCPDevSourceDir,
+		Log:                   log,
+	}
+
 	exec := executor.New(sandboxBackend, envRepo, convRepo, portForwardRepo, encryptor, executor.Options{
-		Image:           settings.AgentServerImage,
-		AgentKeys:       agentKeys,
-		InterstormAPIURL:      settings.InterstormAPIURL,
-		InterstormGatewayURL:  settings.InterstormGatewayURL,
-		MCPDevSourceDir: settings.MCPDevSourceDir,
-		PortForwardHost: settings.PortForwardHost,
-		Attachments:     artifacts,
-		MemoryFiles:     executor.NewMemoryFileSource(memoryRepo, artifacts),
+		Image:                settings.AgentServerImage,
+		AgentKeys:            agentKeys,
+		InterstormAPIURL:     settings.InterstormAPIURL,
+		InterstormGatewayURL: settings.InterstormGatewayURL,
+		MCPDevSourceDir:      settings.MCPDevSourceDir,
+		PortForwardHost:      settings.PortForwardHost,
+		Attachments:          artifacts,
+		MemoryFiles:          executor.NewMemoryFileSource(memoryRepo, artifacts),
+		PostStartBootstrap:   acpServer.BootstrapEnvironment,
 	}, log)
 
 	chatSandboxes := chatsandbox.New()
@@ -156,10 +188,7 @@ func run(log *slog.Logger) error {
 	// side effects fire for a provider_cli entry too.
 	providerCLIEnvClients := chatsandbox.New()
 	inFlight := registry.New()
-	publisher := messaging.NewPublisher(redisClient)
-	agentRepo := postgres.NewAgentRepository(db)
 
-	acpRegistry := acpbridge.New(redisClient, publisher, log)
 	acpDispatcher := &acpbridge.Dispatcher{
 		Registry:  acpRegistry,
 		ConvRepo:  convRepo,
@@ -187,25 +216,6 @@ func run(log *slog.Logger) error {
 
 	consumer := messaging.NewConsumer(redisClient, settings.WorkerConcurrency, h.Handle, h.HandleControl, log)
 
-	acpServer := &acpbridge.Server{
-		Registry:              acpRegistry,
-		AgentRepo:             agentRepo,
-		ConvRepo:              convRepo,
-		Publisher:             publisher,
-		InternalToken:         settings.InternalAPIKey,
-		LLMModelsPath:         settings.LLMModelsPath,
-		SandboxMgr:            sandboxBackend,
-		EnvironmentRepo:       envRepo,
-		SSHKeyRepo:            sshKeyRepo,
-		SSHPortRangeStart:     settings.SSHBastionPortRangeStart,
-		SSHPortRangeEnd:       settings.SSHBastionPortRangeEnd,
-		PortForwardRepo:       portForwardRepo,
-		PortForwardRangeStart: settings.PortForwardRangeStart,
-		PortForwardRangeEnd:   settings.PortForwardRangeEnd,
-		Backend:               settings.SandboxBackend,
-		MCPDevSourceDir:       settings.MCPDevSourceDir,
-		Log:                   log,
-	}
 	envCommandConsumer := messaging.NewEnvironmentCommandConsumer(
 		redisClient,
 		settings.EnvironmentProvisionConcurrency,
@@ -513,7 +523,11 @@ const reconcileItemTimeout = 150 * time.Second
 
 // reconcileEnvironmentsOnStartup verifies every environment the database
 // believes is "running" still actually has a live backing container/Pod —
-// the fix for a gap only agent-runner's own downtime can create. While
+// the fix for a gap only agent-runner's own downtime can create. It runs two
+// passes over the fleet: that "running" verification
+// (reconcileRunningEnvironments, described in full below) and the recovery of
+// environments caught mid-provisioning by the same restart
+// (reconcileUnsettledEnvironments). While
 // it's up, Start/Stop/Delete are the only ways an environment's
 // container/Pod goes away, and each already keeps status in sync (see
 // docker.Manager.StopEnvironment/DeleteEnvironment's own not-found
@@ -558,17 +572,22 @@ func reconcileEnvironmentsOnStartup(
 	mcpDevSourceDir string,
 	log *slog.Logger,
 ) {
-	envs, err := envRepo.ListRunningEnvironments(ctx)
-	if err != nil {
-		log.Warn("agent-runner: failed to list running environments for startup reconciliation", "error", err)
-		return
-	}
-	if len(envs) == 0 {
-		return
-	}
-	log.Info("agent-runner: reconciling running environments against their backing containers/Pods",
-		"count", len(envs), "concurrency", reconcileConcurrency)
+	reconcileRunningEnvironments(ctx, envRepo, encryptor, acpServer, mcpDevSourceDir, log)
+	reconcileUnsettledEnvironments(ctx, envRepo, encryptor, acpServer, mcpDevSourceDir, log)
+}
 
+// dispatchReconcileItems runs item over envs with at most
+// reconcileConcurrency of them in flight, each under its own
+// reconcileItemTimeout budget, and returns only once every started item
+// finished (or ctx was cancelled, which stops dispatching further ones —
+// already-running ones still get waited on). Shared by both startup
+// reconciliation passes so the two can't drift apart on how the bounding
+// works.
+func dispatchReconcileItems(
+	ctx context.Context,
+	envs []*postgres.Environment,
+	item func(ctx context.Context, env *postgres.Environment),
+) {
 	sem := make(chan struct{}, reconcileConcurrency)
 	var wg sync.WaitGroup
 	// Labeled so the <-ctx.Done() case below can actually stop the
@@ -590,10 +609,37 @@ dispatch:
 			defer func() { <-sem }()
 			itemCtx, cancel := context.WithTimeout(ctx, reconcileItemTimeout)
 			defer cancel()
-			reconcileOneEnvironment(itemCtx, envRepo, encryptor, acpServer, mcpDevSourceDir, env, log)
+			item(itemCtx, env)
 		}(env)
 	}
 	wg.Wait()
+}
+
+// reconcileRunningEnvironments is the "running" half of
+// reconcileEnvironmentsOnStartup — the pass its own doc comment above
+// describes in full.
+func reconcileRunningEnvironments(
+	ctx context.Context,
+	envRepo *postgres.EnvironmentRepository,
+	encryptor *secret.Encryptor,
+	acpServer *acpbridge.Server,
+	mcpDevSourceDir string,
+	log *slog.Logger,
+) {
+	envs, err := envRepo.ListRunningEnvironments(ctx)
+	if err != nil {
+		log.Warn("agent-runner: failed to list running environments for startup reconciliation", "error", err)
+		return
+	}
+	if len(envs) == 0 {
+		return
+	}
+	log.Info("agent-runner: reconciling running environments against their backing containers/Pods",
+		"count", len(envs), "concurrency", reconcileConcurrency)
+
+	dispatchReconcileItems(ctx, envs, func(itemCtx context.Context, env *postgres.Environment) {
+		reconcileOneEnvironment(itemCtx, envRepo, encryptor, acpServer, mcpDevSourceDir, env, log)
+	})
 	log.Info("agent-runner: finished startup reconciliation of running environments")
 }
 
@@ -639,14 +685,36 @@ func classifyReconcileResult(err error) reconcileOutcome {
 	return reconcileOutcomeLeaveUnchanged
 }
 
+// environmentConfigFromRow builds the "context-free caller"
+// sandbox.EnvironmentConfig both startup reconciliation passes hand to
+// StartEnvironmentByID: everything an environment's row says its container/Pod
+// should be created/recreated with, and nothing else. No cfg.Env, deliberately —
+// this process has no attaching conversation/agent to source one from, and both
+// backends' ensureEnvironmentInfraEnv no-op on an empty cfg.Env rather than
+// treating it as "clear every key". PortMappings are left out for the same reason
+// they'd be pointless to compute here: StartEnvironmentByID rebuilds the full set
+// from the row and the port-forward table regardless of what a caller passes.
+func environmentConfigFromRow(env *postgres.Environment, secretKey, mcpDevSourceDir string) sandbox.EnvironmentConfig {
+	var image string
+	if env.Image != nil {
+		image = *env.Image
+	}
+	return sandbox.EnvironmentConfig{
+		EnvironmentID:   env.ID.String(),
+		Image:           image,
+		CPULimit:        env.CPULimit,
+		MemoryLimit:     env.MemoryLimit,
+		DiskLimitGB:     env.DiskLimitGB,
+		DockerEnabled:   env.DockerEnabled,
+		SecretKey:       secretKey,
+		MCPDevSourceDir: mcpDevSourceDir,
+	}
+}
+
 // reconcileOneEnvironment is reconcileEnvironmentsOnStartup's per-row
 // worker — see that function's own doc comment for why this runs at all.
-// Builds the same "context-free caller" EnvironmentConfig
-// ExecuteStartEnvironment's plain restart already uses (no cfg.Env): this
-// reconciler has no attaching conversation/agent to source one from, and
-// both backends' ensureEnvironmentInfraEnv already no-op on an empty
-// cfg.Env rather than treat it as "clear every key" (see that method's own
-// doc comment on each backend) — exactly the behavior wanted here.
+// Builds its EnvironmentConfig with environmentConfigFromRow, the same
+// "context-free caller" shape ExecuteStartEnvironment's plain restart uses.
 //
 // Acquires envRepo.TryLockEnvironmentForStart before calling
 // StartEnvironmentByID (not after) — see that method's own doc comment:
@@ -693,27 +761,13 @@ func reconcileOneEnvironment(
 		return
 	}
 
-	var image string
-	if env.Image != nil {
-		image = *env.Image
-	}
-
 	// self-heals via StartEnvironmentByID -> SandboxMgr.StartEnvironment on
 	// both backends when the container/Pod is gone but its volume/PVC
 	// survives (docker.Manager.recreateGoneEnvironmentContainer,
 	// k8s.Manager.recreateGoneEnvironmentDeployment) — only a genuinely
 	// unrecoverable environment (volume/PVC gone too) or an unrelated
 	// backend failure reaches the error branch below.
-	_, _, recreatedBackendRef, err := acpServer.StartEnvironmentByID(ctx, env.ID, *env.BackendRef, sandbox.EnvironmentConfig{
-		EnvironmentID:   env.ID.String(),
-		Image:           image,
-		CPULimit:        env.CPULimit,
-		MemoryLimit:     env.MemoryLimit,
-		DiskLimitGB:     env.DiskLimitGB,
-		DockerEnabled:   env.DockerEnabled,
-		SecretKey:       secretKey,
-		MCPDevSourceDir: mcpDevSourceDir,
-	})
+	_, _, recreatedBackendRef, err := acpServer.StartEnvironmentByID(ctx, env.ID, *env.BackendRef, environmentConfigFromRow(env, secretKey, mcpDevSourceDir))
 	switch classifyReconcileResult(err) {
 	case reconcileOutcomeClaimRunning:
 		// Handled below, after the switch — kept out of this case body so
@@ -759,6 +813,178 @@ func reconcileOneEnvironment(
 	} else if !won {
 		log.Info("agent-runner: environment status changed concurrently during startup reconciliation, leaving it as-is", "environment_id", env.ID)
 	}
+}
+
+// unsettledEnvironmentGrace is how long an environment's row must have sat in
+// "creating"/"starting", untouched, before startup reconciliation treats it as
+// abandoned rather than in flight. It has to clear every legitimate
+// provisioning path's own worst case, or a boot that lands mid-create would
+// fight the very command that's still working: the environment command consumer
+// allows a single command 8 minutes (messaging.environmentCommandOpTimeout) and
+// services/api waits 10 for its reply (environment.aiAgentProvisionHTTPTimeout),
+// while the create call itself additionally waits behind the advisory start lock
+// a concurrent attach can be holding. 12 minutes sits above all three, so a row
+// this pass picks up has no live worker left that could still finish it — which,
+// after a restart of the process that owned that work, is exactly the situation.
+const unsettledEnvironmentGrace = 12 * time.Minute
+
+// unsettledNoRefMessage and unsettledInterruptedPrefix are the two error_message
+// values this recovery writes. Named because services/api's UI shows the column
+// verbatim: a person reading "environment is in error" needs to know this was the
+// platform losing its place, not something they did.
+const (
+	unsettledNoRefMessage      = "environment creation was interrupted by an agent-runner restart; delete and recreate it"
+	unsettledInterruptedPrefix = "environment provisioning was interrupted by an agent-runner restart: "
+)
+
+// unsettledRecoveryAction is reconcileOneUnsettledEnvironment's decision, as a
+// pure function of the row it was handed — split out the same way
+// reconcileOutcome/classifyReconcileResult are, so the branch has direct unit
+// coverage without a database.
+type unsettledRecoveryAction int
+
+const (
+	// unsettledRecoveryStart: the row got far enough to have a container/Pod
+	// recorded, so the interrupted step is finishable — starting it (which
+	// self-heals a container that died in the restart) settles the status.
+	unsettledRecoveryStart unsettledRecoveryAction = iota
+	// unsettledRecoveryFailMissingRef: "creating" never reached the point of
+	// persisting a backend_ref, so there is nothing here to start. Nothing this
+	// process can do would recreate it correctly (the create command carried the
+	// caller's own image/limits/env, never stored on the row beforehand), so the
+	// honest move is to stop pretending it's in progress.
+	unsettledRecoveryFailMissingRef
+)
+
+// unsettledRecoveryKind decides which of the two a row gets. Kept to that one
+// decision so it stays trivially testable.
+func unsettledRecoveryKind(env *postgres.Environment) unsettledRecoveryAction {
+	if env.BackendRef != nil && *env.BackendRef != "" {
+		return unsettledRecoveryStart
+	}
+	return unsettledRecoveryFailMissingRef
+}
+
+// reconcileUnsettledEnvironments is the second half of
+// reconcileEnvironmentsOnStartup: it settles rows the process's own restart
+// stranded in "creating"/"starting".
+//
+// This is the gap that turns one agent-runner restart into a permanently dead
+// site: services/api marks an environment "creating"/"starting" before sending the
+// command, and only the command's own completion — or its explicit failure — moves
+// it out of that status. Kill the process mid-command and the stream entry is gone
+// (the consumer's PEL recovery answers it with "agent-runner restarted before the
+// command finished", P0.3, but nothing re-runs it), while the row keeps claiming a
+// provisioning that no one is performing. The Sites provisioning/import waiters
+// then poll a status that will never change, and every later user Start is
+// rejected or short-circuited by that same stale status.
+//
+// Runs after reconcileRunningEnvironments, in the same backgrounded goroutine, so
+// a stuck row is settled before the process starts serving traffic it could
+// otherwise contradict — and so it inherits that pass's whole safety property of
+// never blocking startup (see reconcileEnvironmentsOnStartup's own doc comment).
+func reconcileUnsettledEnvironments(
+	ctx context.Context,
+	envRepo *postgres.EnvironmentRepository,
+	encryptor *secret.Encryptor,
+	acpServer *acpbridge.Server,
+	mcpDevSourceDir string,
+	log *slog.Logger,
+) {
+	envs, err := envRepo.ListUnsettledEnvironments(ctx, time.Now().Add(-unsettledEnvironmentGrace))
+	if err != nil {
+		log.Warn("agent-runner: failed to list unsettled environments for startup reconciliation", "error", err)
+		return
+	}
+	if len(envs) == 0 {
+		return
+	}
+	log.Info("agent-runner: recovering environments left mid-provisioning by this restart",
+		"count", len(envs), "concurrency", reconcileConcurrency, "grace", unsettledEnvironmentGrace.String())
+
+	dispatchReconcileItems(ctx, envs, func(itemCtx context.Context, env *postgres.Environment) {
+		reconcileOneUnsettledEnvironment(itemCtx, envRepo, encryptor, acpServer, mcpDevSourceDir, env, log)
+	})
+	log.Info("agent-runner: finished recovering environments left mid-provisioning")
+}
+
+// reconcileOneUnsettledEnvironment is reconcileUnsettledEnvironments' per-row
+// worker — see that function's own doc comment for why the rows it handles exist.
+// Same TryLockEnvironmentForStart discipline as reconcileOneEnvironment: a live
+// start command or conversation attach that already holds this environment is
+// further along than this pass can be, so it's left entirely alone.
+func reconcileOneUnsettledEnvironment(
+	ctx context.Context,
+	envRepo *postgres.EnvironmentRepository,
+	encryptor *secret.Encryptor,
+	acpServer *acpbridge.Server,
+	mcpDevSourceDir string,
+	env *postgres.Environment,
+	log *slog.Logger,
+) {
+	if unsettledRecoveryKind(env) == unsettledRecoveryFailMissingRef {
+		msg := unsettledNoRefMessage
+		log.Warn("agent-runner: environment is stuck provisioning with no backend_ref, marking it errored",
+			"environment_id", env.ID, "status", env.Status)
+		if err := envRepo.UpdateEnvironmentStatus(ctx, env.ID, "error", nil, &msg); err != nil {
+			log.Warn("agent-runner: failed to record environment error status", "environment_id", env.ID, "error", err)
+		}
+		return
+	}
+
+	acquired, release, err := envRepo.TryLockEnvironmentForStart(ctx, env.ID)
+	if err != nil {
+		log.Warn("agent-runner: failed to acquire start lock, skipping this unsettled environment for this pass",
+			"environment_id", env.ID, "error", err)
+		return
+	}
+	if !acquired {
+		log.Info("agent-runner: unsettled environment is already being started elsewhere, leaving it to that", "environment_id", env.ID)
+		return
+	}
+	defer release()
+
+	secretKey, err := encryptor.Decrypt(env.SecretKeyEncrypted)
+	if err != nil {
+		// Nothing can be started without the key, and "error" would be the
+		// wrong thing to blame: the environment itself may be perfectly fine.
+		// Stays unsettled, and the next boot (or the next attach, which
+		// self-heals on its own) tries again.
+		log.Warn("agent-runner: failed to decrypt secret key during unsettled environment recovery", "environment_id", env.ID, "error", err)
+		return
+	}
+
+	_, _, recreatedBackendRef, err := acpServer.StartEnvironmentByID(ctx, env.ID, *env.BackendRef, environmentConfigFromRow(env, secretKey, mcpDevSourceDir))
+	if err != nil {
+		// Unlike reconcileOneEnvironment's "leave it untouched for a retry",
+		// every failure here is reported: this row was already stuck before
+		// this pass ran, so preserving that status preserves the bug. The
+		// reason goes into error_message, which is what makes the difference
+		// between an environment someone can act on and one they can only
+		// delete.
+		msg := unsettledInterruptedPrefix + err.Error()
+		log.Warn("agent-runner: failed to recover an environment left mid-provisioning",
+			"environment_id", env.ID, "status", env.Status, "error", err)
+		if updErr := envRepo.UpdateEnvironmentStatus(ctx, env.ID, "error", nil, &msg); updErr != nil {
+			log.Warn("agent-runner: failed to record environment error status", "environment_id", env.ID, "error", updErr)
+		}
+		return
+	}
+
+	var backendRefPtr *string
+	if recreatedBackendRef != "" {
+		backendRefPtr = &recreatedBackendRef
+	}
+	// ClaimEnvironmentRunning rather than a plain status write, same reasoning as
+	// coldStartEnvironment's: an idle-reaper stop or an explicit delete racing
+	// this recovery must win, not be stomped back to "running".
+	if won, err := envRepo.ClaimEnvironmentRunning(ctx, env.ID, backendRefPtr); err != nil {
+		log.Warn("agent-runner: failed to persist recovered environment status", "environment_id", env.ID, "error", err)
+	} else if !won {
+		log.Info("agent-runner: environment status changed concurrently during recovery, leaving it as-is", "environment_id", env.ID)
+		return
+	}
+	log.Info("agent-runner: recovered an environment left mid-provisioning", "environment_id", env.ID)
 }
 
 // reconcileConversationGrace is how long a "running" row must have gone

@@ -37,6 +37,8 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -59,6 +61,7 @@ func (s *Server) registerEnvironmentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /internal/environments/{id}", s.requireInternalToken(s.handleDeleteEnvironment))
 	mux.HandleFunc("POST /internal/environments/{id}/folders", s.requireInternalToken(s.handleCreateEnvironmentFolder))
 	mux.HandleFunc("POST /internal/environments/{id}/exec", s.requireInternalToken(s.handleExecEnvironment))
+	mux.HandleFunc("POST /internal/environments/{id}/files", s.requireInternalToken(s.handleCopyEnvironmentFiles))
 	mux.HandleFunc("GET /internal/environments/{id}/browse", s.requireInternalToken(s.handleBrowseEnvironment))
 	mux.HandleFunc("GET /internal/environments/{id}/cli-auth/verify", s.requireInternalToken(s.handleVerifyCLIAuth))
 	mux.HandleFunc("POST /internal/environments/{id}/ssh-keys/sync", s.requireInternalToken(s.handleSyncEnvironmentSSHKeys))
@@ -144,15 +147,17 @@ func (s *Server) ensureCLIHomeDirs(ctx context.Context, environmentID uuid.UUID,
 }
 
 // bootstrapSSHKeys renders backendRef's authorized_keys from every SSH key
-// registered on environmentID and starts its sshd — called once, right
-// after a fresh container/Pod exists with nothing pushed to it yet: from
-// ExecuteCreateEnvironment (a brand-new container) and, on the docker
-// backend only, from ExecuteRestartEnvironmentPorts (a recreated
-// container — the kubernetes backend never touches the Pod on a restart,
-// so its own authorized_keys are already intact and this is skipped
-// there). Best-effort: a failure here is logged, never returned as the
-// caller's own error — the container/Pod lifecycle operation itself
-// already succeeded by the time this runs, and the handleSyncEnvironmentSSHKeys
+// registered on environmentID and starts its sshd — reached only through
+// runPostStartBootstrap, i.e. right after a fresh container/Pod exists with
+// nothing pushed to it yet: from ExecuteCreateEnvironment (a brand-new
+// container), from StartEnvironmentByID (a container that may have been
+// recreated by StartEnvironment's own self-heal) and, on the docker backend
+// only, from ExecuteRestartEnvironmentPorts (a recreated container — the
+// kubernetes backend never touches the Pod on a restart, so its own
+// authorized_keys are already intact and this is skipped there). Best-effort:
+// a failure here is logged, never returned as the caller's own error — the
+// container/Pod lifecycle operation itself already succeeded by the time this
+// runs, and the handleSyncEnvironmentSSHKeys
 // endpoint (unchanged by this file's port-mapping rework) can always
 // re-push authorized_keys later.
 func (s *Server) bootstrapSSHKeys(ctx context.Context, environmentID uuid.UUID, backendRef string) {
@@ -167,6 +172,88 @@ func (s *Server) bootstrapSSHKeys(ctx context.Context, environmentID uuid.UUID, 
 	if err := sandbox.BootstrapEnvironmentSSH(ctx, s.SandboxMgr, backendRef, keys); err != nil {
 		s.Log.Warn("acpbridge: failed to bootstrap environment sshd", "environment_id", environmentID, "error", err)
 	}
+}
+
+// environmentBootstrapTimeout bounds the post-create/post-start in-container
+// steps runPostStartBootstrap performs. Both steps are best-effort — neither
+// can fail the lifecycle operation that already succeeded — but they run
+// while ExecuteStartEnvironment holds the environment's advisory start lock
+// and while the command consumer holds one of its semaphore slots, and each
+// one shells into the container via sandbox.Backend.Exec. Without a ceiling
+// of their own, a container that accepts an exec but never completes one
+// would hold that lock and that slot for as long as the process lives, which
+// is how a single wedged start starved every later environment command.
+const environmentBootstrapTimeout = 60 * time.Second
+
+// runPostStartBootstrap performs the two per-environment preparations every
+// freshly running container/Pod needs: the provider-CLI home directories (see
+// ensureCLIHomeDirs) and, for environments that have an SSH port published,
+// the authorized_keys render plus sshd start (see bootstrapSSHKeys). They are
+// independent of each other, so they run concurrently under one shared
+// deadline rather than back-to-back under two.
+//
+// sshPort of 0 means SSH isn't configured for this environment, so the sshd
+// step is skipped rather than attempted and failed. Callers that must skip
+// both steps entirely — the kubernetes backend on a port-mapping restart,
+// where the Pod was never recreated and kept everything it needs — guard the
+// call itself instead of passing flags that would always travel together.
+func (s *Server) runPostStartBootstrap(ctx context.Context, environmentID uuid.UUID, backendRef string, sshPort int) {
+	if backendRef == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, environmentBootstrapTimeout)
+	defer cancel()
+
+	started := time.Now()
+	var wg sync.WaitGroup
+	steps := []func(context.Context){
+		func(ctx context.Context) { s.ensureCLIHomeDirs(ctx, environmentID, backendRef) },
+	}
+	if sshPort != 0 {
+		steps = append(steps, func(ctx context.Context) { s.bootstrapSSHKeys(ctx, environmentID, backendRef) })
+	}
+	for _, step := range steps {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			step(ctx)
+		}()
+	}
+	wg.Wait()
+
+	s.Log.Info("acpbridge: environment bootstrap finished",
+		"environment_id", environmentID, "backend_ref", backendRef,
+		"duration", time.Since(started).String())
+}
+
+// BootstrapEnvironment is runPostStartBootstrap for callers outside this
+// package's own lifecycle handlers — in practice the executor's conversation
+// attach path, which starts a container through sandbox.Backend directly and so
+// otherwise never performs these preparations at all (see
+// executor.Options.PostStartBootstrap).
+//
+// sshPort is read back from the environment row rather than passed in: an attach
+// has it as a database value, not as a freshly assigned one. The read failing is
+// the only error this returns, and the only step it then skips — the SSH part is
+// the one a wrong ssh_port would get wrong, so guessing 0 (silently leaving
+// sshd unbootstrapped) is worse than reporting it. Both in-container steps stay
+// best-effort inside runPostStartBootstrap, which logs rather than failing.
+func (s *Server) BootstrapEnvironment(ctx context.Context, environmentID uuid.UUID, backendRef string) error {
+	if s.EnvironmentRepo == nil {
+		s.Log.Warn("acpbridge: no environment repository, skipping requested bootstrap",
+			"environment_id", environmentID, "backend_ref", backendRef)
+		return nil
+	}
+	env, err := s.EnvironmentRepo.FindEnvironmentByID(ctx, environmentID)
+	if err != nil {
+		return fmt.Errorf("acpbridge: read environment %s for bootstrap: %w", environmentID, err)
+	}
+	sshPort := 0
+	if env.SSHPort != nil {
+		sshPort = *env.SSHPort
+	}
+	s.runPostStartBootstrap(ctx, environmentID, backendRef, sshPort)
+	return nil
 }
 
 // buildPortMappings assembles the full desired container-port -> host-port
@@ -293,10 +380,7 @@ func (s *Server) ExecuteCreateEnvironment(ctx context.Context, req createEnviron
 		return nil, err
 	}
 
-	s.ensureCLIHomeDirs(ctx, environmentID, handle.BackendRef)
-	if sshPort != 0 {
-		s.bootstrapSSHKeys(ctx, environmentID, handle.BackendRef)
-	}
+	s.runPostStartBootstrap(ctx, environmentID, handle.BackendRef, sshPort)
 
 	return &createEnvironmentResponse{
 		Backend:    handle.Backend,
@@ -485,10 +569,7 @@ func (s *Server) StartEnvironmentByID(ctx context.Context, environmentID uuid.UU
 	if handle.BackendRef != "" && handle.BackendRef != backendRef {
 		recreatedBackendRef = handle.BackendRef
 	}
-	s.ensureCLIHomeDirs(ctx, environmentID, firstNonEmpty(recreatedBackendRef, backendRef))
-	if sshPort != 0 {
-		s.bootstrapSSHKeys(ctx, environmentID, firstNonEmpty(recreatedBackendRef, backendRef))
-	}
+	s.runPostStartBootstrap(ctx, environmentID, firstNonEmpty(recreatedBackendRef, backendRef), sshPort)
 	return handle, sshPort, recreatedBackendRef, nil
 }
 
@@ -602,7 +683,7 @@ var forbiddenFolderTargets = map[string]bool{
 	"/dev":              true,
 	"/etc":              true,
 	"/home":             true,
-	"/home/interstorm":        true,
+	"/home/interstorm":  true,
 	environmentHomeRoot: true,
 	"/lib":              true,
 	"/lib64":            true,
@@ -744,6 +825,108 @@ func (s *Server) handleExecEnvironment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, execEnvironmentResponse{Output: out, ExitCode: exitCode})
+}
+
+// -----------------------------------------------------------------------
+// POST /internal/environments/{id}/files
+// -----------------------------------------------------------------------
+
+// environmentCopyMaxBytes caps one file-copy request body. It is the same ceiling
+// services/api puts on the workspace archive it ships between two sites'
+// environments, so a payload the caller is allowed to build is always allowed to
+// arrive; anything larger is either a mistake or not something a person can
+// review.
+const environmentCopyMaxBytes = 64 << 20
+
+// safeCopyDestination validates the directory a tar body is unpacked into.
+//
+// The path must be absolute and must not carry a ".." segment. The absolute-path
+// rule is not decoration: on docker, CopyToEnvironment hands DestinationPath
+// straight to the archive-copy API, and a relative one resolves against whatever
+// the daemon considers the container's working directory — the caller would
+// not know where its files landed. The ".." rule is checked on the raw segments
+// rather than after path.Clean, because Clean *silently* rewrites "/tmp/../etc"
+// to "/etc": a caller that mis-assembled a path would get its files written
+// somewhere else instead of an error, which is the worse failure.
+//
+// Destination is a directory, not a file — tar carries its own member names.
+func safeCopyDestination(destPath string) (string, error) {
+	if destPath == "" {
+		return "", errors.New("destination path is required")
+	}
+	if !strings.HasPrefix(destPath, "/") {
+		return "", fmt.Errorf("destination path %q is not absolute", destPath)
+	}
+	for _, seg := range strings.Split(destPath, "/") {
+		if seg == ".." {
+			return "", fmt.Errorf("destination path %q escapes its root", destPath)
+		}
+	}
+	resolved := path.Clean(destPath)
+	if resolved == "/" {
+		return "", errors.New("destination path must name a directory below the filesystem root")
+	}
+	return resolved, nil
+}
+
+// handleCopyEnvironmentFiles unpacks a tar body into backend_ref's running
+// container/Pod — the write counterpart of handleExecEnvironment, and reached
+// from exactly the same trust domain (requireInternalToken, docker-internal/
+// cluster-internal network only).
+//
+// It exists because the alternative was how files used to travel: services/api
+// base64-encoded a payload and appended it to a staging file through one exec per
+// 64KB, because that was the only filesystem surface the runner exposed and the
+// kernel caps one exec argument at 128KB. A 5MB picture therefore cost ~80
+// sequential HTTP round trips before the script that uses it ever ran. The
+// sandbox backends already have a real file-copy primitive —
+// sandbox.EnvironmentBackend.CopyToEnvironment, which is how the SSH bootstrap
+// pushes authorized_keys — so this endpoint is that primitive with an HTTP front,
+// and a payload is one request.
+//
+// backend_ref and the destination travel as headers rather than a JSON envelope
+// because the body is the archive itself: there is no second document to put them
+// in, and a caller that had to buffer the tar to encode it would defeat the point.
+//
+// What is validated here is the destination, not the archive's member names. The
+// callers in services/api build their tars with sitesvc.buildTar, which cleans every
+// name into a plain relative member before packing, so no name a legitimate caller
+// produces can point outside destPath; a hand-made request carrying one would be
+// written relative to destPath by the backends' own extractors, which is the same
+// outcome.
+func (s *Server) handleCopyEnvironmentFiles(w http.ResponseWriter, r *http.Request) {
+	if !s.requireSandboxMgr(w) {
+		return
+	}
+	backendRef := r.Header.Get("X-Backend-Ref")
+	if backendRef == "" {
+		writeJSONError(w, http.StatusBadRequest, "X-Backend-Ref is required")
+		return
+	}
+	destPath, err := safeCopyDestination(r.Header.Get("X-Destination-Path"))
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if r.ContentLength > environmentCopyMaxBytes {
+		writeJSONError(w, http.StatusRequestEntityTooLarge,
+			fmt.Sprintf("payload is %d bytes, the limit is %d", r.ContentLength, environmentCopyMaxBytes))
+		return
+	}
+
+	// MaxBytesReader fails the stream once the body passes the cap, which surfaces
+	// as a copy error below: the backend is mid-extract and gets a short read. That
+	// is the intended outcome — a rejected payload leaves a partial directory the
+	// caller can clean up, never an unbounded amount of disk.
+	body := http.MaxBytesReader(w, r.Body, environmentCopyMaxBytes)
+	if err := s.SandboxMgr.CopyToEnvironment(r.Context(), backendRef, destPath, body); err != nil {
+		s.Log.Error("acpbridge: failed to copy files into environment",
+			"environment_id", r.PathValue("id"), "backend_ref", backendRef, "dest_path", destPath, "error", err)
+		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("copy to environment failed: %s", errString(err)))
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{})
 }
 
 // -----------------------------------------------------------------------
@@ -1048,10 +1231,7 @@ func (s *Server) ExecuteRestartEnvironmentPorts(ctx context.Context, req restart
 	// backends), so re-bootstrapping there would be redundant work against
 	// a Pod that already has everything it needs.
 	if s.Backend != "kubernetes" {
-		s.ensureCLIHomeDirs(ctx, environmentID, handle.BackendRef)
-	}
-	if sshPort != 0 && s.Backend != "kubernetes" {
-		s.bootstrapSSHKeys(ctx, environmentID, handle.BackendRef)
+		s.runPostStartBootstrap(ctx, environmentID, handle.BackendRef, sshPort)
 	}
 
 	return &restartEnvironmentPortsResponse{

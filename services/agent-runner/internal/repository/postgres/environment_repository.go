@@ -72,6 +72,13 @@ type Environment struct {
 	// decrypted from this package.
 	SecretKeyEncrypted string `db:"secret_key_encrypted"`
 	IdleTimeoutMinutes int    `db:"idle_timeout_minutes"`
+	// ErrorMessage is why the row last entered "error" — written by
+	// UpdateEnvironmentStatus above and cleared by ClaimEnvironmentRunning,
+	// so it only ever carries a reason for the status an environment has
+	// right now. Read here purely to surface that reason to whoever is
+	// being told the environment isn't usable (see
+	// executor.environmentNotReadyError); never used for control flow.
+	ErrorMessage *string `db:"error_message"`
 }
 
 // environmentColumns is shared by every SELECT in this file so
@@ -80,7 +87,7 @@ type Environment struct {
 const environmentColumns = `
 	id, status, ssh_port, backend_ref, image, cpu_limit, memory_limit,
 	disk_limit_gb, docker_enabled, volume_ref, secret_key_encrypted, idle_timeout_minutes,
-	ports_pending_restart
+	ports_pending_restart, error_message
 `
 
 // EnvironmentRepository reads and writes agent-runner's own minimal slice
@@ -222,6 +229,30 @@ func (r *EnvironmentRepository) ClaimEnvironmentStatus(ctx context.Context, id u
 // NOW() - (idle_timeout_minutes || ' minutes')::interval per row rather
 // than a fixed Go-side duration. Read by the idle reaper goroutine in
 // cmd/agent-runner/main.go, sibling to reapIdleChatSandboxes.
+//
+// A site's environment is never among them. Nearly everything the sites
+// feature does runs inside that environment — the content-schema dump, the
+// image library, an entry save, a build, the preview's dev server — and the
+// reaper's clock is agent activity (a conversation attach, a browser
+// terminal heartbeat), which a site's environment mostly never gets: it is
+// driven by short exec calls from services/api, so last_active_at goes stale
+// while a person is still editing. Reaping it therefore cost the next
+// request a cold start and took the site's dev server down with it.
+// Published traffic is not the reason for the exemption: the gateway serves
+// a hosted site from the deployment's dist volume (see
+// services/api/internal/platform/caddy/sites.go), never from this container.
+// The cost of the exemption is exactly one running container per site, which
+// is the model the sites feature already chose (each site gets its own
+// environment, its own workspace folder and its own dev server).
+//
+// The exclusion is a NOT EXISTS against sites rather than a column on the
+// environments row: sites owns the link (sites.environment_id) and it is
+// nullable. A soft-deleted site drops out of the exemption with its
+// deleted_at, which is also how a deleted site's container is eventually
+// reclaimed — DeleteSite only retires the row, so the environment going
+// back to being reaped is the cleanup. Both tables live in the database
+// this process already reads environments from, so the join adds no new
+// dependency.
 func (r *EnvironmentRepository) ListIdleRunningEnvironments(ctx context.Context) ([]*Environment, error) {
 	var envs []*Environment
 	err := r.db.SelectContext(ctx, &envs, `
@@ -230,6 +261,10 @@ func (r *EnvironmentRepository) ListIdleRunningEnvironments(ctx context.Context)
 		WHERE status = 'running'
 		  AND deleted_at IS NULL
 		  AND last_active_at < NOW() - (idle_timeout_minutes || ' minutes')::interval
+		  AND NOT EXISTS (
+			SELECT 1 FROM sites s
+			WHERE s.environment_id = environments.id AND s.deleted_at IS NULL
+		  )
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("postgres: list idle running environments: %w", err)
@@ -257,6 +292,36 @@ func (r *EnvironmentRepository) ListRunningEnvironments(ctx context.Context) ([]
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("postgres: list running environments: %w", err)
+	}
+	return envs, nil
+}
+
+// ListUnsettledEnvironments returns every non-deleted environment left in
+// "creating" or "starting" whose row hasn't moved since updatedBefore — the
+// two in-flight provisioning statuses, both of which mean "somebody is
+// actively doing work here" and neither of which any path ever transitions
+// out of on its own if that somebody died mid-flight. A normal, healthy
+// provisioning pass writes a terminal status (running, stopped, error) in
+// well under a minute of its own timeout, so a row still sitting here after
+// the grace window is a leftover from a process that no longer exists to
+// finish it: agent-runner restarted while the create/start command was in
+// the stream (or the API's own 10-minute reply wait expired with the row
+// pinned mid-flight). Read by cmd/agent-runner/main.go's startup
+// reconciliation; updatedBefore is its grace threshold, compared against
+// updated_at rather than created_at because every real status write bumps
+// updated_at.
+func (r *EnvironmentRepository) ListUnsettledEnvironments(ctx context.Context, updatedBefore time.Time) ([]*Environment, error) {
+	var envs []*Environment
+	err := r.db.SelectContext(ctx, &envs, `
+		SELECT `+environmentColumns+`
+		FROM environments
+		WHERE status IN ('creating', 'starting')
+		  AND deleted_at IS NULL
+		  AND updated_at < $1
+		ORDER BY updated_at
+	`, updatedBefore)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list unsettled environments: %w", err)
 	}
 	return envs, nil
 }

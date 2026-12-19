@@ -93,3 +93,65 @@ func TestClassifyReconcileResult_UnrelatedErrorMeansLeaveUnchanged(t *testing.T)
 		})
 	}
 }
+
+// TestUnsettledRecoveryKind_SplitOnBackendRef pins the one decision
+// reconcileOneUnsettledEnvironment makes from the row alone: a persisted
+// backend_ref means there is something to start (and self-heal), and anything
+// else — nil or an empty string, both of which the create path can leave
+// behind — means there is nothing to start, so the row must be settled as an
+// error instead of being retried forever.
+func TestUnsettledRecoveryKind_SplitOnBackendRef(t *testing.T) {
+	ref := "3f2a1c9d8b7e"
+	empty := ""
+	for name, tc := range map[string]struct {
+		env  *postgres.Environment
+		want unsettledRecoveryAction
+	}{
+		"backend ref -> start":        {env: &postgres.Environment{Status: "starting", BackendRef: &ref}, want: unsettledRecoveryStart},
+		"nil backend ref -> fail":     {env: &postgres.Environment{Status: "creating"}, want: unsettledRecoveryFailMissingRef},
+		"empty backend ref -> fail":   {env: &postgres.Environment{Status: "creating", BackendRef: &empty}, want: unsettledRecoveryFailMissingRef},
+		"running with ref -> start":   {env: &postgres.Environment{Status: "running", BackendRef: &ref}, want: unsettledRecoveryStart},
+		"running without ref -> fail": {env: &postgres.Environment{Status: "running"}, want: unsettledRecoveryFailMissingRef},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := unsettledRecoveryKind(tc.env); got != tc.want {
+				t.Errorf("unsettledRecoveryKind(%+v) = %v, want %v", tc.env, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestEnvironmentConfigFromRow_SharedByBothReconcilePasses guards the config
+// both startup passes hand to StartEnvironmentByID: a nil Image must resolve
+// to "" (the platform default, per sandbox.EnvironmentConfig.Image), the row's
+// own limits must carry through, and no PortMappings/Env may be invented here
+// — StartEnvironmentByID rebuilds the mappings itself, and an empty Env is the
+// documented "change nothing" signal on both backends.
+func TestEnvironmentConfigFromRow_SharedByBothReconcilePasses(t *testing.T) {
+	ref := "env-1"
+	env := &postgres.Environment{ID: uuid.New(), Status: "starting", BackendRef: &ref,
+		CPULimit: "500m", MemoryLimit: "512Mi", DiskLimitGB: 10, DockerEnabled: true}
+
+	cfg := environmentConfigFromRow(env, "secret-key", "/src/apps/mcp")
+	if cfg.EnvironmentID != env.ID.String() {
+		t.Errorf("EnvironmentID = %q, want %q", cfg.EnvironmentID, env.ID.String())
+	}
+	if cfg.Image != "" {
+		t.Errorf("a row with no custom image must resolve to the platform default \"\", got %q", cfg.Image)
+	}
+	if cfg.SecretKey != "secret-key" || cfg.MCPDevSourceDir != "/src/apps/mcp" {
+		t.Errorf("secret key / mcp dev dir not passed through: %+v", cfg)
+	}
+	if cfg.CPULimit != "500m" || cfg.MemoryLimit != "512Mi" || cfg.DiskLimitGB != 10 || !cfg.DockerEnabled {
+		t.Errorf("row limits not carried into the config: %+v", cfg)
+	}
+	if len(cfg.PortMappings) != 0 || len(cfg.Env) != 0 {
+		t.Errorf("reconciler config must stay context-free, got PortMappings=%+v Env=%+v", cfg.PortMappings, cfg.Env)
+	}
+
+	custom := "registry.example.com/img@sha256:abcd"
+	env.Image = &custom
+	if got := environmentConfigFromRow(env, "secret-key", "").Image; got != custom {
+		t.Errorf("Image = %q, want %q", got, custom)
+	}
+}

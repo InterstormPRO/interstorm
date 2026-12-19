@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -292,6 +293,176 @@ func TestEnvironmentCommandConsumer_HandlerSurvivesRunCancellation(t *testing.T)
 	}
 	if sawCancellation.Load() {
 		t.Error("handler's own context was cancelled by Run's ctx — it should be independent")
+	}
+}
+
+// TestEnvironmentCommandConsumer_ReclaimsPendingOnStart covers the leftover-PEL
+// path: an entry a previous process read but never acked must come back as an
+// error reply to its own caller and leave the PEL, instead of sitting there
+// until the caller's BRPOP times out (and, on a long-lived deployment, piling
+// up entry after entry across restarts).
+func TestEnvironmentCommandConsumer_ReclaimsPendingOnStart(t *testing.T) {
+	client, cleanup := newTestRedisClient(t)
+	defer cleanup()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// A handler that would succeed if ever re-dispatched: the point of this
+	// test is that reclaim answers without running the command at all, so a
+	// non-throwing handler is what proves it.
+	var dispatched atomic.Int32
+	consumer := NewEnvironmentCommandConsumer(client, 5,
+		func(_ context.Context, _ string, _ json.RawMessage) (json.RawMessage, error) {
+			dispatched.Add(1)
+			return json.RawMessage(`{}`), nil
+		},
+		testLogger(),
+	)
+
+	if err := client.XGroupCreateMkStream(ctx, StreamAgentEnvironmentCommands, environmentCommandConsumerGroup, "0").Err(); err != nil {
+		t.Fatalf("XGroupCreateMkStream: %v", err)
+	}
+
+	replyKey := EnvironmentReplyKey("req-orphan")
+	if err := client.XAdd(ctx, &redis.XAddArgs{
+		Stream: StreamAgentEnvironmentCommands,
+		Values: map[string]any{
+			"type":       EnvironmentCommandStart,
+			"request_id": "req-orphan",
+			"reply_key":  replyKey,
+			"payload":    `{}`,
+		},
+	}).Err(); err != nil {
+		t.Fatalf("XAdd: %v", err)
+	}
+
+	// Deliver the entry to the name this consumer will run under and *don't*
+	// ack it — exactly the state an agent-runner killed mid-command leaves
+	// behind, since the consumer name is derived from the group and hostname.
+	if _, err := client.XReadGroup(ctx, &redis.XReadGroupArgs{
+		Group:    environmentCommandConsumerGroup,
+		Consumer: consumer.consumerName,
+		Streams:  []string{StreamAgentEnvironmentCommands, ">"},
+		Count:    1,
+	}).Result(); err != nil {
+		t.Fatalf("XReadGroup (seed pending): %v", err)
+	}
+	if pending := client.XPending(ctx, StreamAgentEnvironmentCommands, environmentCommandConsumerGroup).Val(); pending.Count != 1 {
+		t.Fatalf("seeded pending count = %d, want 1", pending.Count)
+	}
+
+	go consumer.Run(ctx)
+
+	result, err := client.BRPop(ctx, 2*time.Second, replyKey).Result()
+	if err != nil {
+		t.Fatalf("BRPop reply (reclaim should have answered it): %v", err)
+	}
+	var reply EnvironmentCommandReply
+	if err := json.Unmarshal([]byte(result[1]), &reply); err != nil {
+		t.Fatalf("decode reply: %v", err)
+	}
+	if reply.OK || reply.Error != environmentCommandLostOnRestart {
+		t.Errorf("reply = %+v, want OK=false error=%q", reply, environmentCommandLostOnRestart)
+	}
+	if n := dispatched.Load(); n != 0 {
+		t.Errorf("handler ran %d time(s) during reclaim — abandoned commands must be answered, never replayed", n)
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		pending := client.XPending(ctx, StreamAgentEnvironmentCommands, environmentCommandConsumerGroup).Val()
+		if pending.Count == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("reclaimed entry still in the PEL after %d rounds", environmentCommandReclaimRounds)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// TestEnvironmentCommandConsumer_QueueTimeoutRepliesBusy confirms a command
+// that can't get a semaphore slot is answered with a retriable error and
+// acked, rather than waiting indefinitely behind a wedged handler. The queue
+// timeout is shortened through the unexported field for the same reason
+// io deadlines get shortened in tests generally — the production value is two
+// minutes, which no unit test should spend.
+func TestEnvironmentCommandConsumer_QueueTimeoutRepliesBusy(t *testing.T) {
+	client, cleanup := newTestRedisClient(t)
+	defer cleanup()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	hold := make(chan struct{})
+	t.Cleanup(func() { close(hold) })
+	blocking := make(chan struct{}, 1)
+
+	consumer := NewEnvironmentCommandConsumer(client, 1,
+		func(_ context.Context, _ string, _ json.RawMessage) (json.RawMessage, error) {
+			blocking <- struct{}{}
+			<-hold
+			return json.RawMessage(`{}`), nil
+		},
+		testLogger(),
+	)
+	consumer.queueTimeout = 100 * time.Millisecond
+
+	go consumer.Run(ctx)
+	waitForGroup(t, client, StreamAgentEnvironmentCommands, environmentCommandConsumerGroup)
+
+	// First command takes the single slot and parks there.
+	if err := client.XAdd(ctx, &redis.XAddArgs{
+		Stream: StreamAgentEnvironmentCommands,
+		Values: map[string]any{
+			"type":       EnvironmentCommandCreate,
+			"request_id": "req-busy-1",
+			"reply_key":  EnvironmentReplyKey("req-busy-1"),
+			"payload":    `{}`,
+		},
+	}).Err(); err != nil {
+		t.Fatalf("XAdd 1: %v", err)
+	}
+	waitOrFail(t, blocking, "blocking handler")
+
+	replyKey2 := EnvironmentReplyKey("req-busy-2")
+	if err := client.XAdd(ctx, &redis.XAddArgs{
+		Stream: StreamAgentEnvironmentCommands,
+		Values: map[string]any{
+			"type":       EnvironmentCommandStart,
+			"request_id": "req-busy-2",
+			"reply_key":  replyKey2,
+			"payload":    `{}`,
+		},
+	}).Err(); err != nil {
+		t.Fatalf("XAdd 2: %v", err)
+	}
+
+	result, err := client.BRPop(ctx, 3*time.Second, replyKey2).Result()
+	if err != nil {
+		t.Fatalf("BRPop reply (queue timeout should have answered it): %v", err)
+	}
+	var reply EnvironmentCommandReply
+	if err := json.Unmarshal([]byte(result[1]), &reply); err != nil {
+		t.Fatalf("decode reply: %v", err)
+	}
+	if reply.OK || !strings.Contains(reply.Error, "agent-runner is busy") {
+		t.Errorf("reply = %+v, want a busy error", reply)
+	}
+
+	// The busy reply is also an ack: the only entry allowed to stay pending is
+	// the first command's, whose handler is still parked.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		summary := client.XPending(ctx, StreamAgentEnvironmentCommands, environmentCommandConsumerGroup).Val()
+		if summary.Count <= 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("queue-timeout entry left in the PEL: pending count %d, want the still-blocked command's 1", summary.Count)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 

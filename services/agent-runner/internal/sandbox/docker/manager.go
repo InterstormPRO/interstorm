@@ -583,16 +583,54 @@ func (m *Manager) Exec(ctx context.Context, containerID string, cmd []string) (o
 	// arrive multiplexed on the one stream — stdcopy demultiplexes both into
 	// the same buffer since callers here only care about combined output,
 	// not which stream a line came from.
-	var buf bytes.Buffer
-	if _, err := stdcopy.StdCopy(&buf, &buf, attached.Reader); err != nil {
-		return "", 0, fmt.Errorf("sandbox/docker: exec read output: %w", err)
+	output, err = copyExecStream(ctx, attached.Reader, attached.Close)
+	if err != nil {
+		return "", 0, err
 	}
 
 	inspected, err := m.docker.ExecInspect(ctx, created.ID, client.ExecInspectOptions{})
 	if err != nil {
-		return buf.String(), 0, fmt.Errorf("sandbox/docker: exec inspect: %w", err)
+		return output, 0, fmt.Errorf("sandbox/docker: exec inspect: %w", err)
 	}
-	return buf.String(), inspected.ExitCode, nil
+	return output, inspected.ExitCode, nil
+}
+
+// copyExecStream reads a Docker exec/logs stream to EOF on behalf of ctx and
+// returns whatever was demultiplexed out of it. breakRead tears the stream
+// down (the attach result's / log reader's Close) and is called from ctx
+// cancellation, because StdCopy is a plain blocking io.Copy over a hijacked
+// net.Conn that cancellation has no effect on: without it, an exec whose
+// process never exits (a hung shell command, a half-broken daemon connection)
+// would pin the calling goroutine, its context and — on the environment-command
+// consumer — its semaphore slot and advisory DB lock forever, so a cancelled
+// waiter turns into a permanent leak rather than a retried failure.
+//
+// Returns ctx.Err() (not the transport error StdCopy surfaces as a
+// consequence of the forced close) when ctx is what ended the read, so
+// callers can keep telling "we gave up" apart from "the stream broke". Any
+// partial output read before the error is returned either way, since the
+// diagnostic paths want the truncated tail rather than nothing.
+func copyExecStream(ctx context.Context, r io.Reader, breakRead func()) (string, error) {
+	var buf bytes.Buffer
+
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-ctx.Done():
+			breakRead()
+		case <-done:
+		}
+	}()
+
+	_, err := stdcopy.StdCopy(&buf, &buf, r)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return buf.String(), ctxErr
+	}
+	if err != nil {
+		return buf.String(), fmt.Errorf("sandbox/docker: exec read output: %w", err)
+	}
+	return buf.String(), nil
 }
 
 // ensureImage confirms ref is present on this Docker host, pulling it if
@@ -739,10 +777,12 @@ func (m *Manager) diagnoseUnready(ctx context.Context, containerID string) strin
 
 	var logs string
 	if rc, err := m.docker.ContainerLogs(ctx, containerID, client.ContainerLogsOptions{ShowStdout: true, ShowStderr: true, Tail: "40"}); err == nil {
-		var buf bytes.Buffer
-		_, _ = stdcopy.StdCopy(&buf, &buf, rc)
+		// Same ctx-aware read as Exec: this runs on the "container never
+		// became ready" path, where a daemon that accepts the logs request
+		// and then never completes it must not turn the diagnosis into a
+		// second, longer hang. Partial output is kept deliberately.
+		logs, _ = copyExecStream(ctx, rc, func() { _ = rc.Close() })
 		_ = rc.Close()
-		logs = buf.String()
 		if logs == "" {
 			logs = "(empty)"
 		}

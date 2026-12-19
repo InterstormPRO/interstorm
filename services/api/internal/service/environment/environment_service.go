@@ -65,11 +65,11 @@ const aiAgentHTTPTimeout = 30 * time.Second
 // folders/browse/ssh-keys/port-forwards) instead. That budget mismatch is
 // exactly why these three don't go through callInternal/s.httpClient at
 // all — see callEnvironmentCommand — this constant now bounds a BRPop
-// wait on agent-runner's own reply, not an http.Client.Timeout. Also
-// used, slightly enlarged, as agent-runner's own per-command context
-// timeout (see messaging.EnvironmentCommandConsumer), so agent-runner
-// never self-cancels an in-flight SandboxMgr call at the exact moment
-// this side's own wait would already have given up.
+// wait on agent-runner's own reply, not an http.Client.Timeout. agent-runner's
+// own per-command context is sized *below* this value (see
+// messaging.environmentCommandOpTimeout), so the normal slow-case outcome is an
+// error reply this service can act on rather than a silent expiry of a wait
+// nobody is going to answer.
 //
 // ExecuteCreate and ExecuteStart run only from
 // worker.EnvironmentCommandConsumer, never on a live request path;
@@ -574,6 +574,25 @@ func (s *Service) StartEnvironment(ctx context.Context, projectID, environmentID
 	return env, nil
 }
 
+// shouldMarkStartError decides whether ExecuteStart's failure branch may stamp
+// StatusError over the environments row.
+//
+// Every failure does that except the one case where this service has no right
+// to decide: agent-runner never answered at all, and in the meantime the row
+// moved past StatusStarting — the user pressed stop, or a command queued after
+// this one already set a different state. Writing Error there would overwrite a
+// deliberate, newer decision with an assumption, and (worse) report an
+// environment as broken when it may meanwhile have come up fine. Anything
+// else — an explicit failure reply, or a timeout while the row is still
+// StatusStarting and so nothing newer has spoken — keeps today's behavior.
+func shouldMarkStartError(status string, err error) bool {
+	var timeoutErr *agentCommandTimeoutError
+	if errors.As(err, &timeoutErr) && status != environmentdom.StatusStarting {
+		return false
+	}
+	return true
+}
+
 // ExecuteStart performs the actual (potentially slow) work StartEnvironment
 // used to do inline: ask agent-runner to start environmentID's backing
 // container/Pod, or — if a port forward changed while it was stopped —
@@ -649,6 +668,20 @@ func (s *Service) ExecuteStart(ctx context.Context, environmentID uuid.UUID) err
 
 	var respBody internalStartEnvironmentResponse
 	if err := s.callEnvironmentCommand(ctx, events.EnvironmentCommandStart, reqBody, &respBody); err != nil {
+		// Re-read rather than trust `env`, the row as this method loaded it
+		// minutes ago: the whole point of this branch's rarest case is that
+		// something else spoke while this call was waiting. A failed re-read
+		// falls back to the stale status, i.e. today's behavior.
+		currentStatus := env.Status
+		if fresh, lookErr := s.repo.FindEnvironmentByID(ctx, environmentID); lookErr == nil && fresh != nil {
+			currentStatus = fresh.Status
+		}
+		if !shouldMarkStartError(currentStatus, err) {
+			// The caller (worker.EnvironmentCommandConsumer) logs this, and the
+			// row keeps whatever newer status it has — Error would be a lie
+			// about a state this service never observed.
+			return fmt.Errorf("agent-runner: start environment: %w", err)
+		}
 		errMsg := err.Error()
 		_ = s.setStatus(ctx, env.ProjectID, env.ID, environmentdom.StatusError, nil, &errMsg)
 		return fmt.Errorf("agent-runner: start environment: %w", err)
@@ -1153,6 +1186,39 @@ func (s *Service) ExecInEnvironment(ctx context.Context, projectID, environmentI
 	return resp.Output, resp.ExitCode, nil
 }
 
+// CopyToEnvironment unpacks tarStream — a tar archive, streamed rather than
+// buffered — into destPath (a directory inside the environment's filesystem) on
+// environmentID's running container/Pod. Services/api's view of agent-runner's
+// POST /internal/environments/{id}/files endpoint.
+//
+// This is how a payload of any real size reaches an environment. The alternative
+// this replaces was exec-shaped: base64 the bytes, then append them to a staging
+// file 64KB at a time, because a single exec argument is capped at 128KB by the
+// kernel. A 5MB picture cost ~80 sequential HTTP→runner→exec round trips before
+// the script that reads the file even started.
+//
+// Same preconditions and same client as ExecInEnvironment: the environment must be
+// running with a backend_ref, and a transfer is long work that belongs on
+// execClient's 10-minute budget, not the 30s fast-call client.
+func (s *Service) CopyToEnvironment(ctx context.Context, projectID, environmentID uuid.UUID, destPath string, tarStream io.Reader) error {
+	env, err := s.repo.FindVisibleEnvironmentInProject(ctx, projectID, environmentID)
+	if err != nil {
+		return err
+	}
+	if env.BackendRef == nil || env.Status != environmentdom.StatusRunning {
+		return environmentdom.ErrEnvironmentNotRunning
+	}
+
+	headers := http.Header{}
+	headers.Set("X-Backend-Ref", *env.BackendRef)
+	headers.Set("X-Destination-Path", destPath)
+	if err := s.callInternalStream(ctx, s.execClient, http.MethodPost,
+		"/internal/environments/"+env.ID.String()+"/files", tarStream, headers); err != nil {
+		return fmt.Errorf("agent-runner: copy files to environment: %w", err)
+	}
+	return nil
+}
+
 // DeleteFolder unregisters a folder — a folder row is only ever a pointer
 // to a working directory inside the environment's filesystem, not
 // something Interstorm PRO owns the contents of, so deleting it never touches the
@@ -1588,6 +1654,28 @@ type environmentCommandReply struct {
 	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
+// agentCommandTimeoutError marks one specific callEnvironmentCommand outcome:
+// the reply never arrived within aiAgentProvisionHTTPTimeout, as opposed to
+// agent-runner answering, whether with success or with an error. The
+// distinction is what ExecuteStart needs — an unanswered command leaves the
+// backend's real state *unknown*, and ten minutes is long enough for something
+// newer and deliberate (a user pressing stop, a later queued command) to have
+// moved the environments row meanwhile, so stamping Error over that would erase
+// someone's intentional decision using information this service doesn't
+// actually have. A command agent-runner explicitly answered as failed carries
+// no such doubt, so it stays a plain error.
+//
+// Its message is kept byte-identical to the fmt.Errorf it replaces: UI strings
+// and existing tests match on it.
+type agentCommandTimeoutError struct {
+	cmdType string
+	after   time.Duration
+}
+
+func (e *agentCommandTimeoutError) Error() string {
+	return fmt.Sprintf("agent-runner did not reply to %s within %s", e.cmdType, e.after)
+}
+
 // callEnvironmentCommand is callInternal's counterpart for the 3 calls
 // that wait on a Pod/container becoming ready (create/start/
 // restart-ports — see aiAgentProvisionHTTPTimeout's doc comment for why).
@@ -1626,7 +1714,7 @@ func (s *Service) callEnvironmentCommand(ctx context.Context, cmdType string, re
 	result, err := s.redisClient.BRPop(ctx, aiAgentProvisionHTTPTimeout, replyKey).Result()
 	if err != nil {
 		if err == redis.Nil {
-			return fmt.Errorf("agent-runner did not reply to %s within %s", cmdType, aiAgentProvisionHTTPTimeout)
+			return &agentCommandTimeoutError{cmdType: cmdType, after: aiAgentProvisionHTTPTimeout}
 		}
 		return fmt.Errorf("wait for agent-runner reply: %w", err)
 	}
@@ -1691,6 +1779,45 @@ func (s *Service) callInternal(ctx context.Context, client *http.Client, method,
 		if err := json.Unmarshal(data, respBody); err != nil {
 			return fmt.Errorf("decode agent-runner response: %w", err)
 		}
+	}
+	return nil
+}
+
+// callInternalStream is callInternal for a request whose body is a byte stream
+// rather than a JSON document — the file-copy endpoint, where the payload is a tar
+// archive. reqBody is streamed straight into the request (http.Client closes it on
+// a send failure, so callers must not reuse it), extraHeaders carries whatever the
+// endpoint reads instead of a body, and the response is only checked for its status
+// code: these endpoints answer "{}" on success.
+func (s *Service) callInternalStream(ctx context.Context, client *http.Client, method, path string, reqBody io.Reader, extraHeaders http.Header) error {
+	if s.aiAgentURL == "" {
+		return fmt.Errorf("agent-runner service URL not configured")
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, s.aiAgentURL+path, reqBody)
+	if err != nil {
+		return fmt.Errorf("build request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/x-tar")
+	for name, values := range extraHeaders {
+		for _, v := range values {
+			req.Header.Set(name, v)
+		}
+	}
+	req.Header.Set("X-Internal-Token", s.aiAgentInternalKey)
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("call agent-runner: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("read agent-runner response: %w", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("agent-runner returned %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
 	}
 	return nil
 }

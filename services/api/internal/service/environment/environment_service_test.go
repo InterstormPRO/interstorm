@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -1638,6 +1639,42 @@ func TestAddFolder_PathMustBeUnderWorkspaceRoot(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, folder.Path)
+		})
+	}
+}
+
+// TestShouldMarkStartError pins ExecuteStart's failure-branch rule: an explicit
+// failure always marks the environment, but an unanswered command may not
+// overwrite a status that moved on while this service was waiting. Also pins
+// the timeout error's message text, which UI strings and other tests match on.
+func TestShouldMarkStartError(t *testing.T) {
+	timedOut := error(&agentCommandTimeoutError{cmdType: events.EnvironmentCommandStart, after: aiAgentProvisionHTTPTimeout})
+	rejected := errors.New("agent-runner: no space left on device")
+	wrapped := fmt.Errorf("queue agent-runner command: %w", timedOut)
+
+	assert.Equal(t,
+		"agent-runner did not reply to start within 10m0s",
+		timedOut.Error(),
+		"the timeout message must stay byte-identical to the plain fmt.Errorf it replaced")
+
+	cases := []struct {
+		name   string
+		status string
+		err    error
+		want   bool
+	}{
+		{"timeout while still starting marks error", environmentdom.StatusStarting, timedOut, true},
+		{"timeout after the user stopped it keeps that status", environmentdom.StatusStopped, timedOut, false},
+		{"timeout after it came up keeps running", environmentdom.StatusRunning, timedOut, false},
+		{"timeout after a newer error keeps that error", environmentdom.StatusError, timedOut, false},
+		{"explicit failure marks error even when the row moved", environmentdom.StatusRunning, rejected, true},
+		{"wrapped timeout is still recognised as a timeout", environmentdom.StatusStopped, wrapped, false},
+		{"unknown status with a timeout is still treated as superseded", "", timedOut, false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, shouldMarkStartError(tc.status, tc.err))
 		})
 	}
 }

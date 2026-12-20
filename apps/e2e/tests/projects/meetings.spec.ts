@@ -95,15 +95,15 @@ test.describe("project meetings", () => {
 		await expect
 			.poll(
 				() =>
-					page
-						.locator("video")
-						.evaluateAll((videos) =>
-							videos.some(
-								(video) =>
-									video.srcObject instanceof MediaStream &&
-									video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
-							),
+					page.locator("video").evaluateAll((videos) =>
+						// Playwright types evaluated elements as SVGElement |
+						// HTMLElement; the locator only ever matches a <video> here.
+						(videos as HTMLVideoElement[]).some(
+							(video) =>
+								video.srcObject instanceof MediaStream &&
+								video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
 						),
+					),
 				{ timeout: 30_000 },
 			)
 			.toBe(true);
@@ -155,15 +155,15 @@ test.describe("project meetings", () => {
 		await expect
 			.poll(
 				() =>
-					guestPage
-						.locator("video")
-						.evaluateAll((videos) =>
-							videos.some(
-								(video) =>
-									video.srcObject instanceof MediaStream &&
-									video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
-							),
+					guestPage.locator("video").evaluateAll((videos) =>
+						// Playwright types evaluated elements as SVGElement |
+						// HTMLElement; the locator only ever matches a <video> here.
+						(videos as HTMLVideoElement[]).some(
+							(video) =>
+								video.srcObject instanceof MediaStream &&
+								video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
 						),
+					),
 				{ timeout: 30_000 },
 			)
 			.toBe(true);

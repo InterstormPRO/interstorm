@@ -91,7 +91,7 @@ const editorOf = (page: Page) => page.locator(".bn-editor").first();
 const plainText = (page: Page) =>
 	editorOf(page).evaluate((el) => {
 		const copy = el.cloneNode(true) as HTMLElement;
-		for (const c of copy.querySelectorAll('[class*="cursor"]')) {
+		for (const c of Array.from(copy.querySelectorAll('[class*="cursor"]'))) {
 			c.remove();
 		}
 		return (copy.textContent ?? "").replace(/\s+/g, " ").trim();

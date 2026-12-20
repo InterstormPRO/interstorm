@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
-import * as Y from "yjs";
 import {
 	authRequest,
 	BASE_URL,
@@ -20,6 +19,30 @@ import { createTask } from "../helpers/iam";
 import { loginContext } from "../helpers/profile-users";
 import { cookieHeaderOf, SOCKET_PATH, sleep } from "../helpers/realtime";
 import { useSyncScaffold } from "../helpers/sync";
+
+// yjs is an ESM package while this spec compiles to CommonJS, so neither a
+// value nor a type import resolves from here. The module is loaded natively,
+// the trick tests/docs/mcp-edit-doc.spec.ts uses, and typed by the slice of
+// its API this spec touches.
+interface YText {
+	readonly length: number;
+	insert(index: number, text: string): void;
+	toString(): string;
+}
+interface YDoc {
+	getText(name: string): YText;
+	on(event: "update", fn: (update: Uint8Array, origin: unknown) => void): void;
+}
+interface YjsModule {
+	Doc: new () => YDoc;
+	applyUpdate(doc: YDoc, update: Uint8Array, origin: string): void;
+	encodeStateVector(doc: YDoc): Uint8Array;
+}
+const nativeImport = new Function("p", "return import(p)") as (
+	p: string,
+) => Promise<YjsModule>;
+let yjsModule: Promise<YjsModule> | undefined;
+const yjs = () => (yjsModule ??= nativeImport("yjs"));
 
 const { name } = useSyncScaffold("E2E_RTREPL_");
 
@@ -89,7 +112,7 @@ async function waitUp(): Promise<void> {
 
 interface Member {
 	socket: Socket;
-	doc: Y.Doc;
+	doc: YDoc;
 	room: { projectId: string; kind: "task"; id: string };
 	join(): Promise<{ ok: boolean; seed?: boolean; reason?: string }>;
 	type(text: string): void;
@@ -129,10 +152,11 @@ async function member(
 			),
 		);
 	});
-	const doc = new Y.Doc();
+	const { Doc, applyUpdate, encodeStateVector } = await yjs();
+	const doc = new Doc();
 	const text = doc.getText("t");
 	socket.on("collab:update", (m: { update: Uint8Array }) => {
-		Y.applyUpdate(doc, new Uint8Array(m.update), "remote");
+		applyUpdate(doc, new Uint8Array(m.update), "remote");
 	});
 	doc.on("update", (u: Uint8Array, origin: unknown) => {
 		if (origin === "remote") return;
@@ -146,7 +170,7 @@ async function member(
 			new Promise((resolve) => {
 				socket.timeout(10_000).emit(
 					"collab:join",
-					{ ...room, stateVector: Y.encodeStateVector(doc) },
+					{ ...room, stateVector: encodeStateVector(doc) },
 					(
 						err: Error | null,
 						res: {
@@ -158,7 +182,7 @@ async function member(
 					) => {
 						if (err) return resolve({ ok: false, reason: "timeout" });
 						if (res.ok && res.update) {
-							Y.applyUpdate(doc, new Uint8Array(res.update), "remote");
+							applyUpdate(doc, new Uint8Array(res.update), "remote");
 						}
 						resolve(res);
 					},

@@ -61,12 +61,25 @@ export interface NamespacesChange {
 export interface SyncChange {
 	seq: number;
 	skip?: true;
+	/** The change's own id, absent on a skip. */
+	id?: string;
 	type?: string;
 	op?: string;
+	/** When the API recorded the change. */
+	ts?: string;
 	payload?: Record<string, unknown>;
 	entity?: Record<string, unknown>;
 	entity_type?: string;
 	entity_id?: string;
+	/** The task the change belongs to, when it is one of a task's. */
+	task_id?: string;
+	/** Who caused it: the member's id, an agent key or the automation. */
+	actor_id?: string;
+	/** "user", an agent or an automation run — not every change is human. */
+	origin?: string;
+	/** The X-Client-Op-Id of the request that caused it, so a client can
+	 *  skip its own echo. */
+	client_op_id?: string;
 }
 
 export interface SyncBatch {

@@ -10,9 +10,9 @@
 // the MCP client does: with the agent's own API key, no other header.
 
 import {
+	type APIRequest,
 	type APIRequestContext,
 	expect,
-	type Playwright,
 	test,
 } from "@playwright/test";
 import {
@@ -40,6 +40,9 @@ interface Actor {
 	key: string;
 	bridge: FakeBridge;
 }
+
+/** The slice of Playwright that asAgent needs (see helpers/iam). */
+type Playwright = { request: Pick<APIRequest, "newContext"> };
 
 test.describe("An agent reading conversations through the agent API", () => {
 	let projectId: string;

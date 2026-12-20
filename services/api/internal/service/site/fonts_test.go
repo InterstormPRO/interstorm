@@ -749,7 +749,7 @@ func TestSearchSiteFonts(t *testing.T) {
 	} {
 		families = append(families, `{"family":"`+f.name+`","category":"`+f.category+`","subsets":[`+f.subsets+`]}`)
 	}
-	body := `{"families":[` + strings.Join(families, ",") + `]}`
+	body := `{"familyMetadataList":[` + strings.Join(families, ",") + `]}`
 	httpFake := &fakeFontHTTP{routes: []fakeFontHTTPRoute{{needle: "fonts.google.com", status: 200, body: body}}}
 	svc, _, _ := contentReadySite(t, brandingEnvs(func(string) (string, int, error) { return `{}`, 0, nil }))
 	svc = svc.WithImportHTTP(httpFake)
@@ -799,7 +799,7 @@ func TestSearchSiteFontsCapsResults(t *testing.T) {
 	}
 	svc, _, _ := contentReadySite(t, brandingEnvs(func(string) (string, int, error) { return `{}`, 0, nil }))
 	svc = svc.WithImportHTTP(&fakeFontHTTP{routes: []fakeFontHTTPRoute{
-		{needle: "fonts.google.com", status: 200, body: `{"families":[` + strings.Join(families, ",") + `]}`},
+		{needle: "fonts.google.com", status: 200, body: `{"familyMetadataList":[` + strings.Join(families, ",") + `]}`},
 	}})
 	items, err := svc.SearchSiteFonts(context.Background(), "cap")
 	if err != nil {
@@ -817,7 +817,7 @@ func TestSearchSiteFontsReportsUpstreamFailures(t *testing.T) {
 	}{
 		{"500", fakeFontHTTPRoute{needle: "fonts.google.com", status: 500, body: "oops"}},
 		{"garbage", fakeFontHTTPRoute{needle: "fonts.google.com", status: 200, body: "<html>"}},
-		{"empty list", fakeFontHTTPRoute{needle: "fonts.google.com", status: 200, body: `{"families":[]}`}},
+		{"empty list", fakeFontHTTPRoute{needle: "fonts.google.com", status: 200, body: `{"familyMetadataList":[]}`}},
 		{"no route", fakeFontHTTPRoute{needle: "never-matches", status: 200, body: ""}},
 	}
 	for _, tc := range cases {

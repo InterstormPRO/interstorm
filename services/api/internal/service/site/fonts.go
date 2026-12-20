@@ -533,8 +533,10 @@ func (s *Service) loadFontCatalog(ctx context.Context) ([]catalogFamily, error) 
 	if err != nil {
 		return nil, fmt.Errorf("%w: read catalog: %v", sitedom.ErrSiteFontSearchFailed, err)
 	}
+	// The list the search needs is "familyMetadataList"; the dump wraps it
+	// in axis and stroke catalogs the panel never shows.
 	var doc struct {
-		Families []catalogFamily `json:"families"`
+		Families []catalogFamily `json:"familyMetadataList"`
 	}
 	if err := json.Unmarshal(body, &doc); err != nil || len(doc.Families) == 0 {
 		return nil, fmt.Errorf("%w: parse catalog", sitedom.ErrSiteFontSearchFailed)

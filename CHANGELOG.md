@@ -98,6 +98,60 @@ entry.
 - **A toast puts its action under the message.** The action shared a row with
   the text and squeezed it to a word per line wherever the translated label is
   longer than the English one (upstream #887).
+- **An uncapped Valkey stream no longer grows the instance out of memory.**
+  Both writers appended without a bound: the agent event stream and the api's
+  activity, trigger, assignment, plugin, automation, sprint and
+  conversation-status streams are trimmed approximately at 100,000 entries
+  (50,000 for conversation status, so both writers bound it the same way), with
+  `AGENT_EVENTS_STREAM_MAXLEN` and `agentRunner.eventStreamMaxLen` to change it.
+  A stream is only an event history - the conversation is read from the database
+  (upstream #981, #986).
+- **A plugin that loops in its own memory no longer freezes the API.** Each
+  plugin's wazero runtime is built with `CloseOnContextDone`, so
+  `MaxCallDuration` and a cancelled caller can interrupt generated machine code;
+  without it a runaway plugin was never preempted and could hold a
+  stop-the-world phase, taking the whole service down with the health endpoint.
+  A terminated instance is rebuilt on the next call, and one deadline covers the
+  payload write as well as the export, since that write runs the plugin's own
+  allocator (upstream #937).
+- **Two more read shapes for a sensitive column are refused.** A wildcard
+  between the table and its alias (`FROM users * u`) parsed as a missing name, so
+  the alias was never recorded and a whole-row leak like `SELECT to_jsonb(u)`
+  passed the checker; the star is stepped over and the alias tracked now. A table
+  alias list (`FROM users u(c1, c2)`) renames columns the checker cannot see
+  through, so naming one of them is rejected outright (upstream #1013).
+- **A wrong GitHub App organization is caught in the dialog.** The field is
+  checked against GitHub's own login rules - at most 39 characters,
+  alphanumeric, no leading or trailing hyphen - so a display name typed there is
+  refused locally instead of after a round trip to github.com. When the provider
+  still rejects the flow, its message is shown under the fixed error text, which
+  is the only way to tell "organization not found" from "insufficient
+  permissions" (upstream #919).
+- **A task cannot be parented to a task of another project.** Creating a task,
+  or updating one whose parent actually changes, resolves the parent and refuses
+  one that is not a task of the same project. An unknown id and an id from a
+  project the caller cannot read get the same `TASK_PARENT_NOT_IN_PROJECT`, so
+  the answer cannot enumerate other projects' tasks, and rows written before the
+  rule stay editable (upstream #940).
+- **Missing project membership asks to join instead of returning a bare 403.** A
+  caller who holds the action through a workspace-wide role but is not a member
+  of the project hit the repository's `ErrMemberNotFound`, which reads as a
+  deleted row or a bad uuid. `PROJECT_MEMBERSHIP_REQUIRED` is emitted from the
+  shared helper the plugin, task, document and comment handlers use, and the chat
+  view turns it into "add your account on the project's Team page"
+  (upstream #951).
+- **Linking a task authorizes the task the link points at.**
+  `POST /projects/{p}/tasks/{t}/links` only checked `tasks:write` on the task in
+  the path, so a member could attach - and then list - any task id, including one
+  their role hides. `target_task_id` is authorized for `tasks:read` before the
+  handler runs, and an unreadable target is refused exactly as a nonexistent one
+  is, so the answer cannot probe ids (upstream #995).
+
+### Changed
+
+- **The bundled RustFS moved to 1.0.7.** Object storage is no longer pinned to
+  the `1.0.0-rc.6` tag in the compose files, the e2e containers and the Helm
+  chart dependency (upstream #857).
 
 ## [1.0.4] — 2026-12-20
 

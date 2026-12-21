@@ -1397,7 +1397,11 @@ func (r *TaskRepository) listAssigned(ctx context.Context, memberIDs []uuid.UUID
 		b.idx++
 	}
 	baseWhere := "tasks.deleted_at IS NULL" +
-		" AND EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = tasks.id AND ta.member_id IN (" + strings.Join(memberPlaceholders, ",") + "))"
+		" AND EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = tasks.id AND ta.member_id IN (" + strings.Join(memberPlaceholders, ",") + "))" +
+		// A membership can outlive its project: deleting a project leaves its
+		// members and their assignments behind, and a task assigned through such
+		// a membership must not reach a feed that draws readable projects.
+		" AND EXISTS (SELECT 1 FROM projects p WHERE p.id = tasks.project_id AND p.deleted_at IS NULL)"
 	if window == nil || !window.IncludeDone {
 		baseWhere += " AND NOT EXISTS (SELECT 1 FROM task_statuses ts WHERE ts.id = tasks.status_id AND ts.category = 'done')"
 	}
@@ -1437,7 +1441,13 @@ func (r *TaskRepository) listAssigned(ctx context.Context, memberIDs []uuid.UUID
 			inWindow = "(" + inWindow + ") OR (tasks.due_date IS NOT NULL AND tasks.due_date < " + overdueP +
 				" AND NOT EXISTS (SELECT 1 FROM task_statuses tso WHERE tso.id = tasks.status_id AND tso.category = 'done'))"
 		}
-		b.whereClauses = append(b.whereClauses, inWindow)
+		// The whole window expression travels as one parenthesized clause: the
+		// baseWhere constraints (deleted tasks, membership, project scope) must
+		// bind BOTH sides of the overdue OR. Unparenthesized, SQL's AND-over-OR
+		// precedence would read it as (base AND span) OR overdue, and the
+		// overdue branch would leak every past-due task in the database —
+		// deleted ones and members of deleted projects included.
+		b.whereClauses = append(b.whereClauses, "("+inWindow+")")
 	}
 
 	fromClause, orderByClause, selectCols := applyTaskSort(sort, b)

@@ -2353,6 +2353,12 @@ func (h *TaskHandler) attachPeople(ctx context.Context, tasks []*taskdom.Task, r
 			members, _, err := h.projectSvc.ListMembers(ctx, project, maxMembersPerLookup, nil,
 				projectdom.MemberFilter{AccountIDs: ids[start:end], SkipRoles: true})
 			if err != nil {
+				// A project can be deleted (or otherwise unreadable) between the
+				// task query and this lookup. Losing the names is acceptable;
+				// failing the whole page is not — the ids stay in the response.
+				if errors.Is(err, projectdom.ErrNotFound) {
+					continue
+				}
 				return err
 			}
 			for _, m := range members {

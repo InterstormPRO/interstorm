@@ -304,3 +304,61 @@ func TestTaskListAssignedTasksWindowSpan(t *testing.T) {
 		t.Fatalf("plain feed = %d rows %v, want all six assigned open tasks", len(plain), titles(plain))
 	}
 }
+
+// A project deletion leaves its memberships and assignments behind. A member
+// of a deleted project must not drag those tasks into the assigned feeds: the
+// window query (and the plain feed with it) drops tasks whose project is gone,
+// so the calendar can never draw — or 404 on — a project the reader cannot see.
+func TestTaskListAssignedTasksWindowSkipsDeletedProjects(t *testing.T) {
+	db := newIAMPGTestDB(t)
+	ctx := context.Background()
+	fx := newIAMFx(t, db)
+	repo := NewTaskRepository(db)
+	project := fx.project()
+	gone := fx.project()
+	pgExec(t, db, `UPDATE projects SET deleted_at=now() WHERE id=$1`, gone)
+
+	mine := fx.user(false)
+	myMember := fx.member(project, mine, false)
+	// The caller keeps a membership in the deleted project, exactly what a
+	// project deletion leaves behind.
+	ghostMember := fx.member(gone, mine, false)
+
+	const from, to = "2026-03-02", "2026-03-08"
+	live := feedTask(t, db, project, 1, "live", nil, day(t, "2026-03-04"))
+	ghost := feedTask(t, db, gone, 2, "ghost", nil, day(t, "2026-03-05"))
+	// The ghost deadline also sits before the window, so the overdue widening
+	// would pick it up if the project filter leaked.
+	ghostOverdue := feedTask(t, db, gone, 3, "ghost-overdue", nil, day(t, "2026-02-01"))
+	for _, pair := range []struct{ task, member uuid.UUID }{
+		{live, myMember}, {ghost, ghostMember}, {ghostOverdue, ghostMember},
+	} {
+		pgExec(t, db, `INSERT INTO task_assignees (task_id, member_id) VALUES ($1,$2)`, pair.task, pair.member)
+	}
+
+	got, _, err := repo.ListAssignedTasksWindow(ctx, []uuid.UUID{myMember, ghostMember},
+		taskdom.AssignedWindow{From: from, To: to}, 50, nil)
+	if err != nil {
+		t.Fatalf("ListAssignedTasksWindow: %v", err)
+	}
+	if fmt.Sprint(titles(got)) != fmt.Sprint([]string{"live"}) {
+		t.Fatalf("window = %v, want only the task of the live project", titles(got))
+	}
+
+	wide, _, err := repo.ListAssignedTasksWindow(ctx, []uuid.UUID{myMember, ghostMember},
+		taskdom.AssignedWindow{From: from, To: to, IncludeOverdue: true}, 50, nil)
+	if err != nil {
+		t.Fatalf("ListAssignedTasksWindow overdue: %v", err)
+	}
+	if fmt.Sprint(titles(wide)) != fmt.Sprint([]string{"live"}) {
+		t.Fatalf("overdue window = %v, want only the task of the live project", titles(wide))
+	}
+
+	plain, _, err := repo.ListAssignedTasks(ctx, []uuid.UUID{myMember, ghostMember}, 50, nil)
+	if err != nil {
+		t.Fatalf("ListAssignedTasks: %v", err)
+	}
+	if fmt.Sprint(titles(plain)) != fmt.Sprint([]string{"live"}) {
+		t.Fatalf("plain feed = %v, want only the task of the live project", titles(plain))
+	}
+}

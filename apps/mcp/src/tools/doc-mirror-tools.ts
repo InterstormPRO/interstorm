@@ -12,6 +12,7 @@ import {
 	PULL_STATE_FILE,
 	UnreachableError,
 } from "../cli/state.js";
+import { isInsideRelative } from "../utils/allowed-paths.js";
 import { formatToolError } from "../utils/index.js";
 
 const PullDocsSchema = z.object({
@@ -79,7 +80,7 @@ export async function assertAllowedPath(
 	for (const root of allowedRoots()) {
 		const r = await realish(root);
 		const rel = path.relative(r, real);
-		if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) return;
+		if (isInsideRelative(rel)) return;
 	}
 	throw new Error(
 		`${what} "${target}" is outside the folders the Interstorm PRO MCP server may use (its working directory, the system temp folder ${os.tmpdir()}, /tmp, or INTERSTORM_MCP_FILE_ROOTS).`,

@@ -122,7 +122,11 @@ func run(log *slog.Logger) error {
 	// executor.Options.PostStartBootstrap). Everything acpbridge.Server reads is
 	// already constructed at this point, so nothing else about startup ordering
 	// changes.
-	publisher := messaging.NewPublisher(redisClient, messaging.WithEventStreamMaxLen(settings.EventStreamMaxLen))
+	publisher := messaging.NewPublisher(
+		redisClient,
+		messaging.WithEventStreamMaxLen(settings.EventStreamMaxLen),
+		messaging.WithStatusStreamMaxLen(settings.StatusStreamMaxLen),
+	)
 	agentRepo := postgres.NewAgentRepository(db)
 	acpRegistry := acpbridge.New(redisClient, publisher, log)
 

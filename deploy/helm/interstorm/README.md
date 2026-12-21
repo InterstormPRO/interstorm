@@ -220,6 +220,7 @@ added.
 | `agentRunner.allowedAgentIds` | `"*"` for every agent, or a comma-separated list of agent UUIDs to stage a gradual rollout | `"*"` |
 | `agentRunner.workerConcurrency` | | `10` |
 | `agentRunner.chatSandboxIdleTimeoutMinutes` | | `3` |
+| `agentRunner.eventStreamMaxLen` | Approximate maximum length of the `interstorm:agent:events` Valkey stream (an event history); a consumer lagging by more than this can lose unread entries; `0` disables trimming | `100000` |
 | `agentRunner.logLevel` | | `info` |
 | `agentRunner.sandbox.backend` | `kubernetes` (one Job per conversation) or `docker` (needs a mounted Docker socket — most managed clusters don't have one) | `kubernetes` |
 | `agentRunner.sandbox.image.repository` / `.tag` | | `ghcr.io/interstormpro/interstorm-agent-server-goose` / `latest` |

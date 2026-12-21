@@ -1,7 +1,6 @@
+import type { BlockNoteEditor } from "@blocknote/core";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-
-import type { BlockNoteEditor } from "@blocknote/core";
 
 // The two packages behind the editor below dominate this server's start-up:
 // jsdom costs ~2 s of module loading and @blocknote/core another ~1 s, paid on

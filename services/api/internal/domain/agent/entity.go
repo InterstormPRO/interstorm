@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -624,7 +625,7 @@ func ValidateContextItems(items []ContextItemRef) error {
 		if item.ID == "" {
 			return fmt.Errorf("context_items[%d]: id is required", i)
 		}
-		if len(item.Title) > MaxContextItemTitleLength {
+		if utf8.RuneCountInString(item.Title) > MaxContextItemTitleLength {
 			return fmt.Errorf("context_items[%d]: title exceeds %d characters", i, MaxContextItemTitleLength)
 		}
 	}

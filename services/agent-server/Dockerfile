@@ -269,13 +269,21 @@ RUN npm install -g @anthropic-ai/claude-code @openai/codex @google/gemini-cli \
 # Cursor keep all their state inside their one config dir.
 ENV CLAUDE_CONFIG_DIR=/home/interstorm/workspaces/.cli-home/claude-code
 # `ln -sfn` onto an existing real directory would create the link INSIDE it
-# and still exit 0, so any leftover empty directory is removed first (rmdir
-# fails the build if an installer put real content there), and every link is
-# verified afterwards.
+# and still exit 0, so any leftover directory is removed first and every link
+# is verified afterwards. Removal is `rm -rf`, not `rmdir`: the CLI installers
+# are unpinned and may drop regenerable default config into these dirs at build
+# time — cursor 2026.12.15's installer now writes ~/.cursor/cli-config.json,
+# which made `rmdir` fail the build with "Directory not empty". Build-time
+# installs are unauthenticated, so nothing worth keeping lands here: the real
+# login/config state lives on the persistent volume and is migrated at runtime
+# by executor.cliHomeBootstrapScript (it copies a real directory's contents onto
+# the volume before replacing it with the symlink). Discarding the installer's
+# defaults matches the pre-drift behavior exactly — the volume dir starts empty
+# and each CLI regenerates its config on first run.
 RUN set -e; \
     for pair in claude-code:.claude codex:.codex cursor-agent:.cursor gemini-cli:.gemini; do \
       provider="${pair%%:*}"; dir="/home/goose/${pair#*:}"; \
-      if [ -d "$dir" ] && [ ! -L "$dir" ]; then rmdir "$dir"; fi; \
+      if [ -d "$dir" ] && [ ! -L "$dir" ]; then rm -rf "$dir"; fi; \
       ln -sfn "/home/interstorm/workspaces/.cli-home/$provider" "$dir"; \
       test "$(readlink "$dir")" = "/home/interstorm/workspaces/.cli-home/$provider"; \
     done

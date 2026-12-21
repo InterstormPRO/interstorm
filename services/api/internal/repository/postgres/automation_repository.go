@@ -1103,6 +1103,13 @@ func (r *AutomationRepository) CountPendingDelays(ctx context.Context, runID uui
 // compared with the UTC clock. NOW() is a timestamptz: the date arithmetic on the
 // left resolves against the session's time zone, so on a server east of UTC a task
 // fired before its date had begun in UTC, and west of UTC it fired late.
+//
+// t.due_date stays bare on the left-hand side and the offset is subtracted from
+// the clock on the right, so the predicate is a range on a column
+// idx_tasks_project_due_date covers instead of an expression no index can match.
+// The offset comes from the trigger node's config and is applied after the join,
+// so this query still reads the project's live tasks; the bare column is what
+// makes the index usable, not a promise the planner takes it.
 func (r *AutomationRepository) ListDueDateCandidates(ctx context.Context) ([]automationdom.DueDateCandidate, error) {
 	const q = `
 		SELECT n.id, n.automation_id, n.kind, n.type, n.config, n.pos_x, n.pos_y, n.created_at, n.updated_at,
@@ -1113,7 +1120,7 @@ func (r *AutomationRepository) ListDueDateCandidates(ctx context.Context) ([]aut
 		WHERE n.kind = 'trigger' AND n.type = 'due_date_reached'
 		  AND a.status = 'active' AND a.deleted_at IS NULL
 		  AND t.deleted_at IS NULL AND t.due_date IS NOT NULL
-		  AND t.due_date + (COALESCE((n.config->>'due_date_offset_minutes')::int, 0) || ' minutes')::interval <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+		  AND t.due_date <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - (COALESCE((n.config->>'due_date_offset_minutes')::int, 0) || ' minutes')::interval
 		  AND NOT EXISTS (
 		      SELECT 1 FROM automation_due_date_fires f WHERE f.node_id = n.id AND f.task_id = t.id
 		  )`
@@ -1295,4 +1302,32 @@ func (r *AutomationRepository) StatusUsedByAutomation(ctx context.Context, statu
 		return false, err
 	}
 	return exists, nil
+}
+
+// --- Run-history retention -----------------------------------------------------
+
+// PurgeRunsBefore permanently deletes up to limit finished runs that started
+// before the cutoff, oldest first, and returns how many were removed. Their
+// steps go with them (ON DELETE CASCADE). Runs still marked running are never
+// touched, whatever their age: a run parked on a delay or an agent wait is
+// running, and deleting it would drop the wait that is meant to resume it.
+// automation_due_date_fires is deliberately left alone — it is what stops a
+// due-date trigger from firing twice for the same task.
+func (r *AutomationRepository) PurgeRunsBefore(ctx context.Context, before time.Time, limit int) (int, error) {
+	if limit <= 0 {
+		return 0, nil
+	}
+	res, err := r.db.ExecContext(ctx, `
+		DELETE FROM automation_runs
+		WHERE id IN (
+			SELECT id FROM automation_runs
+			WHERE started_at < $1 AND status <> 'running'
+			ORDER BY started_at
+			LIMIT $2
+		)`, before, limit)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
 }

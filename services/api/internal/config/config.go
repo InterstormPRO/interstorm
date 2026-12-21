@@ -55,6 +55,7 @@ type Config struct {
 	KB         KBConfig
 	Plugins    PluginsConfig
 	Release    ReleaseConfig
+	Automation AutomationConfig
 	AIAgentURL string // base URL of the ai-agent service, e.g. http://ai-agent:8080
 	// AIAgentInternalKey authenticates server-to-server calls into ai-agent's
 	// internal-only routes (see services/ai-agent's _require_internal_key) —
@@ -82,6 +83,15 @@ type Config struct {
 	// submitting it.
 	DockerInSandbox bool
 	Env             string // development | production
+}
+
+// AutomationConfig holds operational settings for the automation engine.
+type AutomationConfig struct {
+	// RunRetentionDays is how long finished automation runs (and their
+	// per-node steps) are kept before the retention worker deletes them.
+	// 0, the default, keeps run history forever. Set via
+	// AUTOMATION_RUN_RETENTION_DAYS.
+	RunRetentionDays int
 }
 
 // ReleaseConfig holds settings for the "new version available" check that the

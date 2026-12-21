@@ -152,3 +152,41 @@ These are intentionally weak defaults — never use them in production.
 - `services/realtime` consumes those events and fans them out to Socket.IO clients.
 - `services/agent-runner` reads agent trigger events from a separate Valkey Stream and manages Docker containers running Goose conversations over ACP.
 - `apps/mcp` is stateless; run it with `npx @interstormpro/interstorm-mcp` pointed at the running API.
+
+### Project prefix uniqueness (000147)
+
+Migration `000147_unique_project_task_id_prefix.sql` makes non-empty task ID
+prefixes unique, ignoring case, among projects with `deleted_at IS NULL`.
+Empty prefixes and soft-deleted projects are excluded. It keeps the oldest
+project in each duplicate group (`created_at`, then UUID `id` to break ties).
+Newer duplicates receive the first available numeric suffix starting at 2;
+the base is shortened as needed to keep the result within 10 characters.
+Existing active prefixes, including already suffixed ones, are reserved.
+
+The migration records each changed project UUID, original prefix, replacement
+prefix and timestamp in `project_prefix_changes_000147`. Inspect that table
+after upgrading to find the projects whose task keys changed. The table is
+retained even if a project is later deleted.
+
+Task UUIDs, project UUIDs and task numbers are unchanged, so UUID-based links
+keep working. The prefix names a project in the task keys CSV exports write and
+in git references: a branch name, pull-request title or change-request title
+carrying `PREFIX-12` links it to that project's task. A prefix that was renamed
+by the migration or reused later therefore changes what such a reference
+addresses, and an old duplicate key resolves only to the project that kept the
+prefix. Before the migration a soft-deleted project's prefix still resolved and
+an empty prefix matched a task lookup; both are refused now.
+
+Deduplication, audit records and the index are committed in one migration
+transaction. A table lock blocks project writes during the migration and
+index build, so plan an upgrade window for a large projects table. Errors
+roll back all three changes. The migration tolerates a retry after the
+runner commits it but crashes before recording its filename.
+
+There is no automatic down migration: removing the index does not restore
+old prefixes. Keep a backup and the audit table. Restoring old duplicate
+prefixes would reintroduce ambiguous references, and blindly applying that
+history after subsequent edits could overwrite newer choices. An
+application-only rollback can keep the index and new prefixes, but older
+binaries do not handle prefix conflicts or allocate collision-free defaults
+correctly.

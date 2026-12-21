@@ -23,6 +23,82 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [Unreleased]
+
+### Fixed
+
+The first wave of ports from upstream Paca (v0.22.x - v0.23.0). Each fix was
+applied as its own pull-request diff against our tree and rebranded where the
+upstream text carried the old product naming; upstream numbering is given per
+entry.
+
+- **A deny on one child no longer hides the allow above it.**
+  `iam.PossiblyAllowed` answered "nothing can match" as soon as a deny pattern
+  covered the concrete path, even where a wildcard grant reached it and only
+  this one child was refused — so a list could be rejected while its parent was
+  readable. The helper now tracks wildcard allows, allowed children and denied
+  patterns separately and returns false only for an unconditional deny
+  (upstream #1002).
+- **A Bool policy operand with more than one value is refused at validation.**
+  A `Bool` condition given several values used to save and then never evaluate
+  correctly; the validator rejects it with the count it found (upstream #1004).
+- **The ACP bridge stores its connection only after the handshake.**
+  The websocket was published before `hello_ack` had been read, so frames
+  queued against a connection the server had not accepted yet
+  (upstream #1014).
+- **A late heartbeat cannot vouch for a replaced ACP session.** When the
+  presence key had already lapsed, `Heartbeat` rewrote it for whichever agent
+  id asked. It now takes the connection's session id and restores the key with
+  SETNX only while that session is still the registered one, so a connection
+  that has been replaced can no longer keep a newer one alive (upstream #878).
+- **A turn that produced nothing says so.** An agent reply made up only of
+  metadata updates (`available_commands_update`, `session_info_update` and the
+  rest) ended as an empty message the user could not act on. Such a turn is now
+  finished as a failure with a retryable text (upstream #905).
+- **A NUL byte no longer drops a conversation event.** Postgres rejects
+  U+0000 inside jsonb (SQLSTATE 22P05), so one NUL in a tool's output lost the
+  whole event silently. `jsonbSafeEventPayload` rewrites the escape to U+FFFD
+  in both services/api and services/agent-runner, at the single point where
+  events are turned into rows (upstream #836).
+- **An editor's late save is still recognised as its own.** A save stalled on a
+  bad link could reach the collab hub after its socket had left the room, where
+  it was merged as an external write and inserted the editor's blocks a second
+  time. The hub now remembers up to fifty departed sockets per room for ten
+  minutes (upstream #824).
+- **Git text is cut on rune boundaries.** Router output, provider detail
+  strings and the generated git prompt were truncated by byte count, which
+  split multi-byte characters and corrupted the text that followed
+  (upstream #851, #854, #932).
+- **A review that arrives first no longer fails the webhook.** Review actions
+  carry no change-request lifecycle state, and storing the empty state broke
+  the `git_change_requests` check constraint, sinking the entire delivery. An
+  unseen request is now recorded as open (upstream #935).
+- **Automation conditions on story points and numeric custom fields.**
+  `story_points` answered "is empty" but never "is not empty", so a rule on
+  populated points never fired, and a number stored as text failed every
+  numeric operator because it was never parsed. Both are fixed, the latter in
+  the shared `toFloat`, so custom-field comparisons gain it too
+  (upstream #881, #884).
+- **A search snippet is located in the text it shows.** The MCP search tool
+  took its index from a lowercased copy while returning the original, and
+  lowercasing can change length, shifting the highlight. Matching is
+  case-insensitive on the original now (upstream #882).
+- **BlockNote tables reach the CSV export.** A table block used to contribute
+  nothing; each row becomes one tab-separated line (upstream #952).
+- **A task type cannot be renamed into a reserved system name.** The rename
+  path accepted what the create path rejects (upstream #890).
+- **A view reorder listing the same id twice is rejected.** The duplicate
+  silently left another view at a stale position (upstream #892).
+- **Plugins served from the configured host load behind the SSRF guard.** The
+  plugin loader refused any private address, which is exactly what a LAN or
+  split-horizon deployment's own gateway is, so plugin MCP tools never loaded.
+  The host is compared as hostname plus effective port against the operator's
+  base URL, and the same comparison now backs the `http://` trust decision
+  (upstream #831).
+- **A toast puts its action under the message.** The action shared a row with
+  the text and squeezed it to a word per line wherever the translated label is
+  longer than the English one (upstream #887).
+
 ## [1.0.4] — 2026-12-20
 
 ### Added

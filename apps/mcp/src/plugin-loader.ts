@@ -438,7 +438,8 @@ export async function resolveImportUrl(
 	if (scheme === "http:") {
 		// http:// is allowed for localhost/loopback OR the operator-configured
 		// baseURL host (e.g. an internal Docker gateway service, port included).
-		const isTrustedHost = isLocalhostHostname(resolved.hostname) || isBaseURLHost;
+		const isTrustedHost =
+			isLocalhostHostname(resolved.hostname) || isBaseURLHost;
 		if (!isTrustedHost) {
 			throw new Error(
 				`http:// plugin URLs are only allowed for localhost or the configured gateway host. ` +

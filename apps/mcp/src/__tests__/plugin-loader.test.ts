@@ -307,7 +307,10 @@ describe("resolveImportUrl", () => {
 		vi.stubGlobal("fetch", fetchMock);
 
 		await expect(
-			resolveImportUrl("https://192.168.1.10/mcp.js", "https://interstorm.example.lan"),
+			resolveImportUrl(
+				"https://192.168.1.10/mcp.js",
+				"https://interstorm.example.lan",
+			),
 		).rejects.toThrow(/private\/internal IP/);
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
@@ -330,7 +333,9 @@ describe("resolveImportUrl", () => {
 		// not the configured gateway.
 		await expect(
 			resolveImportUrl("http://gateway:9000/mcp.js", "http://gateway:8080"),
-		).rejects.toThrow(/only allowed for localhost or the configured gateway host/);
+		).rejects.toThrow(
+			/only allowed for localhost or the configured gateway host/,
+		);
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 

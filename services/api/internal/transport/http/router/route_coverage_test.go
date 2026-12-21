@@ -436,6 +436,7 @@ func (noRoleAttachments) MemberRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([
 // sits after the route's action gate and authorizes the body's attributes.
 func isAttrsGate(resource string) bool {
 	return resource == resTaskAttrs || resource == resDocAttrs || resource == resTaskPositionItems ||
+		resource == resTaskLinkTarget ||
 		resource == resViewAttrs || resource == resViewReorderItems
 }
 

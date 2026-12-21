@@ -41,7 +41,8 @@ func safeSegment(name string) string {
 		for !utf8.ValidString(s) {
 			s = s[:len(s)-1]
 		}
-		s = strings.TrimSpace(s)
+		// The cut can land just after a dot, so trim dots again as well.
+		s = strings.Trim(s, ". ")
 	}
 	if s == "" {
 		return "untitled"

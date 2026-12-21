@@ -1,3 +1,6 @@
+import remarkParse from "remark-parse";
+import { unified } from "unified";
+
 import type { BlockNoteEditor } from "@blocknote/core";
 
 // The two packages behind the editor below dominate this server's start-up:
@@ -310,6 +313,40 @@ export function blocknoteToMarkdown(
 	return (e as any)._exportManager.blocksToMarkdownLossy(_blocksToConvert);
 }
 
+// Markdown with raw HTML turned off: `<store>` is text, not a tag.
+const noHtmlParser = unified()
+	.data("micromarkExtensions", [
+		{ disable: { null: ["htmlFlow", "htmlText"] } },
+	])
+	.use(remarkParse);
+
+/**
+ * BlockNote's Markdown parser deletes raw HTML, so `<store>` would be lost.
+ * Escapes every `<` that is text when HTML is off (not code or a link's
+ * own brackets). The empty tag before it, which BlockNote drops, ends a
+ * bare URL: `https://example.com/&lt;id>` would all be read as the URL.
+ */
+function keepAngleBrackets(text: string): string {
+	if (!text.includes("<")) return text;
+	// The parser does not count a byte order mark in its positions.
+	const markdown = text.replace(/^\uFEFF/, "");
+	let out = "";
+	let last = 0;
+	const visit = (node: any) => {
+		if (node.type === "text") {
+			const { start, end } = node.position;
+			out += markdown.slice(last, start.offset);
+			out += markdown
+				.slice(start.offset, end.offset)
+				.replace(/\\[\s\S]|</g, (m) => (m === "<" ? "<x/>&lt;" : m));
+			last = end.offset;
+		}
+		for (const child of node.children ?? []) visit(child);
+	};
+	visit(noHtmlParser.parse(markdown));
+	return out + markdown.slice(last);
+}
+
 /**
  * Converts Markdown string to BlockNote JSON blocks.
  * @param markdown - Markdown string
@@ -319,7 +356,9 @@ export function markdownToBlocknote(markdown: string): any[] {
 	if (!markdown || markdown.trim() === "") return [];
 	const e = getEditor();
 	return trimCheckListText(
-		(e as any)._exportManager.tryParseMarkdownToBlocks(markdown),
+		(e as any)._exportManager.tryParseMarkdownToBlocks(
+			keepAngleBrackets(markdown),
+		),
 	);
 }
 

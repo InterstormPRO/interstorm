@@ -16,6 +16,11 @@ var (
 	// ErrTaskDueTimeInvalid rejects a due_time that is not "HH:MM" or that
 	// arrives without a due_date to attach it to.
 	ErrTaskDueTimeInvalid = errors.New("task: due_time must be HH:MM and needs a due_date")
+	// ErrTaskParentNotInProject means the requested parent is not a task of the
+	// task's own project. A parent in another project and one that does not
+	// exist are reported alike, so the answer does not reveal which ids exist
+	// in projects the caller cannot read.
+	ErrTaskParentNotInProject = errors.New("task: the parent task must be a task of the same project")
 
 	ErrTypeNotFound     = errors.New("task type: not found")
 	ErrTypeNameInvalid  = errors.New("task type: name is empty or invalid")

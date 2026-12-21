@@ -397,6 +397,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeTaskCannotBeOwnParent
 	case errors.Is(err, taskdom.ErrTaskParentCycleDetected):
 		return http.StatusBadRequest, apierr.CodeTaskParentCycleDetected
+	case errors.Is(err, taskdom.ErrTaskParentNotInProject):
+		return http.StatusBadRequest, apierr.CodeTaskParentNotInProject
 	case errors.Is(err, taskdom.ErrTaskAssignmentModeInvalid):
 		return http.StatusBadRequest, apierr.CodeTaskAssignmentModeInvalid
 	case errors.Is(err, taskdom.ErrTaskDueTimeInvalid):
@@ -1240,6 +1242,7 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeEpicCannotHaveParent,
 		apierr.CodeTaskCannotBeOwnParent,
 		apierr.CodeTaskParentCycleDetected,
+		apierr.CodeTaskParentNotInProject,
 		apierr.CodeTaskLinkSelf,
 		apierr.CodeTaskLinkCrossProject,
 		apierr.CodeTaskTypeNameInvalid,

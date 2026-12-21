@@ -1098,6 +1098,11 @@ func (r *AutomationRepository) CountPendingDelays(ctx context.Context, runID uui
 // --- Due-date scheduling -------------------------------------------------------
 
 // ListDueDateCandidates implements automationdom.Repository.ListDueDateCandidates.
+//
+// due_date is a calendar date, and the API returns it as midnight UTC, so it is
+// compared with the UTC clock. NOW() is a timestamptz: the date arithmetic on the
+// left resolves against the session's time zone, so on a server east of UTC a task
+// fired before its date had begun in UTC, and west of UTC it fired late.
 func (r *AutomationRepository) ListDueDateCandidates(ctx context.Context) ([]automationdom.DueDateCandidate, error) {
 	const q = `
 		SELECT n.id, n.automation_id, n.kind, n.type, n.config, n.pos_x, n.pos_y, n.created_at, n.updated_at,
@@ -1108,7 +1113,7 @@ func (r *AutomationRepository) ListDueDateCandidates(ctx context.Context) ([]aut
 		WHERE n.kind = 'trigger' AND n.type = 'due_date_reached'
 		  AND a.status = 'active' AND a.deleted_at IS NULL
 		  AND t.deleted_at IS NULL AND t.due_date IS NOT NULL
-		  AND t.due_date + (COALESCE((n.config->>'due_date_offset_minutes')::int, 0) || ' minutes')::interval <= NOW()
+		  AND t.due_date + (COALESCE((n.config->>'due_date_offset_minutes')::int, 0) || ' minutes')::interval <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
 		  AND NOT EXISTS (
 		      SELECT 1 FROM automation_due_date_fires f WHERE f.node_id = n.id AND f.task_id = t.id
 		  )`

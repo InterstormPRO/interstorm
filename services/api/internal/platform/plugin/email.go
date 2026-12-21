@@ -94,7 +94,7 @@ func (r *Runtime) registerEmailFunction(b wazero.HostModuleBuilder, p plugindom.
 				m.Memory().WriteUint32Le(uint32(stack[3]), uint32(ptrLen[1]))
 			}
 			writeErr := func(msg string) {
-				writeBack(writeJSONResult(m, map[string]string{"error": msg}))
+				writeBack(writeJSONResult(ctx, m, map[string]string{"error": msg}))
 			}
 
 			if !hasPermission(p.Manifest.Permissions, "email.send") {
@@ -123,7 +123,7 @@ func (r *Runtime) registerEmailFunction(b wazero.HostModuleBuilder, p plugindom.
 				writeErr(err.Error())
 				return
 			}
-			writeBack(writeJSONResult(m, map[string]string{"error": ""}))
+			writeBack(writeJSONResult(ctx, m, map[string]string{"error": ""}))
 		}), []api.ValueType{api.ValueTypeI64, api.ValueTypeI64, api.ValueTypeI64, api.ValueTypeI64}, nil).
 		Export("send_email")
 }

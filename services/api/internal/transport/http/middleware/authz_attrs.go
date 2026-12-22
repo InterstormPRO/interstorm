@@ -12,6 +12,7 @@ import (
 
 	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
 	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
@@ -201,6 +202,11 @@ type MemberRepoLookup struct{ Repo projectdom.MemberRepository }
 // MemberPrincipalID implements MemberPrincipalLookup.
 func (l MemberRepoLookup) MemberPrincipalID(ctx context.Context, memberID uuid.UUID) (string, error) {
 	m, err := l.Repo.FindMemberByID(ctx, memberID)
+	if errors.Is(err, projectdom.ErrMemberNotFound) {
+		// The same answer the task service gives for a member of another
+		// project, so a request cannot tell the two apart (id probing).
+		return "", taskdom.ErrTaskRefNotInProject
+	}
 	if err != nil {
 		return "", err
 	}

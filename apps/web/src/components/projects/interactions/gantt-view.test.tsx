@@ -523,3 +523,46 @@ describe("GanttView dependencies", () => {
 		expect(barOf("e1")).not.toHaveAttribute("data-violation");
 	});
 });
+
+describe("GanttView task column resize handle", () => {
+	it("spans the full chart height outside the header row and stays aligned with leftColW", () => {
+		renderGantt([makeTask({ id: "t1", title: "Alpha" })]);
+
+		const handle = screen.getByTestId("gantt-task-column-resize-handle");
+		const overlay = screen.getByTestId("gantt-task-column-resize-overlay");
+		const stickyBox = handle.parentElement as HTMLElement;
+
+		// Rendered inside the full-chart overlay rather than clipped to the h-11 header cell
+		expect(overlay).toContainElement(handle);
+		expect(overlay.className).toContain("absolute");
+		expect(overlay.className).toContain("inset-0");
+		expect(overlay.className).toContain("pointer-events-none");
+		expect(stickyBox.className).toContain("sticky");
+		expect(stickyBox.className).toContain("left-0");
+		expect(stickyBox.className).toContain("h-full");
+		expect(handle.className).toContain("pointer-events-auto");
+
+		const initialWidth = Number(handle.getAttribute("aria-valuenow"));
+		expect(stickyBox.style.width).toBe(`${initialWidth}px`);
+
+		// Resizing via keyboard updates both aria-valuenow and the sticky container width
+		fireEvent.keyDown(handle, { key: "ArrowRight" });
+		const resizedWidth = Number(handle.getAttribute("aria-valuenow"));
+		expect(resizedWidth).toBeGreaterThan(initialWidth);
+		expect(stickyBox.style.width).toBe(`${resizedWidth}px`);
+	});
+
+	// Fork case: the overlay is absolutely positioned, so it only spans the chart
+	// if the body it sits in is the positioning context and grows to the viewport
+	// height; upstream's own case never looks at that element.
+	it("positions the overlay against a body that fills the chart height", () => {
+		renderGantt([makeTask({ id: "t1", title: "Alpha" })]);
+
+		const overlay = screen.getByTestId("gantt-task-column-resize-overlay");
+		const body = overlay.parentElement as HTMLElement;
+		const tokens = new Set(body.className.split(/\s+/));
+
+		expect(tokens.has("relative")).toBe(true);
+		expect(tokens.has("min-h-full")).toBe(true);
+	});
+});

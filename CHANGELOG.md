@@ -25,6 +25,27 @@ the released version with its date.
 
 ## [Unreleased]
 
+### Added
+
+The second wave of ports from upstream Paca (v0.23.0) opens here. Same
+procedure as the first wave below: one pull-request diff per entry, applied by
+hand where our tree has diverged, and rebranded where the upstream text carried
+the old product naming.
+
+- **`StringNotLike` is available to a policy condition.** The operator is true
+  when the attribute is absent or does not match the glob, which is what a
+  "must not be set" rule needs. The Analyst role moved its draft restriction
+  onto it inside `RefineDrafts` and dropped the two `Deny` statements that made
+  a member with Editor too — a refinement task with an assignee or a sprint was
+  refused for both roles, not only for a draft (upstream #872, migration
+  000149).
+- **An unsent comment survives a reload.** What was typed into a task's or a
+  document's comment box was lost by a refresh, by a click on the backdrop and
+  by switching to another entity. It is kept per user, project and entity,
+  restored when the pane opens again, expires after two weeks without a change,
+  goes away on logout, and is cleared by the send itself — including a send
+  whose pane had already unmounted (upstream #949).
+
 ### Fixed
 
 The first wave of ports from upstream Paca (v0.22.x - v0.23.0). Each fix was
@@ -147,11 +168,167 @@ entry.
   handler runs, and an unreadable target is refused exactly as a nonexistent one
   is, so the answer cannot probe ids (upstream #995).
 
+The second wave of ports from upstream Paca (v0.23.0).
+
+- **A name limit counts characters, not bytes.** The workspace brand name, the
+  API key name and the SSO provider's display name were measured with `len()`,
+  so a Cyrillic value was refused after a third of the 100 characters the field
+  promises; the agent context item title made the same slip against its
+  500-character cap (upstream #883, #888).
+- **A due-date trigger fires by the UTC clock.** `due_date_reached` compared the
+  task's calendar date with `NOW()`, and the date arithmetic is promoted against
+  the session zone, so the firing moment moved with the server's timezone: at
+  UTC+14 a task due tomorrow was already due, at UTC-12 a task due today stayed
+  undiscovered until noon (upstream #972).
+- **A sprint cannot end before it starts.** Neither create nor update compared
+  the two dates, so a reversed pair was stored and every consumer of the sprint
+  window had to guess what it meant. `SPRINT_DATE_RANGE_INVALID` is returned
+  now; an update is checked only when it touches a date, and a sprint may still
+  end on the day it starts (upstream #886).
+- **A cut export name no longer ends in a dot.** A title over the byte budget
+  was trimmed of spaces only after the cut, so the path segment kept a trailing
+  dot — which extractors and Windows hide, leaving the file on disk with a
+  different name from the one in the zip (upstream #953).
+- **A comment refuses block types the editor cannot render.** The payload only
+  had to be an array of objects carrying a `type`, and one unknown type takes
+  the whole editor view down while it renders. The validator now lists the
+  types our editor really registers — BlockNote's default specs plus `mermaid`
+  and `annotationCard` — and walks nested children (upstream #838).
+- **A mention is found wherever the editor can put it.** `Block.Content` was
+  typed as a slice of inline content, so a single table block failed the outer
+  unmarshal and the comment yielded no mentions at all: no notification, no
+  agent trigger. Nested children were never walked either, and the cells of a
+  table were never searched once the outer pass survived. Content stays raw per
+  block, an unreadable block is skipped, and children and table cells are
+  visited recursively (upstream #846, #956).
+- **A table no longer empties a comment's text.** Both comment-to-text helpers
+  had the same typing slip, so a mention reached its notification with no text
+  and an agent was started with an empty message. Each block is decoded on its
+  own now, and the paragraphs around it still arrive (upstream #958).
+- **A saved document ends where its text ends.** Trailing empty paragraphs and
+  the trailing spaces of the last run were stored, and the editor renders text
+  with `white-space: pre-wrap`, so a few Return presses left a gap nobody could
+  delete. The trim drops every trailing whitespace-only text block, trims the
+  last run, walks into nested children, and leaves blocks that are not plain
+  text alone (upstream #840).
+- **`list_tasks` keeps its cursor where a cap cannot cut it.** Every row was a
+  whole task body and the "call again with cursor=…" line came after the list,
+  so a size-limited client truncated the response before the cursor and
+  pagination simply stopped. Rows are a compact summary unless
+  `includeDescription` is set, the count, the total and the cursor are printed
+  first, and the base64 cursor is url-encoded so that a `+` in it no longer
+  reaches the server as a space (upstream #805).
+- **Text inside angle brackets survives the Markdown conversion.** The MCP
+  converter ran Markdown through the editor's own parser, which treats `<…>` as
+  raw HTML: `Close the <store> on <day>` lost both bracketed words and
+  `<!-- note -->` took the sentence with it. Conversion now goes through a
+  remark tree with the HTML parser switched off (upstream #849).
+- **`list_tasks` and `search_tasks` take a null `sprintId`.** Both described
+  "pass null to list the backlog" and their runtime validators accepted it, but
+  the JSON Schema they advertised declared the field a plain string, so a
+  client that trusted the contract could not send the one documented value
+  (upstream #880).
+- **Sprint date fields ask for an RFC 3339 timestamp.** "ISO 8601" invited a
+  date-only value, which the API cannot decode into its `time.Time`, so
+  `create_sprint` failed with a request error instead of creating anything
+  (upstream #885).
+- **Project membership tools take the member ID.** `update_project_member_role`
+  and `remove_project_member` named their argument `userId` and pointed at
+  `list_project_members`, but the endpoint resolves a project member id, which
+  differs from the user id for every human member. A caller still sending the
+  user id now gets a schema error rather than a request that cannot match
+  (upstream #889).
+- **`update_task_type` can clear the icon, colour and description.** The
+  endpoint distinguishes an absent field from an explicit null precisely so that
+  null blanks the stored value — which is how the web UI does it — but the tool
+  accepted a string only, so an agent had to invent a placeholder
+  (upstream #891).
+- **A pipe in a table cell survives an export round trip.** BlockNote escapes
+  `|` only inside code, so cell text with a pipe was written raw and reading it
+  back split the cell and shifted the rest of the row, growing the table on
+  every pass (upstream #970).
+- **A file name that starts with two dots is not an escape.** Both path checks
+  refused any relative path beginning with `..`, so `..notes.md` inside an
+  allowed root could not be written, and its leftover `remote_copy` survived a
+  pull. A path that actually climbs out is still refused, and both checks share
+  one predicate now (upstream #957).
+- **A cleared multi-select counts as empty.** Clearing every option leaves the
+  field stored as an empty list, and the condition evaluator called only `nil`
+  and `""` unset — so a rule waiting for a cleared field never fired, while the
+  task list filter already counted an empty array as no value
+  (upstream #954).
+- **Two active projects cannot share a task ID prefix.** Prefixes differing only
+  by case both resolved, so a key like `PAY-12` answered with whichever project
+  the lookup reached first, and a soft-deleted project still answered for its
+  prefix. A partial unique index makes the prefix unique among active projects
+  ignoring case, the API answers `409 PROJECT_PREFIX_TAKEN`, and a generated
+  prefix retries with a numeric suffix (upstream #780, migration 000147).
+- **An agent handle is unique across the workspace.** Handles were unique per
+  project and, separately, among global agents, so inviting a global agent into
+  a project that already had a project-scoped agent of the same handle collided
+  at invite time, where `@`-resolution is handle-based. Migration 000151
+  deduplicates the live handles — oldest keeps its name, the rest become
+  `<handle>-2`, `<handle>-3` — and then constrains them (upstream #977).
+- **Roles keep the read actions their own templates grant.** The shipped
+  templates offer `connections:read` and, for Analyst, `sites:read`, but the
+  policies frozen into migrations 000082 and 000098 predate those actions, so a
+  project created before them had a role that could not list data connectors.
+  Migration 000150 adds them back; only the two roles that can drift this way
+  are touched (fork-local, found while porting #872).
+- **A review bot can talk to the agent that opened the change request.** The
+  blanket "bots never start runs" guard dropped bot reviews of an agent's own
+  pull request, so the agent never learned what the reviewer asked. Bot feedback
+  is an exception now, limited to the owning agent's own-CR-feedback trigger,
+  and the loop guard moved with it: a post the agent itself caused is recognised
+  by the comment index first and by the attribution footer second
+  (upstream #870).
+- **The add-skill dialog keeps its buttons on screen.** The dialog sized itself
+  to its content, so on a laptop the skill textarea pushed Save and Cancel past
+  the fold and there was nothing to scroll. It is bounded to the viewport now
+  and scrolls in its body, while the textarea keeps a height of its own
+  (upstream #976).
+- **A plugin that threw once is not broken for good.** The error boundary around
+  a remote component had no key, so React kept it mounted: navigating to another
+  plugin exposing the same component name, or to a second component of the same
+  plugin, still showed the old error. The boundary is keyed on the remote entry
+  and the exposed name, and a props-only change still keeps the component
+  mounted (upstream #989).
+- **A document save says what it was based on.** A content save sent the whole
+  block tree and nothing about the version it read, so whoever wrote last
+  quietly replaced whoever wrote first — a second tab, a second person, an
+  automation. The save sends the hash of the content it read as an `If-Match`
+  precondition; on 412 it adopts the server's hash only where nothing can be
+  lost, and otherwise saves nothing, leaves the text marked unsaved and warns
+  before overwriting (upstream #988).
+- **A private Anthropic gateway is used.** Goose's anthropic provider reads its
+  host from `ANTHROPIC_HOST`, while the environment builder only ever wrote
+  `OPENAI_HOST`, so an agent configured with the named `anthropic` provider and
+  a private base URL silently ignored that URL. Both sandbox backends now
+  reconcile the variable the same way they do `OPENAI_HOST` (upstream #916).
+- **The overdue branch of the home calendar respects its filters.** The window
+  query OR-ed the overdue clause outside the base expression, and SQL's
+  AND-over-OR precedence read it as `(base AND span) OR overdue`: deleted tasks,
+  membership and project scope all stopped applying to that branch, so a
+  calendar could list past-due tasks from a deleted project — and the people
+  lookup for those rows failed the whole page (fork-local).
+
 ### Changed
 
 - **The bundled RustFS moved to 1.0.7.** Object storage is no longer pinned to
   the `1.0.0-rc.6` tag in the compose files, the e2e containers and the Helm
   chart dependency (upstream #857).
+- **The due-date list and the run history have indexes, and runs can be
+  pruned.** Neither the task list's due-date sort nor its `DueDateAfter` /
+  `DueDateBefore` filters had an index covering `due_date`, and
+  `automation_runs` had nothing for a retention delete reading "oldest finished
+  run first". Migration 000148 adds both indexes;
+  `AUTOMATION_RUN_RETENTION_DAYS` (default 0, keep everything) lets a worker
+  prune finished runs when an operator asks for it (upstream #865).
+- **`klauspost/compress` went to 1.20.2** in services/agent-runner and
+  services/api (upstream #959, #962). Neither module reaches it in the build
+  graph — it arrives only through testcontainers and `moby/go-archive` — and of
+  #962's four bumps this was the only one the fork carries.
+- **The browser extension builds on vite 8.3.7** (upstream #1015).
 
 ## [1.0.4] — 2026-12-20
 

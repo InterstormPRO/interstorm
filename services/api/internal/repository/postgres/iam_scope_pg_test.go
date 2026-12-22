@@ -718,3 +718,95 @@ func TestScopedTaskListStatusCategory(t *testing.T) {
 		t.Fatalf("listed %d tasks, want only the refinement draft %s", len(tasks), draft)
 	}
 }
+
+// Migration 000149 restricts the Analyst role with StringNotLike, and it works
+// only because the operator is true when the attribute is absent and because it
+// negates the whole match instead of a single pattern. No scope test exercised
+// it, so dropping the negation from condSQL left every Postgres test green.
+// These cover both attributes a task has - a nullable column and a join-table
+// array - and a pattern that is a glob rather than a bare star.
+func TestScopedTaskListStringNotLike(t *testing.T) {
+	type fx struct {
+		f                              *scopeFx
+		draft, planned, assigned, busy uuid.UUID
+	}
+	setup := func(t *testing.T) fx {
+		s := newScopeFx(t)
+		s5 := uuid.New()
+		pgExec(t, s.db, `INSERT INTO sprints (id, project_id, name) VALUES ($1,$2,'S5')`, s5, s.p)
+		refStatus, backlogStatus := uuid.New(), uuid.New()
+		pgExec(t, s.db, `INSERT INTO task_statuses (id, project_id, name, category) VALUES ($1,$3,'Refinement','refinement'), ($2,$3,'Backlog','backlog')`, refStatus, backlogStatus, s.p)
+		member := s.fx.member(s.p, s.fx.user(false), false)
+		// draft is the only task with neither an assignee nor a sprint; the other
+		// three each carry one of them, busy carries both. The statuses differ so a
+		// glob can tell them apart.
+		out := fx{f: s, draft: uuid.New(), planned: uuid.New(), assigned: uuid.New(), busy: uuid.New()}
+		for i, id := range []uuid.UUID{out.draft, out.planned, out.assigned, out.busy} {
+			status := refStatus
+			if i >= 2 {
+				status = backlogStatus
+			}
+			pgExec(t, s.db, `INSERT INTO tasks (id, project_id, task_number, status_id, title) VALUES ($1,$2,$3,$4,'t')`, id, s.p, i+1, status)
+		}
+		pgExec(t, s.db, `UPDATE tasks SET sprint_id = $2 WHERE id IN ($1,$3)`, out.planned, s5, out.busy)
+		pgExec(t, s.db, `INSERT INTO task_assignees (task_id, member_id) VALUES ($1,$2), ($3,$2)`, out.assigned, member, out.busy)
+		return out
+	}
+	list := func(t *testing.T, s fx) []string {
+		t.Helper()
+		tasks, _, err := NewTaskRepository(s.f.db).ListTasks(s.f.ctx("tasks:read", "task"), s.f.p, taskdom.TaskFilter{}, 50, taskdom.TaskSort{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []string{}
+		for _, tk := range tasks {
+			got = append(got, tk.ID.String())
+		}
+		return sorted(got)
+	}
+	want := func(ids ...uuid.UUID) string {
+		out := make([]string, len(ids))
+		for i, id := range ids {
+			out[i] = id.String()
+		}
+		return fmt.Sprint(sorted(out))
+	}
+
+	t.Run("an absent attribute passes and a present one does not", func(t *testing.T) {
+		s := setup(t)
+		s.f.role(policyJSON("Allow", "tasks:read", "project/*/task/*",
+			`{"StringNotLike":{"task.sprint_id":["*"],"task.assignee_id":["*"]}}`))
+		if got := list(t, s); fmt.Sprint(got) != want(s.draft) {
+			t.Fatalf("StringNotLike over both attributes = %v, want only the draft %v", got, want(s.draft))
+		}
+	})
+
+	t.Run("the positive operator keeps exactly the rows the negation drops", func(t *testing.T) {
+		s := setup(t)
+		s.f.role(policyJSON("Allow", "tasks:read", "project/*/task/*",
+			`{"StringLike":{"task.sprint_id":["*"]}}`))
+		if got := list(t, s); fmt.Sprint(got) != want(s.planned, s.busy) {
+			t.Fatalf("StringLike on a nullable column = %v, want the two planned tasks %v", got, want(s.planned, s.busy))
+		}
+	})
+
+	t.Run("the negation covers the multi-valued attribute on its own", func(t *testing.T) {
+		s := setup(t)
+		s.f.role(policyJSON("Allow", "tasks:read", "project/*/task/*",
+			`{"StringNotLike":{"task.assignee_id":["*"]}}`))
+		if got := list(t, s); fmt.Sprint(got) != want(s.draft, s.planned) {
+			t.Fatalf("StringNotLike on a join-table array = %v, want the unassigned tasks %v", got, want(s.draft, s.planned))
+		}
+	})
+
+	t.Run("the pattern is a glob, not only a star", func(t *testing.T) {
+		s := setup(t)
+		// "*ne*" matches the category "refinement" and not "backlog", so the
+		// negation must keep the two backlog tasks.
+		s.f.role(policyJSON("Allow", "tasks:read", "project/*/task/*",
+			`{"StringNotLike":{"task.status_category":["*ne*"]}}`))
+		if got := list(t, s); fmt.Sprint(got) != want(s.assigned, s.busy) {
+			t.Fatalf("StringNotLike with a wildcard = %v, want the backlog tasks %v", got, want(s.assigned, s.busy))
+		}
+	})
+}

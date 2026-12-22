@@ -75,6 +75,21 @@ describe("auth-api", () => {
 		expect(mockPost).toHaveBeenCalledWith("/auth/logout");
 	});
 
+	it("removes unsent comment drafts on logout, even when the request fails", async () => {
+		window.localStorage.setItem("interstorm.comment-draft:u1:p1:t1", "{}");
+		window.localStorage.setItem("interstorm:activity-filter", "all");
+		mockPost.mockRejectedValue(new Error("offline"));
+
+		await expect(logout()).rejects.toThrow("offline");
+
+		expect(
+			window.localStorage.getItem("interstorm.comment-draft:u1:p1:t1"),
+		).toBeNull();
+		expect(window.localStorage.getItem("interstorm:activity-filter")).toBe(
+			"all",
+		);
+	});
+
 	it("unwraps user payload from getMe response", async () => {
 		const user: User = {
 			id: "u1",

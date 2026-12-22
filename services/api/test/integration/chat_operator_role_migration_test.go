@@ -14,7 +14,12 @@ import (
 	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
-const chatOperatorMigrationFile = "000098_chat_operator_role.sql"
+const (
+	chatOperatorMigrationFile = "000098_chat_operator_role.sql"
+	// 000150 adds the read actions the template gained after 000098 was written,
+	// so the seeded policy can match the template again.
+	chatOperatorReadActionsMigrationFile = "000150_backfill_analyst_and_chat_operator_read_actions.sql"
+)
 
 // Migration 000098 gives every existing project the "Chat operator" role and is
 // safe to run twice.
@@ -24,6 +29,10 @@ func TestChatOperatorRoleMigration(t *testing.T) {
 		t.Fatalf("migrate to 000097: %v", err)
 	}
 	migrationSQL, err := fs.ReadFile(migrations.FS, chatOperatorMigrationFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readActionsSQL, err := fs.ReadFile(migrations.FS, chatOperatorReadActionsMigrationFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,6 +64,9 @@ func TestChatOperatorRoleMigration(t *testing.T) {
 		if _, err := db.ExecContext(t.Context(), string(migrationSQL)); err != nil {
 			t.Fatalf("run %d: apply %s: %v", run, chatOperatorMigrationFile, err)
 		}
+		if _, err := db.ExecContext(t.Context(), string(readActionsSQL)); err != nil {
+			t.Fatalf("run %d: apply %s: %v", run, chatOperatorReadActionsMigrationFile, err)
+		}
 		got := policies(a)
 		if len(got) != 1 {
 			t.Fatalf("run %d: project A has %d Chat operator roles, want 1", run, len(got))
@@ -71,6 +83,11 @@ func TestChatOperatorRoleMigration(t *testing.T) {
 		}
 		if descB != "hand-written" {
 			t.Errorf("run %d: project B role was overwritten: %s", run, policyB)
+		}
+		// 000150 rewrites only the statement it shipped with, so a hand-written
+		// role of the same name keeps its own actions.
+		if strings.Contains(policyB, "connections:read") {
+			t.Errorf("run %d: project B hand-written role gained an action: %s", run, policyB)
 		}
 	}
 }

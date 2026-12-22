@@ -16,8 +16,11 @@ import (
 
 const (
 	refinementAnalystMigrationFile = "000082_add_refinement_status_and_analyst_role.sql"
-	// 000103 replaces the Deny statements 000082 inserted with RefineDrafts conditions; fresh installs get both.
+	// 000149 replaces the Deny statements 000082 inserted with RefineDrafts conditions; fresh installs get both.
 	analystDenyScopeMigrationFile = "000149_analyst_refine_unassigned_unplanned_drafts.sql"
+	// 000150 adds the read actions the Analyst template gained after 000082 was
+	// written, so the seeded policy can match the template again.
+	analystReadActionsMigrationFile = "000150_backfill_analyst_and_chat_operator_read_actions.sql"
 )
 
 // Migration 000082 gives every existing project a Refinement status (unless it
@@ -34,6 +37,11 @@ func TestRefinementAnalystMigration(t *testing.T) {
 	}
 
 	scopeSQL, err := fs.ReadFile(migrations.FS, analystDenyScopeMigrationFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	readActionsSQL, err := fs.ReadFile(migrations.FS, analystReadActionsMigrationFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,6 +115,9 @@ func TestRefinementAnalystMigration(t *testing.T) {
 		}
 		if _, err := db.ExecContext(t.Context(), string(scopeSQL)); err != nil {
 			t.Fatalf("run %d: apply %s: %v", run, analystDenyScopeMigrationFile, err)
+		}
+		if _, err := db.ExecContext(t.Context(), string(readActionsSQL)); err != nil {
+			t.Fatalf("run %d: apply %s: %v", run, analystReadActionsMigrationFile, err)
 		}
 		if got := statuses(a); !reflect.DeepEqual(got, wantA) {
 			t.Errorf("run %d: project A statuses = %v, want %v", run, got, wantA)

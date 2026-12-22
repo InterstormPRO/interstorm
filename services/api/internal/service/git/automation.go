@@ -564,6 +564,40 @@ func isIssueBody(ev *gitprovider.Event) bool {
 		(ev.Location == nil || ev.Location.CommentID == "")
 }
 
+// interstormPoster returns the agent name Interstorm PRO's footer credits for text, and whether
+// the footer is there at all. An empty credit is Interstorm PRO itself — an automation
+// note, or a comment whose author name it could not resolve — and no agent is
+// woken for it.
+func interstormPoster(text string) (string, bool) {
+	text = strings.TrimSpace(text)
+	if !strings.HasSuffix(text, "</sub>") {
+		return "", false
+	}
+	i := strings.LastIndex(text, "<sub>Posted by ")
+	if i < 0 || strings.Contains(text[i:], "\n") {
+		return "", false
+	}
+	tail := text[i:]
+	var credit string
+	switch {
+	case strings.HasSuffix(tail, "an Interstorm PRO automation</sub>"):
+		return "", true
+	case strings.HasSuffix(tail, "via Interstorm PRO</sub>"):
+		credit = strings.TrimSuffix(strings.TrimPrefix(tail, "<sub>Posted by "), "via Interstorm PRO</sub>")
+	default:
+		via := strings.Index(tail, " via [Interstorm PRO](")
+		if via < 0 {
+			return "", false
+		}
+		credit = strings.TrimPrefix(tail[:via], "<sub>Posted by ")
+	}
+	credit = strings.Trim(credit, "* ")
+	if credit == "an agent" {
+		return "", true
+	}
+	return credit, true
+}
+
 // postedByInterstorm reports whether text carries the footer Interstorm PRO appends to what it
 // posts (an agent's comment, or git.comment_pr). Through a personal access
 // token or OAuth identity such a comment comes back from the platform with a
@@ -573,17 +607,8 @@ func isIssueBody(ev *gitprovider.Event) bool {
 // counts: a person's reply that quotes an Interstorm PRO comment keeps its own footer
 // mid-text and still triggers.
 func postedByInterstorm(text string) bool {
-	text = strings.TrimSpace(text)
-	if !strings.HasSuffix(text, "</sub>") {
-		return false
-	}
-	i := strings.LastIndex(text, "<sub>Posted by ")
-	if i < 0 || strings.Contains(text[i:], "\n") {
-		return false
-	}
-	tail := text[i:]
-	return strings.HasSuffix(tail, "via Interstorm PRO</sub>") || strings.Contains(tail, "via [Interstorm PRO](") ||
-		strings.HasSuffix(tail, "an Interstorm PRO automation</sub>")
+	_, ok := interstormPoster(text)
+	return ok
 }
 
 // emitEventTriggers feeds the triggers that come straight from a webhook event

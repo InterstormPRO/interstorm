@@ -1832,7 +1832,12 @@
 			"unsaved": "Unsaved",
 			"saving": "Saving…",
 			"saved": "Saved",
-			"commentsAndActivity": "Comments & activity"
+			"commentsAndActivity": "Comments & activity",
+			"conflict": {
+				"title": "Someone else changed this document",
+				"description": "Their changes could not be merged with what you typed. Your text is still here and is not saved. Keeping your version replaces theirs, which stays in the activity history.",
+				"keepMine": "Keep my version"
+			}
 		},
 		"activity": {
 			"created": "created this document",

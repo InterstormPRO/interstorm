@@ -15,7 +15,11 @@ export default defineConfig({
 		TanStackRouterVite({
 			routesDirectory: "./src/routes",
 			generatedRouteTree: "./src/routeTree.gen.ts",
-			autoCodeSplitting: true,
+			// Off under vitest: the plugin's code splitting replaces a route's
+			// `component` with a lazy wrapper that never resolves outside a
+			// dev/build pipeline, so a test could not mount it. Production and
+			// dev builds keep splitting.
+			autoCodeSplitting: !process.env.VITEST,
 			routeFileIgnorePattern: "\\.test\\.tsx$",
 		}),
 		react(),

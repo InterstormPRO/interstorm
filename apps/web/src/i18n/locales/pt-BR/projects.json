@@ -1832,7 +1832,12 @@
 			"unsaved": "Não salvo",
 			"saving": "Salvando…",
 			"saved": "Salvo",
-			"commentsAndActivity": "Comentários e atividade"
+			"commentsAndActivity": "Comentários e atividade",
+			"conflict": {
+				"title": "Outra pessoa alterou este documento",
+				"description": "As alterações dela não puderam ser combinadas com o que você digitou. Seu texto continua aqui e não foi salvo. Manter sua versão substitui a dela, que fica no histórico de atividades.",
+				"keepMine": "Manter minha versão"
+			}
 		},
 		"activity": {
 			"created": "criou este documento",

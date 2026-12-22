@@ -389,11 +389,6 @@ func (s *Service) CreateAgent(ctx context.Context, projectID uuid.UUID, in agent
 		return nil, agentdom.ErrAgentNameInvalid
 	}
 
-	// Check handle uniqueness
-	if existing, err := s.repo.FindAgentByHandle(ctx, projectID, handle); err == nil && existing != nil {
-		return nil, agentdom.ErrAgentHandleTaken
-	}
-
 	agentType := in.AgentType
 	if agentType == "" {
 		agentType = agentdom.AgentTypeLLM
@@ -613,13 +608,7 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 		a.Name = strings.TrimSpace(*in.Name)
 	}
 	if in.Handle != nil {
-		h := strings.TrimSpace(*in.Handle)
-		if h != a.Handle {
-			if existing, err := s.repo.FindAgentByHandle(ctx, projectID, h); err == nil && existing != nil {
-				return nil, agentdom.ErrAgentHandleTaken
-			}
-			a.Handle = h
-		}
+		a.Handle = strings.TrimSpace(*in.Handle)
 	}
 	if in.Description != nil {
 		a.Description = strings.TrimSpace(*in.Description)
@@ -973,10 +962,6 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 		return nil, agentdom.ErrAgentNameInvalid
 	}
 
-	if existing, err := s.repo.FindGlobalAgentByHandle(ctx, handle); err == nil && existing != nil {
-		return nil, agentdom.ErrAgentHandleTaken
-	}
-
 	agentType := in.AgentType
 	if agentType == "" {
 		agentType = agentdom.AgentTypeLLM
@@ -1115,13 +1100,7 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		a.Name = strings.TrimSpace(*in.Name)
 	}
 	if in.Handle != nil {
-		h := strings.TrimSpace(*in.Handle)
-		if h != a.Handle {
-			if existing, err := s.repo.FindGlobalAgentByHandle(ctx, h); err == nil && existing != nil {
-				return nil, agentdom.ErrAgentHandleTaken
-			}
-			a.Handle = h
-		}
+		a.Handle = strings.TrimSpace(*in.Handle)
 	}
 	if in.Description != nil {
 		a.Description = strings.TrimSpace(*in.Description)

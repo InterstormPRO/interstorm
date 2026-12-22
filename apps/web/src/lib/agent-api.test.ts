@@ -23,10 +23,12 @@ vi.mock("./api-client", () => ({
 }));
 
 import {
+	AGENT_PRESETS,
 	addGlobalEnvVar,
 	addGlobalMCPServer,
 	addGlobalSkill,
 	createGlobalAgent,
+	DEFAULT_LLM_MODEL,
 	deleteGlobalAgent,
 	deleteGlobalEnvVar,
 	deleteGlobalMCPServer,
@@ -869,5 +871,24 @@ describe("agent-api", () => {
 				ref: "main",
 			});
 		});
+	});
+});
+
+// Upstream #822: the model a new Anthropic agent starts on lives in one constant
+// that both AGENT_PRESETS and the create dialog read, so retiring a model is a
+// single edit instead of a sweep of literals.
+describe("DEFAULT_LLM_MODEL", () => {
+	it("is not a model Anthropic has retired", () => {
+		expect(DEFAULT_LLM_MODEL).not.toBe("claude-sonnet-4-5-20250929");
+	});
+
+	it("is the model every Anthropic preset starts on", () => {
+		const anthropic = AGENT_PRESETS.filter(
+			(preset) => preset.defaultLLMProvider === "anthropic",
+		);
+		expect(anthropic.length).toBeGreaterThan(0);
+		for (const preset of anthropic) {
+			expect(preset.defaultLLMModel).toBe(DEFAULT_LLM_MODEL);
+		}
 	});
 });

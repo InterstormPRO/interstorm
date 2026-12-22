@@ -67,6 +67,7 @@ import {
 	type CLIProvider,
 	createAgent,
 	createGlobalAgent,
+	DEFAULT_LLM_MODEL,
 	generateAcpBridgeToken,
 	generateAgentMCPKey,
 	generateGlobalAcpBridgeToken,
@@ -222,7 +223,11 @@ export function CreateAgentDialog({
 	const qc = useQueryClient();
 
 	const { data: llmModels = {} } = useQuery(llmModelsQueryOptions);
-	const initialLLMSelection = resolveLLMSelection(llmModels, "", "");
+	const initialLLMSelection = resolveLLMSelection(
+		llmModels,
+		"",
+		DEFAULT_LLM_MODEL,
+	);
 	// Environments are project-scoped only — a global agent has no project to
 	// default one from, so this query no-ops (via `enabled`) at global scope,
 	// same convention as agent-picker.tsx's useEnvironmentPicker.
@@ -306,10 +311,19 @@ export function CreateAgentDialog({
 	// admin hides the selected provider or model while this dialog is open.
 	useEffect(() => {
 		if (providerSelect === CUSTOM) return;
+		// Nothing picked yet (the catalog usually arrives after the dialog
+		// mounts): prefer the model the presets start on over whatever the
+		// provider happens to list first. A custom model is not a catalog model,
+		// so it stays unpreferred and the provider keeps its own first model.
+		const preferredModel = modelSelect
+			? modelSelect === CUSTOM
+				? ""
+				: modelSelect
+			: DEFAULT_LLM_MODEL;
 		const selection = resolveLLMSelection(
 			llmModels,
 			providerSelect,
-			modelSelect === CUSTOM ? "" : modelSelect,
+			preferredModel,
 		);
 		if (!selection.provider) return;
 		const keepCustomModel =
@@ -335,7 +349,7 @@ export function CreateAgentDialog({
 		createMutation.reset();
 		clearRoleError();
 		setAgentType("llm");
-		const selection = resolveLLMSelection(llmModels, "", "");
+		const selection = resolveLLMSelection(llmModels, "", DEFAULT_LLM_MODEL);
 		setProviderSelect(selection.provider);
 		setCustomProvider("");
 		setModelSelect(selection.model);

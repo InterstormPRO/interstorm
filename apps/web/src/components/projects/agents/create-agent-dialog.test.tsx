@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_LLM_MODEL } from "@/lib/agent-api";
 import { makeRole, renderWithQueries } from "@/test/render-with-queries";
 import { roleOption, toggleRole } from "@/test/role-select";
 import { CreateAgentDialog } from "./create-agent-dialog";
@@ -247,6 +248,64 @@ beforeEach(() => {
 	replaceAgentRoles.mockResolvedValue([]);
 	agentApi.generateGlobalAcpBridgeToken.mockResolvedValue({ token: "t" });
 	agentApi.generateGlobalAgentMCPKey.mockResolvedValue({ token: "k" });
+});
+
+describe("CreateAgentDialog — default LLM model", () => {
+	// Upstream #822: a new LLM agent must not start on claude-sonnet-4-5-20250929,
+	// which retires on the Anthropic API on 2026-11-30. This fork's dialog holds no
+	// model literal at all — it seeds the field from the effective catalog, so the
+	// equivalent contract is: prefer DEFAULT_LLM_MODEL on the provider that ends up
+	// picked, and keep that provider's first model when the default is not offered
+	// there.
+	it("creates an LLM agent with the same default model as the presets", async () => {
+		const user = userEvent.setup();
+		llmCatalog.current = {
+			anthropic: {
+				models: ["claude-fable-5", DEFAULT_LLM_MODEL],
+				base_url: "https://api.anthropic.com/v1",
+			},
+		};
+		const { client } = renderDialog();
+		await waitFor(() =>
+			expect(client.getQueryData(["agents", "llm-models"])).toEqual(
+				llmCatalog.current,
+			),
+		);
+		await goToLLMStep(user);
+
+		expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent(
+			DEFAULT_LLM_MODEL,
+		);
+
+		await user.type(screen.getByLabelText(/^API Key/), "sk-ant-test");
+		await user.click(button(/create agent/i));
+
+		await waitFor(() =>
+			expect(agentApi.createGlobalAgent).toHaveBeenCalledWith(
+				expect.objectContaining({
+					agent_type: "llm",
+					llm_provider: "anthropic",
+					llm_model: DEFAULT_LLM_MODEL,
+				}),
+			),
+		);
+	});
+
+	it("keeps the catalog first model when the default is not offered", async () => {
+		const user = userEvent.setup();
+		llmCatalog.current = {
+			anthropic: {
+				models: ["claude-haiku-4-5", "claude-opus-4-8"],
+				base_url: "https://api.anthropic.com/v1",
+			},
+		};
+		renderDialog();
+		await goToLLMStep(user);
+
+		expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent(
+			"claude-haiku-4-5",
+		);
+	});
 });
 
 describe("CreateAgentDialog — steps by scope", () => {

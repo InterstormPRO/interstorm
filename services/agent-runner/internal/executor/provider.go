@@ -94,8 +94,9 @@ var providerAPIKeyEnvVar = map[string]string{
 	// so both are real) — but this repo only has a working host-override
 	// mechanism for the former (buildAgentContainerEnv's OPENAI_HOST
 	// branch in executor.go, which only takes effect when GOOSE_PROVIDER
-	// resolves to "openai"; there is no equivalent override for a
-	// named/Anthropic-style provider like anthropic/zai/minimax). So
+	// resolves to "openai"; among the named providers only "anthropic" has an
+	// override of its own (ANTHROPIC_HOST), so zai and minimax still have
+	// none). So
 	// "fluxionai" is deliberately keyed to OPENAI_API_KEY and aliased to
 	// "openai" below (gooseProviderID) rather than given its own
 	// GOOSE_PROVIDER id or routed through the Messages path — see

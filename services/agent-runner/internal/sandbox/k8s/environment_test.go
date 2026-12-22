@@ -924,6 +924,48 @@ func TestEnsureEnvironmentInfraEnv_LeavesLLMKeysWhenProviderDiffers(t *testing.T
 	}
 }
 
+// TestEnsureEnvironmentInfraEnv_RefreshesAnthropicHost is the anthropic half of
+// the same gate: Goose's anthropic provider reads its own ANTHROPIC_HOST, so an
+// edited llm_base_url has to reach the Pod on the next start the way
+// OPENAI_HOST's does above. Frozen instead, the container keeps calling the
+// gateway it was created with while the agent row says another one.
+func TestEnsureEnvironmentInfraEnv_RefreshesAnthropicHost(t *testing.T) {
+	const name = "interstorm-env-env7"
+	existing := []corev1.EnvVar{
+		{Name: "GOOSE_PROVIDER", Value: "anthropic"},
+		{Name: "GOOSE_MODEL", Value: "claude-sonnet-5"},
+		{Name: "ANTHROPIC_API_KEY", Value: "sk-ant-revoked"},
+		{Name: "ANTHROPIC_HOST", Value: "https://old.example"},
+		{Name: "GITHUB_TOKEN", Value: "gh-keep"},
+	}
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, existing))
+
+	cfg := sandbox.EnvironmentConfig{
+		Env: map[string]string{
+			"GOOSE_PROVIDER":     "anthropic",
+			"GOOSE_MODEL":        "claude-sonnet-5",
+			"ANTHROPIC_API_KEY":  "sk-ant-fresh",
+			"ANTHROPIC_HOST":     "https://gw.example",
+			"INTERSTORM_API_KEY": "interstorm-key",
+		},
+		LLMKeyEnvVar: "ANTHROPIC_API_KEY",
+	}
+	if err := m.ensureEnvironmentInfraEnv(context.Background(), name, cfg); err != nil {
+		t.Fatalf("ensureEnvironmentInfraEnv: %v", err)
+	}
+
+	got := envMapOf(t, m, name)
+	if got["ANTHROPIC_HOST"] != "https://gw.example" {
+		t.Errorf("deployment env[ANTHROPIC_HOST] = %q, want the edited base url", got["ANTHROPIC_HOST"])
+	}
+	if got["ANTHROPIC_API_KEY"] != "sk-ant-fresh" {
+		t.Errorf("deployment env[ANTHROPIC_API_KEY] = %q, want the rotated key", got["ANTHROPIC_API_KEY"])
+	}
+	if got["GITHUB_TOKEN"] != "gh-keep" {
+		t.Errorf("deployment env[GITHUB_TOKEN] = %q, want the user env var left alone", got["GITHUB_TOKEN"])
+	}
+}
+
 // Conversation-scoped keys of the interstorm MCP server's env must be reconciled on
 // every attach to an existing environment (the container's own env is what the
 // MCP subprocess reads), or a later conversation sees the first one's value.

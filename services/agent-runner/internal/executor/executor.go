@@ -537,7 +537,7 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 // buildAgentContainerEnv resolves the container-level environment
 // variables derived from cfg's LLM/env-var configuration —
 // GOOSE_PROVIDER/GOOSE_MODEL/the provider's own API key env var,
-// OPENAI_HOST for a custom base URL, and every one of cfg.EnvVars,
+// OPENAI_HOST/ANTHROPIC_HOST for a custom base URL, and every one of cfg.EnvVars,
 // decrypted. Shared between coldStart (a fresh disposable sandbox, applied
 // once) and coldStartEnvironment (re-applied on every StartEnvironment
 // call against a static environment's already-running container — see
@@ -561,16 +561,21 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 		apiKeyEnvVar:     apiKey,
 	}
 	if cfg.LLMBaseURL != "" {
-		// Only meaningful for the openai-routed fallback path (see
-		// resolveProviderEnv) — OPENAI_HOST is the env var confirmed
-		// against a real goose serve in the protocol spike. A custom base
-		// URL for a *named* provider (e.g. a private Anthropic-compatible
-		// gateway) isn't wired here; extend this once that case is real.
-		host := cfg.LLMBaseURL
-		if gooseProvider == "openai" {
-			host = gooseOpenAIHost(host)
+		// Goose's openai-routed fallback path (see resolveProviderEnv) reads
+		// OPENAI_HOST — the env var confirmed against a real goose serve in the
+		// protocol spike. Its anthropic provider reads ANTHROPIC_HOST instead,
+		// so a *named* anthropic provider pointing at a private
+		// Anthropic-compatible gateway needs that one; handing it OPENAI_HOST
+		// left the base URL silently ignored.
+		if gooseProvider == "anthropic" {
+			containerEnv["ANTHROPIC_HOST"] = cfg.LLMBaseURL
+		} else {
+			host := cfg.LLMBaseURL
+			if gooseProvider == "openai" {
+				host = gooseOpenAIHost(host)
+			}
+			containerEnv["OPENAI_HOST"] = host
 		}
-		containerEnv["OPENAI_HOST"] = host
 	}
 
 	for _, ev := range cfg.EnvVars {

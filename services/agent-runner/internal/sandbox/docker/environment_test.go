@@ -252,6 +252,34 @@ func TestInfraEnvKeysFor_GooseModelOnlyForSameProvider(t *testing.T) {
 	}
 }
 
+// TestInfraEnvKeysFor_AnthropicHostFollowsSameProvider: Goose's anthropic
+// provider reads its base URL from ANTHROPIC_HOST, so that key has to be
+// reconciled under the same-provider gate like GOOSE_MODEL and OPENAI_HOST.
+// Left out of the list, an agent whose llm_base_url was edited would keep the
+// container calling whatever gateway it was first created with, and nothing in
+// the UI would say so.
+func TestInfraEnvKeysFor_AnthropicHostFollowsSameProvider(t *testing.T) {
+	has := func(keys []string, k string) bool {
+		for _, key := range keys {
+			if key == k {
+				return true
+			}
+		}
+		return false
+	}
+	cfg := sandbox.EnvironmentConfig{Env: map[string]string{"GOOSE_PROVIDER": "anthropic"}}
+
+	if !has(infraEnvKeysFor(cfg, map[string]string{"GOOSE_PROVIDER": "anthropic"}), "ANTHROPIC_HOST") {
+		t.Error("same provider: ANTHROPIC_HOST missing from refreshed keys")
+	}
+	if has(infraEnvKeysFor(cfg, map[string]string{"GOOSE_PROVIDER": "openai"}), "ANTHROPIC_HOST") {
+		t.Error("different provider: ANTHROPIC_HOST must stay frozen")
+	}
+	if has(interstormInfraEnvKeys, "ANTHROPIC_HOST") {
+		t.Error("infraEnvKeysFor must not mutate interstormInfraEnvKeys")
+	}
+}
+
 // Conversation-scoped keys of the interstorm MCP server's env must be reconciled on
 // every attach to an existing environment (the container's own env is what the
 // MCP subprocess reads), or a later conversation sees the first one's value.

@@ -39,8 +39,8 @@ type EnvironmentConfig struct {
 	// (e.g. OPENAI_API_KEY, ANTHROPIC_API_KEY) — the one LLM env key whose
 	// *name* varies by provider, so a backend cannot infer it from Env
 	// alone. Reconciled on every StartEnvironment together with
-	// GOOSE_MODEL/OPENAI_HOST whenever Env targets the provider the
-	// container already has baked in (see docker/k8s
+	// GOOSE_MODEL/OPENAI_HOST/ANTHROPIC_HOST whenever Env targets the provider
+	// the container already has baked in (see docker/k8s
 	// ensureEnvironmentInfraEnv): a rotated key or an edited model never
 	// reaching the container is what leaves every later attach failing
 	// with "Authentication required". Empty for a provider_cli agent,
@@ -178,8 +178,9 @@ type EnvironmentBackend interface {
 	// container/Pod doesn't already have it (see
 	// docker.Manager.recreateEnvironmentIfMissingEnv /
 	// k8s.Manager.ensureEnvironmentEnv); the keys that legitimately change
-	// between attaches (INTERSTORM_*, GOOSE_MODEL with LLMKeyEnvVar/OPENAI_HOST
-	// for a same-provider agent) are reconciled on every call instead, see
+	// between attaches (INTERSTORM_*, GOOSE_MODEL with
+	// LLMKeyEnvVar/OPENAI_HOST/ANTHROPIC_HOST for a same-provider agent) are
+	// reconciled on every call instead, see
 	// both backends' ensureEnvironmentInfraEnv.
 	StartEnvironment(ctx context.Context, backendRef string, cfg EnvironmentConfig) (*EnvironmentHandle, error)
 	// StopEnvironment stops backendRef's container/Pod without deleting it

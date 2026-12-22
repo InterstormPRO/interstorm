@@ -560,9 +560,9 @@ func (m *Manager) patchDeploymentContainers(ctx context.Context, name string, co
 // list and its doc comment for why these specifically need to stay in sync
 // with this process's own current config on every StartEnvironment call.
 // GOOSE_PROVIDER stays frozen forever to whichever agent's conversation
-// first attached this environment; GOOSE_MODEL, OPENAI_HOST and the model
-// key var follow the attaching agent whenever its provider matches (see
-// infraEnvKeysFor), so an edited model or a rotated key still lands.
+// first attached this environment; GOOSE_MODEL, OPENAI_HOST, ANTHROPIC_HOST and
+// the model key var follow the attaching agent whenever its provider matches
+// (see infraEnvKeysFor), so an edited model or a rotated key still lands.
 // INTERSTORM_API_KEY/INTERSTORM_API_URL/INTERSTORM_GATEWAY_URL are deployment-level;
 // INTERSTORM_WORKDIR/INTERSTORM_REPO_PLUGIN_IDS/INTERSTORM_OWNER_MEMBER_ID are conversation-
 // scoped (track trigger.Workdir/RepoPluginIDs/ActorMemberID) but need the
@@ -581,9 +581,9 @@ var interstormInfraEnvKeys = []string{
 }
 
 // infraEnvKeysFor is interstormInfraEnvKeys plus the LLM keys that follow the
-// attaching agent: GOOSE_MODEL, OPENAI_HOST and the agent's own model key
-// var (cfg.LLMKeyEnvVar). GOOSE_PROVIDER stays frozen to whichever agent
-// attached first (see ensureEnvironmentEnv), and these three are gated on
+// attaching agent: GOOSE_MODEL, OPENAI_HOST, ANTHROPIC_HOST and the agent's own
+// model key var (cfg.LLMKeyEnvVar). GOOSE_PROVIDER stays frozen to whichever
+// agent attached first (see ensureEnvironmentEnv), and these four are gated on
 // a matching provider because a model id or base URL from a different
 // provider's agent is meaningless to the provider the container is frozen
 // to. Under that gate they must be reconciled, not frozen: the model is
@@ -596,7 +596,7 @@ func infraEnvKeysFor(cfg sandbox.EnvironmentConfig, existing map[string]string) 
 	if cfg.Env["GOOSE_PROVIDER"] == "" || cfg.Env["GOOSE_PROVIDER"] != existing["GOOSE_PROVIDER"] {
 		return interstormInfraEnvKeys
 	}
-	keys := append(append([]string(nil), interstormInfraEnvKeys...), "GOOSE_MODEL", "OPENAI_HOST")
+	keys := append(append([]string(nil), interstormInfraEnvKeys...), "GOOSE_MODEL", "OPENAI_HOST", "ANTHROPIC_HOST")
 	if cfg.LLMKeyEnvVar != "" {
 		keys = append(keys, cfg.LLMKeyEnvVar)
 	}

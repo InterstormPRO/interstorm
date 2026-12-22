@@ -702,6 +702,89 @@ func TestScopedListProjectTaskLinks(t *testing.T) {
 	}
 }
 
+// The per-task listing is the same leak in the other direction: the hub is
+// authorized by the route, the far end of every link is not, so a caller whose
+// scope covers one sprint must not learn which tasks outside it are linked.
+func TestScopedListTaskLinks(t *testing.T) {
+	f := newScopeFx(t)
+	s5, s6 := uuid.New(), uuid.New()
+	pgExec(t, f.db, `INSERT INTO sprints (id, project_id, name) VALUES ($1,$3,'S5'), ($2,$3,'S6')`, s5, s6, f.p)
+	task := func(n int, sprint uuid.UUID, deleted bool) uuid.UUID {
+		id := uuid.New()
+		var del any
+		if deleted {
+			del = "2026-01-01T00:00:00Z"
+		}
+		pgExec(t, f.db, `INSERT INTO tasks (id, project_id, task_number, sprint_id, title, deleted_at) VALUES ($1,$2,$3,$4,'t',$5)`, id, f.p, n, sprint, del)
+		return id
+	}
+	// The hub sits in the unreadable sprint on purpose: which task is asked
+	// about is the route's decision, this filter is about the other side.
+	hub := task(1, s6, false)
+	a, b, hidden := task(2, s5, false), task(3, s5, false), task(4, s6, false)
+	gone := task(5, s5, true)
+	link := func(src, dst uuid.UUID, linkType string, agoMin int) uuid.UUID {
+		id := uuid.New()
+		pgExec(t, f.db, `INSERT INTO task_links (id, source_task_id, target_task_id, link_type, created_at)
+			VALUES ($1,$2,$3,$4, now() - make_interval(mins => $5::int))`, id, src, dst, linkType, agoMin)
+		return id
+	}
+	first := link(hub, a, "blocks", 90)
+	second := link(b, hub, "relates_to", 60)
+	hiddenLink := link(hub, hidden, "blocks", 30)
+	link(hub, gone, "blocks", 10)
+
+	f.role(policyJSON("Allow", "tasks:read", "project/*/task/*", `{"StringEquals":{"task.sprint_id":["`+s5.String()+`"]}}`))
+
+	repo := NewTaskLinkRepository(f.db)
+	links := func(ctx context.Context, limit int) (ids []string, total int, hasMore bool) {
+		page, more, n, err := repo.ListTaskLinks(ctx, hub, nil, limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range page {
+			ids = append(ids, l.ID.String())
+		}
+		return ids, n, more
+	}
+	if got, total, _ := links(context.Background(), 50); fmt.Sprint(got) != fmt.Sprint([]string{first.String(), second.String(), hiddenLink.String()}) || total != 3 {
+		t.Fatalf("unscoped links = %v total %d, want the three between live tasks", got, total)
+	}
+	// The link into S6 is gone from the page AND from the total, so the client
+	// cannot count the tasks it may not read.
+	if got, total, more := links(f.ctx("tasks:read", "task"), 50); fmt.Sprint(got) != fmt.Sprint([]string{first.String(), second.String()}) || total != 2 || more {
+		t.Fatalf("scoped links = %v total %d hasMore %v, want the two S5 links", got, total, more)
+	}
+	if got, total, more := links(f.ctx("tasks:write", "task"), 50); len(got) != 0 || total != 0 || more { // no tasks:write grant: deny-all
+		t.Fatalf("no-access links = %v total %d hasMore %v, want none", got, total, more)
+	}
+	// Paging stays inside the scope: a page size of one walks exactly the two
+	// allowed links and never surfaces the hidden one.
+	var paged []string
+	var cursor *string
+	for range 5 {
+		page, more, _, err := repo.ListTaskLinks(f.ctx("tasks:read", "task"), hub, cursor, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range page {
+			paged = append(paged, l.ID.String())
+		}
+		if !more || len(page) == 0 {
+			break
+		}
+		c := taskdom.EncodeLinkCursor(page[len(page)-1])
+		cursor = &c
+	}
+	if fmt.Sprint(paged) != fmt.Sprint([]string{first.String(), second.String()}) {
+		t.Fatalf("paged scoped links = %v, want %v", paged, []string{first.String(), second.String()})
+	}
+	bad := iam.WithScope(context.Background(), "task", &iam.Node{Kind: iam.NodeCond, Key: "task.nope", Op: "In", Values: iam.ValueList{"x"}})
+	if _, _, _, err := repo.ListTaskLinks(bad, hub, nil, 50); err == nil {
+		t.Fatal("unmapped attribute must be an error")
+	}
+}
+
 func TestScopedTaskListStatusCategory(t *testing.T) {
 	f := newScopeFx(t)
 	refStatus, backlogStatus := uuid.New(), uuid.New()

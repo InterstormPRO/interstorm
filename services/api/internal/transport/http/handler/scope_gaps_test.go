@@ -13,6 +13,7 @@ import (
 	annotationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/annotation"
 	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 )
@@ -227,4 +228,69 @@ func TestGetWorkspaceStats_OpenTaskCountRunsUnderThePerProjectTaskScopes(t *test
 			t.Fatalf("status %d, counted %v, scopes attached %v", code, counted, ok)
 		}
 	})
+}
+
+// scopeRecordingTaskSvc records the task scope ListTaskLinks is called with.
+type scopeRecordingTaskSvc struct {
+	taskdom.Service
+	called bool
+	scope  *iam.Node
+	hasIt  bool
+}
+
+func (s *scopeRecordingTaskSvc) ListTaskLinks(ctx context.Context, _, _ uuid.UUID, _ *string, _ int) ([]*taskdom.TaskLink, bool, int, error) {
+	s.called = true
+	s.scope, s.hasIt = iam.ScopeFrom(ctx, "task")
+	return nil, false, 0, nil
+}
+
+// The link page names tasks the caller may never list, so the TASK read scope
+// has to reach the repository: without it a role limited to one sprint sees the
+// links of every other sprint's task.
+func TestListTaskLinks_AttachesTaskScopeForTheRepository(t *testing.T) {
+	userID, projectID, taskID := uuid.New(), uuid.New(), uuid.New()
+	onlyOne := &iam.Node{Kind: iam.NodeCond, Key: "resource.id", Op: "In", Values: iam.ValueList{"t1"}}
+	for _, c := range []struct {
+		name       string
+		scoper     *fakeScoper
+		wantStatus int
+		wantCalled bool
+		wantNode   *iam.Node
+	}{
+		{"scope is handed to the service", &fakeScoper{node: onlyOne}, http.StatusOK, true, onlyOne},
+		{"deny-all scope is handed over too", &fakeScoper{node: iam.False()}, http.StatusOK, true, iam.False()},
+		{"authorizer error fails closed before querying", &fakeScoper{err: errors.New("db down")}, http.StatusInternalServerError, false, nil},
+		{"without a scoper the listing stays unscoped", nil, http.StatusOK, true, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			svc := &scopeRecordingTaskSvc{}
+			var opts []handler.TaskHandlerOption
+			if c.scoper != nil {
+				opts = append(opts, handler.WithTaskListScoper(c.scoper))
+			}
+			h := handler.NewTaskHandler(svc, &fakeViewSvcTask{}, newFakeActivitySvc(), opts...)
+			r := chi.NewRouter()
+			r.Use(claimsMiddleware(userID.String()))
+			r.Get("/projects/{projectId}/tasks/{taskId}/links/", h.ListTaskLinks)
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet,
+				"/projects/"+projectID.String()+"/tasks/"+taskID.String()+"/links/", nil))
+			if rec.Code != c.wantStatus || svc.called != c.wantCalled {
+				t.Fatalf("status = %d (want %d), service called = %v (want %v): %s", rec.Code, c.wantStatus, svc.called, c.wantCalled, rec.Body)
+			}
+			if c.scoper != nil && (c.scoper.gotAction != "tasks:read" || c.scoper.gotKind != "task" ||
+				c.scoper.gotProject != projectID.String() || c.scoper.gotPrincipal != iam.User(userID.String())) {
+				t.Fatalf("scoper asked %+v", c.scoper)
+			}
+			if c.wantCalled {
+				if c.wantNode == nil {
+					if svc.hasIt {
+						t.Fatalf("an unscoped handler attached a scope: %+v", svc.scope)
+					}
+				} else if !svc.hasIt || svc.scope != c.wantNode {
+					t.Fatalf("service saw scope %+v (attached=%v)", svc.scope, svc.hasIt)
+				}
+			}
+		})
+	}
 }

@@ -23,6 +23,15 @@ func (agentHoldsPlatformRole) AgentRoleIDs(context.Context, uuid.UUID) ([]uuid.U
 	return []uuid.UUID{uuid.New()}, nil
 }
 
+// agentHoldsProjectRole answers that the agent holds one role inside the
+// project whose credential is being minted, and none on the platform: the
+// situation the project half of the gate exists for (GHSA-ff88-f94w-7fqc).
+type agentHoldsProjectRole struct{ noRoleAttachments }
+
+func (agentHoldsProjectRole) ProjectAgentRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return []uuid.UUID{uuid.New()}, nil
+}
+
 // userKeyAuth resolves every API key to the same user account, so a request
 // carrying a key is authenticated as a real user — just not through a session.
 type userKeyAuth struct{ accountID uuid.UUID }
@@ -108,4 +117,26 @@ func TestRouteCoverage_AgentCredentialMintingNeedsSessionAndRoles(t *testing.T) 
 	// The very same grants over a session get through, which is what makes the
 	// line above about the credential rather than about permissions.
 	assertAll(t, walk(keyed, "Bearer "+session), http.StatusNoContent, "")
+
+	// The project half: an agent holding a role inside the project is not
+	// mintable by agents:write alone, while the platform routes - which ask
+	// only about platform roles, and this agent holds none - stay open.
+	privileged := coverageDeps(newTestIAM(&iamUserStore{grants: []iam.Grant{platformRole(allow([]string{"agents:write"}, "*"))}}))
+	privileged.RoleAttachments = agentHoldsProjectRole{}
+	for k, rec := range walk(privileged, "Bearer "+session) {
+		if strings.Contains(k, "/projects/") {
+			if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "not allowed to assign") {
+				t.Errorf("%s: got %d %q, want 403 refusing to assign the agent's project role", k, rec.Code, rec.Body.String())
+			}
+			continue
+		}
+		if rec.Code != http.StatusNoContent {
+			t.Errorf("%s: got %d %q, want 204 - a platform route does not read project roles", k, rec.Code, rec.Body.String())
+		}
+	}
+
+	// A caller whose roles:assign reaches the project role may mint there too.
+	projectGrantor := coverageDeps(newTestIAM(&iamUserStore{grants: []iam.Grant{platformRole(allow([]string{"agents:write", "roles:assign"}, "*"))}}))
+	projectGrantor.RoleAttachments = agentHoldsProjectRole{}
+	assertAll(t, walk(projectGrantor, "Bearer "+session), http.StatusNoContent, "")
 }

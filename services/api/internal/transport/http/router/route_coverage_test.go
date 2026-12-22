@@ -57,6 +57,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		TokenManager:        jwttoken.New("test-secret", 15*time.Minute, 24*time.Hour),
 		IAM:                 iamAuth,
 		AgentEnvironments:   noEnvironment{},
+		AgentScopes:         noEnvironment{},
 		Conversations:       noConversations{},
 		SessionEnvironments: noEnvironment{},
 		Health:              handler.NewHealthHandler(),
@@ -456,6 +457,10 @@ func (noConversations) FindConversationByID(context.Context, uuid.UUID) (*agentd
 
 func (noEnvironment) DefaultEnvironmentID(context.Context, uuid.UUID, uuid.UUID) (*uuid.UUID, error) {
 	return nil, nil
+}
+
+func (noEnvironment) IsGlobalAgent(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
 }
 
 func (noEnvironment) SessionEnvironmentID(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*uuid.UUID, error) {

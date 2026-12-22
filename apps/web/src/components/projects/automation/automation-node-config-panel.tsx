@@ -4021,8 +4021,15 @@ function ActionConfigForm({
 	const getMember = useMemberDirectory(projectId);
 	const getAgent = useAgentDirectory(projectId);
 	const pickedAgent = getAgent(getMember(memberId || null)?.agent_id);
+	// The directory entry type is the chattable subset, because the global
+	// listing has no configuration. An automation node always picks among the
+	// agents visible in this project, where the lookup goes through listAgents
+	// and does carry the pinned environment.
+	const pinnedEnvironmentId = (
+		pickedAgent as { default_environment_id?: string | null } | undefined
+	)?.default_environment_id;
 	const sandboxOffered =
-		pickedAgent?.agent_type === "chat" && !pickedAgent.default_environment_id;
+		pickedAgent?.agent_type === "chat" && !pinnedEnvironmentId;
 	useEffect(() => {
 		if (!sandboxOffered) setCodeInterpreter(false);
 	}, [sandboxOffered]);

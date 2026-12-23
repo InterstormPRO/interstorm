@@ -105,6 +105,10 @@ function makeTask(overrides: Record<string, unknown> = {}) {
 		task_number: 1,
 		importance: 0,
 		custom_fields: {},
+		// The assigned-to-me read carries the workflow category, so a fixture standing
+		// for a real row has one. Without it the task looks like a deleted status,
+		// which is deliberately never coloured as open.
+		status_category: "todo",
 		created_at: "2026-01-01T00:00:00Z",
 		updated_at: "2026-01-01T00:00:00Z",
 		...overrides,

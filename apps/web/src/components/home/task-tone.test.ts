@@ -26,9 +26,12 @@ describe("taskTone", () => {
 	});
 
 	it("separates a missed deadline from one due today", () => {
-		expect(taskTone({ due_date: iso(-1) }, TODAY)).toBe("overdue");
-		expect(taskTone({ due_date: iso(0) }, TODAY)).toBe("today");
-		expect(taskTone({ due_date: iso(1) }, TODAY)).toBe("planned");
+		// A deadline only chases a task that is known to be open, so every row here
+		// carries the category the assigned-to-me read sends.
+		const open = { status_category: "todo" };
+		expect(taskTone({ ...open, due_date: iso(-1) }, TODAY)).toBe("overdue");
+		expect(taskTone({ ...open, due_date: iso(0) }, TODAY)).toBe("today");
+		expect(taskTone({ ...open, due_date: iso(1) }, TODAY)).toBe("planned");
 	});
 
 	it("does not treat a start date as a deadline", () => {
@@ -48,9 +51,16 @@ describe("taskTone", () => {
 		expect(
 			taskTone({ due_date: iso(-2), status_category: "in_progress" }, TODAY),
 		).toBe("overdue");
+	});
+
+	it("does not shout overdue about a task whose status is gone", () => {
+		// A deleted status row arrives as NULL, and a read that never loaded the
+		// category arrives as absent. Neither confirms the work is still open, so
+		// neither may colour a past deadline red.
 		expect(taskTone({ due_date: iso(-2), status_category: null }, TODAY)).toBe(
-			"overdue",
+			"planned",
 		);
+		expect(taskTone({ due_date: iso(-2) }, TODAY)).toBe("planned");
 	});
 });
 

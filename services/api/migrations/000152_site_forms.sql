@@ -64,9 +64,12 @@ INSERT INTO site_forms (site_id, slug, name, fields, destination_kind,
 SELECT s.id,
        'main',
        '',
+       -- The cast wraps the whole concatenation: applied to the last
+       -- literal alone it would parse "…}]` as a bare object and fail.
        ('[{"key":"name","label":"Name","type":"text","required":true},' ||
         '{"key":"email","label":"Email","type":"email"},' ||
-        '{"key":"message","label":"Message","type":"textarea"}]'::jsonb),
+        '{"key":"message","label":"Message","type":"textarea"}]'
+       )::jsonb,
        'lead_task',
        s.lead_project_id,
        s.lead_tags,

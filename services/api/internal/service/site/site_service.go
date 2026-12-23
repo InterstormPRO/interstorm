@@ -200,6 +200,14 @@ type Service struct {
 	docsExtractor siteDocumentExtractor
 	docsAttacher  siteConversationAttacher
 
+	// apiOrigin is the instance's own public origin — the scheme+host of
+	// config.PublicURL, which the site kit needs to turn a lead webhook's
+	// relative path into an absolute URL for a site served from its own
+	// server, where the page origin is not the API origin. Optional — empty
+	// keeps forms.json on the same-origin relative path, which is correct for
+	// every site behind the instance gateway.
+	apiOrigin string
+
 	// hostingHosts remembers the hostname set last pushed to the gateway, per site
 	// (site ID -> hosts joined by a space). A Caddy /load is a reload rather than a
 	// patch, so the domain wizard's polling must not repeat an identical one.
@@ -273,6 +281,13 @@ func recordSiteChange(ctx context.Context, rec activitysvc.Recorder, site *sited
 // posture as every other service's encryptor here.
 func (s *Service) WithEncryptor(enc *secret.Encryptor) *Service {
 	s.encryptor = enc
+	return s
+}
+
+// WithSiteAPIOrigin configures the instance's public URL for the site kit; only
+// its origin survives (see normalizeAPIOrigin).
+func (s *Service) WithSiteAPIOrigin(publicURL string) *Service {
+	s.apiOrigin = normalizeAPIOrigin(publicURL)
 	return s
 }
 

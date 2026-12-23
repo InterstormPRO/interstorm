@@ -20,13 +20,15 @@ import (
 // -------------------------------------------------------------------------
 
 type fakeSiteRepo struct {
-	sites    map[uuid.UUID]*sitedom.Site
-	targets  map[uuid.UUID]*sitedom.SitePublishTarget
-	deploys  map[uuid.UUID]*sitedom.SiteDeploy
-	imports  map[uuid.UUID]*sitedom.SiteImport
-	envLinks map[uuid.UUID]*uuid.UUID
-	schemas  map[uuid.UUID]*sitedom.ContentSchemaDump
-	images   map[uuid.UUID]*sitedom.SiteImagesDump
+	sites     map[uuid.UUID]*sitedom.Site
+	targets   map[uuid.UUID]*sitedom.SitePublishTarget
+	deploys   map[uuid.UUID]*sitedom.SiteDeploy
+	imports   map[uuid.UUID]*sitedom.SiteImport
+	envLinks  map[uuid.UUID]*uuid.UUID
+	schemas   map[uuid.UUID]*sitedom.ContentSchemaDump
+	images    map[uuid.UUID]*sitedom.SiteImagesDump
+	forms     map[uuid.UUID]*sitedom.SiteForm
+	formOrder map[uuid.UUID][]uuid.UUID
 
 	// mu guards deploys, schemas and images — the publish pass updates ledger rows
 	// and the stale-while-revalidate refreshes rewrite both caches from their own
@@ -45,13 +47,15 @@ type fakeSiteRepo struct {
 
 func newFakeSiteRepo() *fakeSiteRepo {
 	return &fakeSiteRepo{
-		sites:    map[uuid.UUID]*sitedom.Site{},
-		targets:  map[uuid.UUID]*sitedom.SitePublishTarget{},
-		deploys:  map[uuid.UUID]*sitedom.SiteDeploy{},
-		imports:  map[uuid.UUID]*sitedom.SiteImport{},
-		envLinks: map[uuid.UUID]*uuid.UUID{},
-		schemas:  map[uuid.UUID]*sitedom.ContentSchemaDump{},
-		images:   map[uuid.UUID]*sitedom.SiteImagesDump{},
+		sites:     map[uuid.UUID]*sitedom.Site{},
+		targets:   map[uuid.UUID]*sitedom.SitePublishTarget{},
+		deploys:   map[uuid.UUID]*sitedom.SiteDeploy{},
+		imports:   map[uuid.UUID]*sitedom.SiteImport{},
+		envLinks:  map[uuid.UUID]*uuid.UUID{},
+		schemas:   map[uuid.UUID]*sitedom.ContentSchemaDump{},
+		images:    map[uuid.UUID]*sitedom.SiteImagesDump{},
+		forms:     map[uuid.UUID]*sitedom.SiteForm{},
+		formOrder: map[uuid.UUID][]uuid.UUID{},
 	}
 }
 
@@ -189,6 +193,110 @@ func (f *fakeSiteRepo) UpdateSiteAIDocument(_ context.Context, _ *sitedom.SiteAI
 }
 
 func (f *fakeSiteRepo) DeleteSiteAIDocument(_ context.Context, _, _ uuid.UUID) error {
+	return nil
+}
+
+// The named forms (migration 000152) are an in-memory store rather than stubs:
+// a form's row is what the kit pass and the panel both read, and the service's
+// tests drive the whole create/destination/delete cycle through it. formOrder
+// keeps one site's forms in creation order, which a map cannot.
+func (f *fakeSiteRepo) ListSiteForms(_ context.Context, siteID uuid.UUID) ([]*sitedom.SiteForm, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]*sitedom.SiteForm, 0, len(f.formOrder[siteID]))
+	for _, id := range f.formOrder[siteID] {
+		if form, ok := f.forms[id]; ok {
+			out = append(out, form)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeSiteRepo) FindSiteFormByID(_ context.Context, siteID, formID uuid.UUID) (*sitedom.SiteForm, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	form, ok := f.forms[formID]
+	if !ok || form.SiteID != siteID {
+		return nil, sitedom.ErrSiteFormNotFound
+	}
+	return form, nil
+}
+
+func (f *fakeSiteRepo) FindSiteFormBySlug(_ context.Context, siteID uuid.UUID, slug string) (*sitedom.SiteForm, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, id := range f.formOrder[siteID] {
+		if form := f.forms[id]; form.Slug == slug {
+			return form, nil
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeSiteRepo) CountSiteForms(_ context.Context, siteID uuid.UUID) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return int64(len(f.formOrder[siteID])), nil
+}
+
+func (f *fakeSiteRepo) CreateSiteForm(_ context.Context, form *sitedom.SiteForm) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, exists := f.forms[form.ID]; exists {
+		return errors.New("duplicate form id")
+	}
+	for _, id := range f.formOrder[form.SiteID] {
+		if f.forms[id].Slug == form.Slug {
+			return sitedom.ErrSiteFormSlugTaken
+		}
+	}
+	f.forms[form.ID] = form
+	f.formOrder[form.SiteID] = append(f.formOrder[form.SiteID], form.ID)
+	return nil
+}
+
+func (f *fakeSiteRepo) UpdateSiteForm(_ context.Context, form *sitedom.SiteForm) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.forms[form.ID]; !ok {
+		return sitedom.ErrSiteFormNotFound
+	}
+	f.forms[form.ID] = form
+	return nil
+}
+
+func (f *fakeSiteRepo) SetSiteFormDestination(_ context.Context, formID uuid.UUID, dest sitedom.SiteFormDestination) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	form, ok := f.forms[formID]
+	if !ok {
+		return sitedom.ErrSiteFormNotFound
+	}
+	form.DestinationKind = dest.Kind
+	form.LeadProjectID = dest.LeadProjectID
+	form.LeadTags = dest.LeadTags
+	form.LeadAssigneeID = dest.LeadAssigneeID
+	form.AutomationID = dest.AutomationID
+	form.NodeID = dest.NodeID
+	form.SealedToken = dest.SealedToken
+	return nil
+}
+
+func (f *fakeSiteRepo) DeleteSiteForm(_ context.Context, siteID, formID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	form, ok := f.forms[formID]
+	if !ok || form.SiteID != siteID {
+		return sitedom.ErrSiteFormNotFound
+	}
+	delete(f.forms, formID)
+	ids := f.formOrder[siteID]
+	for i, id := range ids {
+		if id == formID {
+			f.formOrder[siteID] = append(ids[:i], ids[i+1:]...)
+			break
+		}
+	}
 	return nil
 }
 

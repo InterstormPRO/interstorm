@@ -518,6 +518,265 @@ type LeadTokenResponse struct {
 }
 
 // =========================================================================
+// Named lead forms (migration 000152)
+// =========================================================================
+
+// SiteFormFieldRequest is one input of a named form's payload. The json tags
+// are the domain's own, so the panel, forms.json and the automation's
+// {{event.<key>}} all read one vocabulary and nothing is translated here.
+type SiteFormFieldRequest struct {
+	Key         string   `json:"key"`
+	Label       string   `json:"label"`
+	Type        string   `json:"type"`
+	Required    bool     `json:"required,omitempty"`
+	Placeholder string   `json:"placeholder,omitempty"`
+	Options     []string `json:"options,omitempty"`
+}
+
+// SiteFormRequest is the body for POST and PATCH /projects/:projectId/sites/
+// :siteId/forms[/{formId}] — the fields a form owns. The shape is the same for
+// both because the slug is immutable: a PATCH carries it only to check it, and
+// one that names a different slug is refused rather than silently ignored,
+// since a page already renders the old one.
+type SiteFormRequest struct {
+	Slug        string                 `json:"slug"`
+	Name        string                 `json:"name"`
+	Fields      []SiteFormFieldRequest `json:"fields"`
+	SubmitLabel string                 `json:"submit_label"`
+	SuccessText string                 `json:"success_text"`
+}
+
+// ToDomain maps the payload onto the domain's create/update input.
+func (req SiteFormRequest) ToDomain() sitedom.SiteFormInput {
+	in := sitedom.SiteFormInput{
+		Slug:        req.Slug,
+		Name:        req.Name,
+		SubmitLabel: req.SubmitLabel,
+		SuccessText: req.SuccessText,
+	}
+	if len(req.Fields) > 0 {
+		in.Fields = make([]sitedom.SiteFormField, 0, len(req.Fields))
+		for _, f := range req.Fields {
+			in.Fields = append(in.Fields, sitedom.SiteFormField{
+				Key:         f.Key,
+				Label:       f.Label,
+				Type:        f.Type,
+				Required:    f.Required,
+				Placeholder: f.Placeholder,
+				Options:     f.Options,
+			})
+		}
+	}
+	return in
+}
+
+// SiteFormDestinationRequest is the body for PUT
+// /projects/:projectId/sites/:siteId/forms/{formId}/destination — where the
+// form's submissions go. kind is 'lead_task' (the routing fields apply) or
+// 'automation' (automation_id applies, and node_id names one of its existing
+// webhook nodes — null lets the service create one).
+type SiteFormDestinationRequest struct {
+	Kind         string     `json:"kind"`
+	ProjectID    *uuid.UUID `json:"project_id"`
+	Tags         []string   `json:"tags"`
+	AssigneeID   *uuid.UUID `json:"assignee_id"`
+	AutomationID *uuid.UUID `json:"automation_id"`
+	NodeID       *uuid.UUID `json:"node_id"`
+}
+
+// ToDomain maps the payload onto the domain's destination input.
+func (req SiteFormDestinationRequest) ToDomain() sitedom.SiteFormDestinationInput {
+	return sitedom.SiteFormDestinationInput{
+		Kind:         req.Kind,
+		ProjectID:    req.ProjectID,
+		Tags:         req.Tags,
+		AssigneeID:   req.AssigneeID,
+		AutomationID: req.AutomationID,
+		NodeID:       req.NodeID,
+	}
+}
+
+// SiteFormFieldResponse is one input as the panel reads it back.
+type SiteFormFieldResponse struct {
+	Key         string   `json:"key"`
+	Label       string   `json:"label"`
+	Type        string   `json:"type"`
+	Required    bool     `json:"required,omitempty"`
+	Placeholder string   `json:"placeholder,omitempty"`
+	Options     []string `json:"options,omitempty"`
+}
+
+// SiteFormResponse is one named form: the stored row plus the intake derived
+// from it. token is the unsealed webhook credential, carried exactly as
+// GET /leads has always carried the site's — the panel shows and copies it,
+// and the agent-facing MCP formatter leaves it out. It is empty when the form
+// has no destination yet or its sealed copy cannot be opened.
+type SiteFormResponse struct {
+	ID              uuid.UUID               `json:"id"`
+	SiteID          uuid.UUID               `json:"site_id"`
+	Slug            string                  `json:"slug"`
+	Name            string                  `json:"name"`
+	Fields          []SiteFormFieldResponse `json:"fields"`
+	SubmitLabel     string                  `json:"submit_label"`
+	SuccessText     string                  `json:"success_text"`
+	DestinationKind string                  `json:"destination_kind"`
+	// Lead routing (lead_task only): the project the task lands in — null is
+	// the site's own — plus the extra tags and the default assignee.
+	LeadProjectID  *uuid.UUID `json:"lead_project_id"`
+	LeadTags       []string   `json:"lead_tags"`
+	LeadAssigneeID *uuid.UUID `json:"lead_assignee_id"`
+	// The intake pointers, for either kind.
+	AutomationID *uuid.UUID `json:"automation_id"`
+	NodeID       *uuid.UUID `json:"node_id"`
+	HasToken     bool       `json:"has_token"`
+	Token        string     `json:"token,omitempty"`
+	// WebhookPath is the public automation entry the form posts to
+	// (/api/v1/webhooks/automations/<nodeId>), empty until a node exists.
+	WebhookPath string `json:"webhook_path"`
+	// InboxTaskID is the lead_task form's inbox task, best effort.
+	InboxTaskID     *uuid.UUID `json:"inbox_task_id"`
+	TargetProjectID uuid.UUID  `json:"target_project_id"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+}
+
+// SiteFormFromEntity maps one form read to its response view.
+func SiteFormFromEntity(read *sitedom.SiteFormRead) SiteFormResponse {
+	resp := SiteFormResponse{
+		DestinationKind: read.Form.DestinationKind,
+		LeadProjectID:   read.Form.LeadProjectID,
+		LeadTags:        read.Form.LeadTags,
+		LeadAssigneeID:  read.Form.LeadAssigneeID,
+		AutomationID:    read.Form.AutomationID,
+		NodeID:          read.Form.NodeID,
+		HasToken:        read.HasToken,
+		Token:           read.Token,
+		WebhookPath:     read.WebhookPath,
+		InboxTaskID:     read.InboxTaskID,
+		TargetProjectID: read.TargetProjectID,
+		CreatedAt:       read.Form.CreatedAt,
+		UpdatedAt:       read.Form.UpdatedAt,
+	}
+	f := read.Form
+	resp.ID = f.ID
+	resp.SiteID = f.SiteID
+	resp.Slug = f.Slug
+	resp.Name = f.Name
+	resp.SubmitLabel = f.SubmitLabel
+	resp.SuccessText = f.SuccessText
+	if len(f.Fields) > 0 {
+		resp.Fields = make([]SiteFormFieldResponse, 0, len(f.Fields))
+		for _, field := range f.Fields {
+			resp.Fields = append(resp.Fields, SiteFormFieldResponse{
+				Key:         field.Key,
+				Label:       field.Label,
+				Type:        field.Type,
+				Required:    field.Required,
+				Placeholder: field.Placeholder,
+				Options:     field.Options,
+			})
+		}
+	}
+	return resp
+}
+
+// SiteFormListResponse is what GET /forms answers with: the site's forms, the
+// primary one first. There is no page — a site's forms are a curated set under
+// a small cap.
+type SiteFormListResponse struct {
+	Items []SiteFormResponse `json:"items"`
+}
+
+// SiteFormRunsResponse is what GET /forms/{formId}/runs answers with: the
+// newest page of the form's intake automation's runs, one submission per run.
+type SiteFormRunsResponse struct {
+	Items    []LeadRunResponse `json:"items"`
+	PageSize int               `json:"page_size"`
+}
+
+// SiteFormWebhookNodeResponse is one entry point a form can be pointed at.
+type SiteFormWebhookNodeResponse struct {
+	NodeID uuid.UUID `json:"node_id"`
+}
+
+// SiteFormDestinationOptionResponse is one automation the destination picker
+// offers, with the webhook nodes it already has. Nodes are read, never created
+// here — a form's own node is made by the destination write.
+type SiteFormDestinationOptionResponse struct {
+	AutomationID uuid.UUID `json:"automation_id"`
+	Name         string    `json:"name"`
+	// Status is the automation's lifecycle state, so the picker can mark a
+	// draft without importing the engine's type.
+	Status       string                        `json:"status"`
+	WebhookNodes []SiteFormWebhookNodeResponse `json:"webhook_nodes"`
+}
+
+// SiteFormDestinationsResponse is what GET /forms/destinations answers with.
+type SiteFormDestinationsResponse struct {
+	Items []SiteFormDestinationOptionResponse `json:"items"`
+}
+
+// =========================================================================
+// Pages (slice 3)
+// =========================================================================
+
+// SitePageRequest is the body for POST /projects/:projectId/sites/:siteId/
+// pages — one new page. route is the path under the site (a leading slash is
+// optional), template decides which kit components the page starts with and
+// add_to_menu appends it to the site settings' menu.
+type SitePageRequest struct {
+	Route       string `json:"route"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Template    string `json:"template"`
+	AddToMenu   bool   `json:"add_to_menu"`
+}
+
+// ToDomain maps the payload onto the domain's create input.
+func (req SitePageRequest) ToDomain() sitedom.SitePageInput {
+	return sitedom.SitePageInput{
+		Route:       req.Route,
+		Title:       req.Title,
+		Description: req.Description,
+		Template:    req.Template,
+		AddToMenu:   req.AddToMenu,
+	}
+}
+
+// SitePageResponse is one inventoried route: where it lives, what it is and
+// what it says about itself.
+type SitePageResponse struct {
+	Route       string `json:"route"`
+	File        string `json:"file"`
+	Kind        string `json:"kind"`
+	Locale      string `json:"locale"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	UpdatedAt   string `json:"updated_at"`
+	Size        int64  `json:"size"`
+}
+
+// SitePageFromEntity maps one inventoried page to its response view.
+func SitePageFromEntity(page sitedom.SitePage) SitePageResponse {
+	return SitePageResponse{
+		Route:       page.Route,
+		File:        page.File,
+		Kind:        page.Kind,
+		Locale:      page.Locale,
+		Title:       page.Title,
+		Description: page.Description,
+		UpdatedAt:   page.UpdatedAt,
+		Size:        page.Size,
+	}
+}
+
+// SitePageListResponse is what GET /pages answers with: the site's routes,
+// sorted by route. There is no page — a site's routes are a curated set.
+type SitePageListResponse struct {
+	Items []SitePageResponse `json:"items"`
+}
+
+// =========================================================================
 // Site import by URL (growth-plan slice L, decision 13)
 // =========================================================================
 
@@ -663,6 +922,37 @@ func SiteBrandingFromResult(res *sitedom.SiteBrandingResult) SiteBrandingRespons
 		Applied: res.Applied,
 		Reason:  res.Reason,
 		Detail:  res.Detail,
+	}
+}
+
+// SiteKitResponse is POST .../kit/apply's answer: the site as it is, whether the
+// kit reached its workspace, and the script's own report — how many component
+// files were written, how many forms landed in forms.json, and what happened to
+// the 'site' collection's wiring ('wired', 'already', 'skipped:no-export',
+// 'skipped:no-config'). applied false is never an error, exactly as in the
+// branding write.
+type SiteKitResponse struct {
+	Site           SiteResponse `json:"site"`
+	Applied        bool         `json:"applied"`
+	Installed      bool         `json:"installed"`
+	Reason         string       `json:"reason"`
+	Detail         string       `json:"detail"`
+	Files          int          `json:"files"`
+	Forms          int          `json:"forms"`
+	SiteCollection string       `json:"site_collection"`
+}
+
+// SiteKitFromResult maps a SiteKitResult to its response view.
+func SiteKitFromResult(res *sitedom.SiteKitResult) SiteKitResponse {
+	return SiteKitResponse{
+		Site:           SiteFromEntity(res.Site),
+		Applied:        res.Applied,
+		Installed:      res.Installed,
+		Reason:         res.Reason,
+		Detail:         res.Detail,
+		Files:          res.Files,
+		Forms:          res.Forms,
+		SiteCollection: res.SiteCollection,
 	}
 }
 

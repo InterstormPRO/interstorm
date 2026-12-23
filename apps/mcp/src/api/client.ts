@@ -14,7 +14,15 @@ import type {
 	Site,
 	SiteContentCollection,
 	SiteContentEntry,
+	SiteForm,
+	SiteFormDestinationKind,
+	SiteFormDestinationOption,
+	SiteFormField,
+	SiteFormInput,
 	SiteImage,
+	SiteKitResult,
+	SitePage,
+	SitePageInput,
 	Sprint,
 	SuccessEnvelope,
 	Task,
@@ -257,6 +265,20 @@ export class InterstormAPIClient {
 		});
 	}
 
+	// Installing the site kit: the shared chrome every site builds pages on.
+	// Idempotent on the server — product-owned files are rewritten, the
+	// owner's content and pages are left alone — and the write lands on the
+	// site's repository through the same auto-commit the branding pass uses.
+	async applySiteKit(
+		projectId: string,
+		siteId: string,
+	): Promise<SiteKitResult> {
+		return this.post(
+			`/api/v1/projects/${projectId}/sites/${siteId}/kit/apply`,
+			{},
+		);
+	}
+
 	// Draws a picture into the site's public/images library through the
 	// admin-managed image provider.
 	async generateSiteImage(
@@ -309,6 +331,121 @@ export class InterstormAPIClient {
 			`/api/v1/projects/${projectId}/sites/${siteId}/content/${encodeURIComponent(collection)}/entry?path=${encodeURIComponent(path)}`,
 			{ path, data },
 		);
+	}
+
+	// The site's named lead forms (migration 000152): each one owns its own
+	// fields, webhook node, credential and destination, and the /leads routes
+	// stay as the legacy shape over the site's "main" form. Every write also
+	// rewrites src/paca-kit/forms.json and commits it, so a page's LeadForm
+	// picks the change up on the next build. The API's token field is dropped
+	// on the way out — an agent has no use for a credential it must not echo.
+	async listSiteForms(projectId: string, siteId: string): Promise<SiteForm[]> {
+		const response = await this.get(
+			`/api/v1/projects/${projectId}/sites/${siteId}/forms`,
+		);
+		const items: SiteForm[] = response?.items ?? [];
+		return items.map(dropSiteFormToken);
+	}
+
+	async createSiteForm(
+		projectId: string,
+		siteId: string,
+		input: SiteFormInput,
+	): Promise<SiteForm> {
+		return dropSiteFormToken(
+			await this.post(
+				`/api/v1/projects/${projectId}/sites/${siteId}/forms`,
+				toSiteFormBody(input),
+			),
+		);
+	}
+
+	// The slug is immutable, so a PATCH carries it only to check it: one that
+	// names a different slug is refused rather than ignored, because a page
+	// already renders the old one.
+	async updateSiteForm(
+		projectId: string,
+		siteId: string,
+		formId: string,
+		input: SiteFormInput,
+	): Promise<SiteForm> {
+		return dropSiteFormToken(
+			await this.patch(
+				`/api/v1/projects/${projectId}/sites/${siteId}/forms/${formId}`,
+				toSiteFormBody(input),
+			),
+		);
+	}
+
+	// Points the form at where its submissions go. kind "lead_task" routes a
+	// task (project/tags/assignee); kind "automation" names one of the
+	// project's automations, and nodeId null lets the service create its
+	// webhook node.
+	async setSiteFormDestination(
+		projectId: string,
+		siteId: string,
+		formId: string,
+		input: {
+			kind: SiteFormDestinationKind;
+			projectId?: string | null;
+			tags?: string[];
+			assigneeId?: string | null;
+			automationId?: string | null;
+			nodeId?: string | null;
+		},
+	): Promise<SiteForm> {
+		const body: Record<string, any> = { kind: input.kind };
+		if (input.kind === "lead_task") {
+			body.project_id = input.projectId ?? null;
+			body.tags = input.tags ?? null;
+			body.assignee_id = input.assigneeId ?? null;
+		} else {
+			body.automation_id = input.automationId ?? null;
+			body.node_id = input.nodeId ?? null;
+		}
+		return dropSiteFormToken(
+			await this.put(
+				`/api/v1/projects/${projectId}/sites/${siteId}/forms/${formId}/destination`,
+				body,
+			),
+		);
+	}
+
+	// The destination picker's candidates: the project's automations and the
+	// webhook nodes each one already has.
+	async listSiteFormDestinations(
+		projectId: string,
+		siteId: string,
+	): Promise<SiteFormDestinationOption[]> {
+		const response = await this.get(
+			`/api/v1/projects/${projectId}/sites/${siteId}/forms/destinations`,
+		);
+		return response?.items ?? [];
+	}
+
+	// The site's pages (slice 3): the inventory is a live walk of src/pages
+	// inside the site's environment, so it lists hand-written and
+	// agent-written pages alike. A create lands one file over the site kit's
+	// layout and refuses a route the workspace already answers.
+	async listSitePages(projectId: string, siteId: string): Promise<SitePage[]> {
+		const response = await this.get(
+			`/api/v1/projects/${projectId}/sites/${siteId}/pages`,
+		);
+		return response?.items ?? [];
+	}
+
+	async createSitePage(
+		projectId: string,
+		siteId: string,
+		input: SitePageInput,
+	): Promise<SitePage> {
+		return this.post(`/api/v1/projects/${projectId}/sites/${siteId}/pages`, {
+			route: input.route,
+			title: input.title,
+			description: input.description ?? "",
+			template: input.template ?? "page",
+			add_to_menu: input.addToMenu ?? false,
+		});
 	}
 
 	// ==================== Task Methods ====================
@@ -628,4 +765,55 @@ export class InterstormAPIClient {
 			{},
 		);
 	}
+}
+
+/**
+ * The webhook credential the forms API carries alongside a form. It is there
+ * for the panel, which shows and copies it; a tool answer must never repeat
+ * it, so every form read through this client is stripped before it is
+ * returned. `has_token` survives — it is the fact an agent needs ("the form
+ * has an intake already") without the secret.
+ * @param form - The form as the API answered it
+ * @returns The same form without the token field
+ */
+function dropSiteFormToken(form: SiteForm): SiteForm {
+	if (!form || typeof form !== "object" || !("token" in form)) return form;
+	const { token: _token, ...rest } = form as SiteForm & { token?: string };
+	return rest;
+}
+
+/**
+ * Builds the create/update body from the tool's input. The API's payload is
+ * the same shape for both because the slug is immutable, and a field's
+ * optional members are only sent when the caller set them — an empty string
+ * would otherwise clear a placeholder that was already there.
+ * @param input - The form's fields as the tool received them
+ * @returns The request body
+ */
+function toSiteFormBody(input: SiteFormInput): Record<string, any> {
+	return {
+		slug: input.slug,
+		name: input.name,
+		fields: (input.fields ?? []).map(toSiteFormFieldBody),
+		submit_label: input.submitLabel ?? "",
+		success_text: input.successText ?? "",
+	};
+}
+
+/**
+ * Maps one field onto the API's json tags, dropping the members that are not
+ * set so an omitted placeholder is left alone rather than blanked.
+ * @param field - The field as the tool received it
+ * @returns The field in wire shape
+ */
+function toSiteFormFieldBody(field: SiteFormField): Record<string, any> {
+	const body: Record<string, any> = {
+		key: field.key,
+		label: field.label,
+		type: field.type,
+	};
+	if (field.required) body.required = true;
+	if (field.placeholder) body.placeholder = field.placeholder;
+	if (field.options?.length) body.options = field.options;
+	return body;
 }

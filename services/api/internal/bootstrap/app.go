@@ -1035,6 +1035,9 @@ func New(cfg *config.Config) (*App, error) {
 		// The branding pass (migration 000144) reads the favicon's canonical
 		// bytes from the same store the request-path service uses.
 		WithSiteFiles(storageClient, cfg.Storage.Bucket)
+	// The kit pass provisioning runs needs the instance's own origin to write a
+	// form's webhook as an absolute URL.
+	siteProvisioner.WithSiteAPIOrigin(cfg.Server.PublicURL)
 	siteProvisioningWorker := worker.NewSiteProvisioningWorker(siteRepo, siteProvisioner, log)
 	// The request-path service behind /sites: CreateSite writes the row and
 	// queues the environment through environmentService; the worker above
@@ -1073,7 +1076,10 @@ func New(cfg *config.Config) (*App, error) {
 		// the same object store attachments use, and a document's text is
 		// read by the same extractor a conversation upload runs through.
 		WithSiteFiles(storageClient, cfg.Storage.Bucket).
-		WithSiteDocuments(uploadExtractor, attachmentService)
+		WithSiteDocuments(uploadExtractor, attachmentService).
+		// The site kit writes forms.json with an absolute webhook URL, so it
+		// needs the instance's own origin.
+		WithSiteAPIOrigin(cfg.Server.PublicURL)
 	// Auto-deploy (slice G): the Git router's push events trigger the
 	// site service's auto-deploy for the site behind the pushed repository
 	// — best-effort; errors only log, the router's agent routing never

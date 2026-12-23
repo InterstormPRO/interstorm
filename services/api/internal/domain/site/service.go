@@ -63,6 +63,15 @@ type Service interface {
 	// the result reports Applied=false and the provisioner applies the same
 	// pass before the initial commit.
 	SetSiteBranding(ctx context.Context, projectID, siteID uuid.UUID, in SetSiteBrandingInput) (*SiteBrandingResult, error)
+	// ApplySiteKit writes the site kit into the workspace (sites-kit plan,
+	// slice 1): src/paca-kit/ — the shared head/header/footer/layout and the
+	// Button/LeadForm components, the stylesheet that reads the brand tokens,
+	// forms.json with the site's named lead forms — plus the 'site' content
+	// collection's seed entry and its wiring into the site's own content
+	// config. Nothing is stored: the kit is derived from the site's row, and
+	// both the branding save and the provisioner re-apply it, so this is the
+	// explicit retry the panel and the site's AI agent call.
+	ApplySiteKit(ctx context.Context, projectID, siteID uuid.UUID) (*SiteKitResult, error)
 	// ProposeSiteBranding renders a URL inside the site's environment and
 	// returns the branding it suggests (colors + favicon candidates) — a
 	// proposal the panel shows before the user applies it. Nothing is
@@ -191,6 +200,56 @@ type Service interface {
 	// (its own webhook + token) and deactivates the previous intake; the
 	// returned intake carries the fresh plaintext token.
 	UpdateLeadRouting(ctx context.Context, projectID, siteID, actorID uuid.UUID, in SiteLeadRoutingInput) (*SiteLeadIntake, error)
+
+	// --- Named forms (migration 000152) ---
+
+	// ListSiteForms returns the site's forms, the primary one first. The first
+	// call over a site that has none creates its 'main' row and adopts whatever
+	// intake the legacy sites columns carry, so the listing never answers empty
+	// for a site that collects leads.
+	ListSiteForms(ctx context.Context, projectID, siteID uuid.UUID) ([]*SiteFormRead, error)
+	// CreateSiteForm adds one named form. The slug is the page's anchor and the
+	// forms.json key, so it is validated strictly and never reused; the form
+	// starts without a destination until SetFormDestination names one.
+	CreateSiteForm(ctx context.Context, projectID, siteID uuid.UUID, in SiteFormInput) (*SiteFormRead, error)
+	// UpdateSiteForm rewrites the labels and the field set. The slug is
+	// immutable — a payload that carries a different one is refused rather than
+	// silently ignored, because a page already renders the old one.
+	UpdateSiteForm(ctx context.Context, projectID, siteID, formID uuid.UUID, in SiteFormInput) (*SiteFormRead, error)
+	// DeleteSiteForm removes one form and takes its provisioned graph down with
+	// it. The site's primary form is protected: the /leads endpoints are served
+	// from it, so it is re-pointed instead of deleted.
+	DeleteSiteForm(ctx context.Context, projectID, siteID, formID uuid.UUID) error
+	// SetFormDestination decides where the form posts: a lead task behind its
+	// own provisioned graph, or a webhook node of one of the project's
+	// automations. actorID is checked against the routing target's membership.
+	// The returned plaintext token is the only time the credential is available;
+	// it is empty when the write kept the credential the form already had.
+	SetFormDestination(ctx context.Context, projectID, siteID, actorID, formID uuid.UUID, in SiteFormDestinationInput) (*SiteFormRead, string, error)
+	// RegenerateFormToken revokes the form's current webhook token and mints a
+	// new one, returning its plaintext. A form with no destination yet is
+	// provisioned first, so the call always ends with a usable credential.
+	RegenerateFormToken(ctx context.Context, projectID, siteID, formID uuid.UUID) (string, error)
+	// ListFormRuns returns the newest page of the form's intake automation's
+	// runs — one submission per run. A form with no destination has none.
+	ListFormRuns(ctx context.Context, projectID, siteID, formID uuid.UUID, limit int) ([]*automationdom.Run, error)
+	// ListFormDestinations offers the destination picker its candidates: the
+	// project's automations and the webhook nodes each already has.
+	ListFormDestinations(ctx context.Context, projectID, siteID uuid.UUID) ([]*SiteFormDestinationOption, error)
+
+	// --- Pages (slice 3 — the route inventory and one new page's write) ---
+
+	// ListSitePages inventories the site's routes live: a walk of src/pages
+	// inside the site's environment, so pages created by hand, by an agent or
+	// by the panel all appear without a row to keep in sync. The site must be
+	// StatusReady — a workspace that isn't scaffolded has no pages.
+	ListSitePages(ctx context.Context, projectID, siteID uuid.UUID) ([]SitePage, error)
+	// CreateSitePage lands one new page: the route becomes a file under
+	// src/pages over the site kit's layout, an existing route is refused
+	// rather than overwritten, and AddToMenu appends the page to the site
+	// settings' menu when the settings exist. The write auto-commits when the
+	// site has a Git repository linked.
+	CreateSitePage(ctx context.Context, projectID, siteID, actorID uuid.UUID, in SitePageInput) (*SitePage, error)
 
 	// --- Content (slice B — the CMS editor over the Astro collections) ---
 

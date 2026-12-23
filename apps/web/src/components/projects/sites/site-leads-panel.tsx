@@ -1,10 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Code, Copy, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, Code, Copy, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -26,87 +38,91 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { notifyError } from "@/lib/notify";
 import { listProjectMembers, projectsQueryOptions } from "@/lib/project-api";
 import {
-	leadsQueryOptions,
-	regenerateLeadToken,
+	createSiteForm,
+	deleteSiteForm,
+	isPrimarySiteForm,
+	isValidSiteFormSlug,
+	regenerateSiteFormToken,
+	SITE_FORM_FIELD_TYPES,
+	SITE_FORM_MAX_FIELDS,
+	SITE_FORM_MAX_FORMS,
+	SITE_FORM_NAME_MAX_LENGTH,
+	SITE_FORM_SLUG_MAX_LENGTH,
+	type SiteForm,
+	type SiteFormDestinationInput,
+	type SiteFormDestinationKind,
+	type SiteFormField,
+	type SiteFormFieldType,
+	type SiteFormInput,
+	setSiteFormDestination,
+	siteFormDestinationsQueryOptions,
+	siteFormRunsQueryOptions,
+	siteFormsQueryOptions,
 	sitesKey,
-	updateLeadRouting,
+	updateSiteForm,
 } from "@/lib/site-api";
 import { cn } from "@/lib/utils";
 
-// The Leads section of a site (slice D of the Astro Sites plan, extended by
-// slice H of the growth plan): a lead is a task. The site's form posts to
-// the site's webhook node — the public automation entry the provisioned
-// intake owns — and every submission walks the graph (behind the honeypot
-// and fill-time anti-spam checks) into a task under the "Leads" inbox. The
-// first read provisions the intake (server-side); this panel shows the
-// endpoint, the token (shown once per regeneration), the routing config and
-// the runs ledger, which refetches every 3s while a run is in flight
-// (leadsQueryOptions).
+// The «Forms and leads» section of a site (slice 2 of the sites plan): one
+// site carries a curated set of named forms, each with its own field set and
+// its own destination — a lead task behind a provisioned anti-spam graph, or a
+// webhook node of one of the project's automations. The site's original intake
+// is the primary form ('main'); /leads is still served from it, so it can be
+// re-pointed but never deleted.
+//
+// Everything here is a thin adapter over the same service the agent reaches
+// through MCP: the listing, the field editor, the destination picker, the
+// token and the runs ledger. The webhook URL follows the automation builder's
+// convention — the API returns the path under /api/v1, the origin comes from
+// the browser.
 export function SiteLeadsPanel({
 	projectId,
 	siteId,
+	canWrite = true,
 }: {
 	projectId: string;
 	siteId: string;
+	canWrite?: boolean;
 }) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
-	const { data: intake, isLoading } = useQuery(
-		leadsQueryOptions(projectId, siteId),
+	const { data: forms, isLoading } = useQuery(
+		siteFormsQueryOptions(projectId, siteId),
 	);
+	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const [createOpen, setCreateOpen] = useState(false);
+	const [tokenDialog, setTokenDialog] = useState<string | null>(null);
+	const [snippetOpen, setSnippetOpen] = useState(false);
 	const [copied, setCopied] = useState<"url" | "token" | "snippet" | null>(
 		null,
 	);
-	const [tokenDialog, setTokenDialog] = useState<string | null>(null);
-	const [snippetDialog, setSnippetDialog] = useState(false);
 
-	// Routing form state (slice H) — synced from the intake whenever it
-	// (re)loads, since saving routing re-provisions the intake.
-	const [routingProject, setRoutingProject] = useState<string>("");
-	const [routingTags, setRoutingTags] = useState<string>("");
-	const [routingAssignee, setRoutingAssignee] = useState<string>("");
+	const items = forms ?? [];
+	const selected =
+		items.find((form) => form.id === selectedId) ?? items[0] ?? null;
 
-	useEffect(() => {
-		if (!intake) return;
-		setRoutingProject(
-			intake.target_project_id === projectId ? "" : intake.target_project_id,
-		);
-		setRoutingTags((intake.tags ?? []).join(", "));
-		setRoutingAssignee(intake.assignee_id ?? "");
-	}, [intake, projectId]);
-
-	const projectsQuery = useQuery(projectsQueryOptions());
-	const targetProjectId = intake?.target_project_id ?? projectId;
-	const membersQuery = useQuery({
-		queryKey: ["projects", targetProjectId, "members", "lead-assignees"],
-		queryFn: () => listProjectMembers(targetProjectId, { pageSize: 100 }),
-		enabled: Boolean(targetProjectId),
-	});
+	// Every forms query hangs under [...sitesKey, siteId, "forms"], so one
+	// prefix invalidation refreshes the listing, the destination picker and the
+	// runs ledger together.
+	const invalidateForms = () =>
+		void qc.invalidateQueries({
+			queryKey: [...sitesKey(projectId), siteId, "forms"] as const,
+		});
 
 	const regenerateMutation = useMutation({
 		meta: { success: "updated", subject: "site" },
-		mutationFn: () => regenerateLeadToken(projectId, siteId),
+		mutationFn: () =>
+			regenerateSiteFormToken(projectId, siteId, selected?.id ?? ""),
 		onSuccess: (token) => setTokenDialog(token),
+		onError: (error) => notifyError(error),
 	});
 
-	const routingMutation = useMutation({
-		meta: { success: "updated", subject: "site" },
-		mutationFn: () =>
-			updateLeadRouting(projectId, siteId, {
-				project_id: routingProject.length > 0 ? routingProject : null,
-				tags: routingTags
-					.split(",")
-					.map((tag) => tag.trim())
-					.filter((tag) => tag.length > 0),
-				assignee_id: routingAssignee.length > 0 ? routingAssignee : null,
-			}),
-		onSuccess: (fresh) => {
-			void qc.invalidateQueries({
-				queryKey: [...sitesKey(projectId), siteId, "leads"],
-			});
-			// Any routing change re-provisions the intake and issues a fresh
-			// webhook token — surface it the same way regeneration does.
-			if (fresh.token) setTokenDialog(fresh.token);
+	const deleteMutation = useMutation({
+		meta: { success: "deleted", subject: "site" },
+		mutationFn: () => deleteSiteForm(projectId, siteId, selected?.id ?? ""),
+		onSuccess: () => {
+			setSelectedId(null);
+			invalidateForms();
 		},
 		onError: (error) => notifyError(error),
 	});
@@ -117,7 +133,7 @@ export function SiteLeadsPanel({
 		window.setTimeout(() => setCopied(null), 1500);
 	};
 
-	if (isLoading || !intake) {
+	if (isLoading || !selected) {
 		return (
 			<div className="space-y-3">
 				<Skeleton className="h-10 w-64 rounded-lg" />
@@ -126,165 +142,148 @@ export function SiteLeadsPanel({
 		);
 	}
 
-	// The absolute URL follows the automation builder's convention: the API
-	// returns the path under /api/v1, the origin comes from the browser.
-	const webhookUrl = `${window.location.origin}${intake.webhook_path}`;
-	const snippet = buildLeadSnippet(webhookUrl, intake.token);
+	// A form with no destination yet posts nowhere: the kit renders it, but its
+	// submissions have no webhook to walk.
+	const webhookUrl = selected.webhook_path
+		? `${window.location.origin}${selected.webhook_path}`
+		: "";
 
 	return (
 		<div className="rounded-xl border border-border/60 bg-card divide-y divide-border/50">
-			{/* Endpoint */}
+			{/* Form picker */}
+			<div className="px-5 py-3.5 space-y-2.5">
+				<div className="flex items-center gap-2 flex-wrap">
+					<span className="text-xs text-muted-foreground shrink-0">
+						{t("sites.detail.leads.forms.title")}
+					</span>
+					{canWrite && (
+						<Button
+							size="sm"
+							variant="outline"
+							className="ml-auto"
+							disabled={items.length >= SITE_FORM_MAX_FORMS}
+							onClick={() => setCreateOpen(true)}
+						>
+							<Plus className="size-4 mr-1.5" />
+							{t("sites.detail.leads.forms.add")}
+						</Button>
+					)}
+				</div>
+				{items.length >= SITE_FORM_MAX_FORMS && (
+					<p className="text-xs text-amber-500">
+						{t("sites.detail.leads.forms.maxReached", {
+							count: SITE_FORM_MAX_FORMS,
+						})}
+					</p>
+				)}
+				<div className="flex items-center gap-1.5 flex-wrap">
+					{items.map((form) => (
+						<button
+							key={form.id}
+							type="button"
+							onClick={() => setSelectedId(form.id)}
+							className={cn(
+								"rounded-lg border px-2.5 py-1 text-xs transition-colors",
+								form.id === selected.id
+									? "border-primary bg-primary/10 text-foreground"
+									: "border-border/60 text-muted-foreground hover:text-foreground",
+							)}
+						>
+							<span className="font-medium">{form.name}</span>
+							<span className="font-mono opacity-70 ml-1.5">{form.slug}</span>
+							{isPrimarySiteForm(form) && (
+								<span className="ml-1.5 text-[10px] uppercase tracking-wide opacity-70">
+									{t("sites.detail.leads.forms.primary")}
+								</span>
+							)}
+						</button>
+					))}
+				</div>
+				<p className="text-xs text-muted-foreground">
+					{t("sites.detail.leads.forms.description")}
+				</p>
+			</div>
+
+			{/* Webhook endpoint */}
 			<div className="px-5 py-3.5 space-y-2">
 				<div className="flex items-center gap-2">
 					<span className="text-xs text-muted-foreground shrink-0">
 						{t("sites.detail.leads.webhookUrl")}
 					</span>
-					<code className="text-xs font-mono truncate flex-1">
-						{webhookUrl}
-					</code>
-					<Button
-						variant="ghost"
-						size="icon"
-						className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
-						aria-label={t("sites.detail.leads.copyUrl")}
-						onClick={() => copy("url", webhookUrl)}
-					>
-						{copied === "url" ? (
-							<Check className="size-3.5 text-emerald-500" />
-						) : (
-							<Copy className="size-3.5" />
-						)}
-					</Button>
+					{webhookUrl ? (
+						<code className="text-xs font-mono truncate flex-1">
+							{webhookUrl}
+						</code>
+					) : (
+						<span className="text-xs text-muted-foreground flex-1">
+							{t("sites.detail.leads.dest.unset")}
+						</span>
+					)}
+					{webhookUrl && (
+						<Button
+							variant="ghost"
+							size="icon"
+							className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+							aria-label={t("sites.detail.leads.copyUrl")}
+							onClick={() => copy("url", webhookUrl)}
+						>
+							{copied === "url" ? (
+								<Check className="size-3.5 text-emerald-500" />
+							) : (
+								<Copy className="size-3.5" />
+							)}
+						</Button>
+					)}
 					<Button
 						variant="ghost"
 						size="icon"
 						className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
 						aria-label={t("sites.detail.leads.copyFormCode")}
-						onClick={() => setSnippetDialog(true)}
+						onClick={() => setSnippetOpen(true)}
 					>
 						<Code className="size-3.5" />
 					</Button>
 				</div>
-				<p className="text-xs text-muted-foreground">
-					{t("sites.detail.leads.description")}
-				</p>
 			</div>
 
-			{/* Routing (slice H) */}
-			<div className="px-5 py-3.5 space-y-3">
-				<div className="flex items-center justify-between gap-2">
-					<span className="text-xs font-medium">
-						{t("sites.detail.leads.routing")}
-					</span>
-					<Button
-						size="sm"
-						variant="outline"
-						onClick={() => routingMutation.mutate()}
-						disabled={routingMutation.isPending}
-					>
-						{routingMutation.isPending
-							? t("sites.detail.leads.routingSaving")
-							: t("sites.detail.leads.routingSave")}
-					</Button>
-				</div>
-				<p className="text-xs text-muted-foreground">
-					{t("sites.detail.leads.routingDescription")}
-				</p>
-				<div className="grid gap-3 sm:grid-cols-3">
-					<div className="space-y-1.5">
-						<Label className="text-xs text-muted-foreground">
-							{t("sites.detail.leads.routingProject")}
-						</Label>
-						<Select
-							value={routingProject || "__own__"}
-							onValueChange={(value) =>
-								setRoutingProject(!value || value === "__own__" ? "" : value)
-							}
-						>
-							<SelectTrigger className="h-8 text-xs">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="__own__">
-									{t("sites.detail.leads.routingOwnProject")}
-								</SelectItem>
-								{(projectsQuery.data?.items ?? [])
-									.filter((project) => project.id !== projectId)
-									.map((project) => (
-										<SelectItem key={project.id} value={project.id}>
-											{project.name}
-										</SelectItem>
-									))}
-							</SelectContent>
-						</Select>
-					</div>
-					<div className="space-y-1.5">
-						<Label className="text-xs text-muted-foreground">
-							{t("sites.detail.leads.routingTags")}
-						</Label>
-						<Input
-							className="h-8 text-xs"
-							value={routingTags}
-							placeholder={t("sites.detail.leads.routingTagsHint")}
-							onChange={(event) => setRoutingTags(event.target.value)}
-						/>
-					</div>
-					<div className="space-y-1.5">
-						<Label className="text-xs text-muted-foreground">
-							{t("sites.detail.leads.routingAssignee")}
-						</Label>
-						<Select
-							value={routingAssignee || "__none__"}
-							onValueChange={(value) =>
-								setRoutingAssignee(!value || value === "__none__" ? "" : value)
-							}
-						>
-							<SelectTrigger className="h-8 text-xs">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="__none__">
-									{t("sites.detail.leads.routingNoAssignee")}
-								</SelectItem>
-								{(membersQuery.data?.items ?? []).map((member) => (
-									<SelectItem
-										key={member.id}
-										value={
-											member.user_id ||
-											member.agent_id ||
-											member.service_account_id ||
-											""
-										}
-									>
-										{member.full_name ||
-											member.username ||
-											member.agent_name ||
-											member.id}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-				</div>
-			</div>
+			{/* The form's own fields and labels */}
+			<FormEditor
+				key={selected.id}
+				projectId={projectId}
+				siteId={siteId}
+				form={selected}
+				canWrite={canWrite}
+				onSaved={invalidateForms}
+			/>
+
+			{/* Where its submissions go */}
+			<FormDestination
+				key={`${selected.id}:${selected.destination_kind}`}
+				projectId={projectId}
+				siteId={siteId}
+				form={selected}
+				canWrite={canWrite}
+				onSaved={invalidateForms}
+				onToken={setTokenDialog}
+			/>
 
 			{/* Token */}
 			<div className="flex flex-wrap items-center gap-2 px-5 py-3">
 				<span className="text-xs text-muted-foreground">
 					{t("sites.detail.leads.token")}
 				</span>
-				{intake.has_token ? (
-					intake.token ? (
+				{selected.has_token ? (
+					selected.token ? (
 						<>
 							<code className="text-xs font-mono truncate max-w-56">
-								{intake.token}
+								{selected.token}
 							</code>
 							<Button
 								variant="ghost"
 								size="icon"
 								className="size-6 text-muted-foreground hover:text-foreground"
 								aria-label={t("sites.detail.leads.copyToken")}
-								onClick={() => copy("token", intake.token as string)}
+								onClick={() => copy("token", selected.token as string)}
 							>
 								{copied === "token" ? (
 									<Check className="size-3.5 text-emerald-500" />
@@ -303,54 +302,90 @@ export function SiteLeadsPanel({
 						{t("sites.detail.leads.tokenNone")}
 					</span>
 				)}
-				<Button
-					size="sm"
-					variant="outline"
-					className="ml-auto"
-					onClick={() => regenerateMutation.mutate()}
-					disabled={regenerateMutation.isPending}
-				>
-					<RefreshCw className="size-4 mr-1.5" />
-					{regenerateMutation.isPending
-						? t("sites.detail.leads.regenerating")
-						: t("sites.detail.leads.regenerate")}
-				</Button>
+				{canWrite && (
+					<Button
+						size="sm"
+						variant="outline"
+						className="ml-auto"
+						onClick={() => regenerateMutation.mutate()}
+						disabled={regenerateMutation.isPending}
+					>
+						<RefreshCw className="size-4 mr-1.5" />
+						{regenerateMutation.isPending
+							? t("sites.detail.leads.regenerating")
+							: t("sites.detail.leads.regenerate")}
+					</Button>
+				)}
 			</div>
 
-			{/* Runs ledger */}
-			{intake.runs.length === 0 ? (
-				<div className="px-5 py-4">
-					<p className="text-sm text-muted-foreground">
-						{t("sites.detail.leads.noRuns")}
-					</p>
+			{/* Runs ledger — one submission per run */}
+			<FormRuns projectId={projectId} siteId={siteId} form={selected} />
+
+			{/* Danger zone: the primary form is protected, the rest go with
+			    their provisioned graph. */}
+			{canWrite && (
+				<div className="px-5 py-3 flex items-center gap-2 flex-wrap">
+					{isPrimarySiteForm(selected) ? (
+						<p className="text-xs text-muted-foreground">
+							{t("sites.detail.leads.forms.primaryProtected")}
+						</p>
+					) : (
+						<AlertDialog>
+							<AlertDialogTrigger
+								render={
+									<Button
+										variant="outline"
+										size="sm"
+										className="text-destructive"
+									>
+										<Trash2 className="size-4 mr-1.5" />
+										{t("sites.detail.leads.forms.delete")}
+									</Button>
+								}
+							/>
+							<AlertDialogContent>
+								<AlertDialogHeader>
+									<AlertDialogTitle>
+										{t("sites.detail.leads.forms.deleteTitle")}
+									</AlertDialogTitle>
+									<AlertDialogDescription>
+										{t("sites.detail.leads.forms.deleteDescription", {
+											name: selected.name,
+										})}
+									</AlertDialogDescription>
+								</AlertDialogHeader>
+								<AlertDialogFooter>
+									<AlertDialogCancel>
+										{t("sites.detail.leads.close")}
+									</AlertDialogCancel>
+									<AlertDialogAction
+										onClick={() => deleteMutation.mutate()}
+										disabled={deleteMutation.isPending}
+									>
+										{deleteMutation.isPending
+											? t("sites.detail.leads.forms.deleting")
+											: t("sites.detail.leads.forms.deleteConfirm")}
+									</AlertDialogAction>
+								</AlertDialogFooter>
+							</AlertDialogContent>
+						</AlertDialog>
+					)}
 				</div>
-			) : (
-				<ul className="divide-y divide-border/40">
-					{intake.runs.map((run) => (
-						<li
-							key={run.id}
-							className="flex items-center gap-2 px-5 py-2.5 flex-wrap"
-						>
-							<Badge
-								variant="outline"
-								className={cn(
-									"text-xs font-medium",
-									RUN_STATUS_COLORS[run.status],
-								)}
-							>
-								{t(`sites.detail.leads.status.${run.status}`)}
-							</Badge>
-							<span className="text-xs text-muted-foreground font-mono">
-								{run.id.slice(0, 8)}
-							</span>
-							<span className="text-xs text-muted-foreground ml-auto">
-								{new Date(run.started_at).toLocaleString()}
-							</span>
-						</li>
-					))}
-				</ul>
 			)}
 
+			{/* New form */}
+			<CreateFormDialog
+				projectId={projectId}
+				siteId={siteId}
+				open={createOpen}
+				onOpenChange={setCreateOpen}
+				onCreated={(form) => {
+					setSelectedId(form.id);
+					invalidateForms();
+				}}
+			/>
+
+			{/* Token (shown once per regeneration) */}
 			<Dialog
 				open={tokenDialog !== null}
 				onOpenChange={(open) => !open && setTokenDialog(null)}
@@ -381,34 +416,68 @@ export function SiteLeadsPanel({
 				</DialogContent>
 			</Dialog>
 
-			{/* Form snippet (slice H, decision 3) */}
+			{/* Form code: the kit's component first, the raw snippet second */}
 			<Dialog
-				open={snippetDialog}
+				open={snippetOpen}
 				onOpenChange={(open) => {
-					setSnippetDialog(open);
+					setSnippetOpen(open);
 					if (!open) setCopied(null);
 				}}
 			>
 				<DialogContent className="sm:max-w-2xl">
 					<DialogHeader>
-						<DialogTitle>{t("sites.detail.leads.snippetTitle")}</DialogTitle>
+						<DialogTitle>{t("sites.detail.leads.code.title")}</DialogTitle>
 						<DialogDescription>
-							{t("sites.detail.leads.snippetDescription")}
+							{t("sites.detail.leads.code.description")}
 						</DialogDescription>
 					</DialogHeader>
-					<pre className="text-xs font-mono rounded-lg border border-border/60 bg-muted/40 p-3 overflow-auto max-h-80">
-						<code>{snippet}</code>
-					</pre>
-					{!intake.token && (
-						<p className="text-xs text-amber-500">
-							{t("sites.detail.leads.snippetTokenHint")}
-						</p>
-					)}
+					<div className="space-y-1.5">
+						<span className="text-xs font-medium">
+							{t("sites.detail.leads.code.recommended")}
+						</span>
+						<div className="flex items-center gap-2">
+							<code className="text-xs font-mono flex-1 rounded-lg border border-border/60 bg-muted/40 px-3 py-2">
+								{`<LeadForm form="${selected.slug}" />`}
+							</code>
+							<Button
+								variant="ghost"
+								size="icon"
+								className="size-7 shrink-0"
+								aria-label={t("sites.detail.leads.code.copy")}
+								onClick={() =>
+									copy("snippet", `<LeadForm form="${selected.slug}" />`)
+								}
+							>
+								{copied === "snippet" ? (
+									<Check className="size-3.5 text-emerald-500" />
+								) : (
+									<Copy className="size-3.5" />
+								)}
+							</Button>
+						</div>
+					</div>
+					<div className="space-y-1.5">
+						<span className="text-xs font-medium">
+							{t("sites.detail.leads.code.raw")}
+						</span>
+						<pre className="text-xs font-mono rounded-lg border border-border/60 bg-muted/40 p-3 overflow-auto max-h-72">
+							<code>{buildFormSnippet(selected, webhookUrl)}</code>
+						</pre>
+						{!selected.token && (
+							<p className="text-xs text-amber-500">
+								{t("sites.detail.leads.snippetTokenHint")}
+							</p>
+						)}
+					</div>
 					<DialogFooter>
-						<Button variant="outline" onClick={() => setSnippetDialog(false)}>
+						<Button variant="outline" onClick={() => setSnippetOpen(false)}>
 							{t("sites.detail.leads.close")}
 						</Button>
-						<Button onClick={() => copy("snippet", snippet)}>
+						<Button
+							onClick={() =>
+								copy("snippet", buildFormSnippet(selected, webhookUrl))
+							}
+						>
 							{copied === "snippet" ? (
 								<Check className="size-4 mr-1.5 text-emerald-500" />
 							) : (
@@ -423,34 +492,857 @@ export function SiteLeadsPanel({
 	);
 }
 
+// ── The form's own fields and labels ──────────────────────────────────────────
+
+// One field as the editor holds it: the options stay a comma-separated string
+// while the user types and are split on save, the same posture the routing tags
+// take. `id` is the editor's own row key — a field has no server id until it is
+// saved, and reordering or deleting a row must not remount the inputs the user
+// is typing in.
+interface FieldDraft {
+	id: string;
+	key: string;
+	label: string;
+	type: SiteFormFieldType;
+	required: boolean;
+	placeholder: string;
+	options: string;
+}
+
+interface FormDraft {
+	name: string;
+	submitLabel: string;
+	successText: string;
+	fields: FieldDraft[];
+}
+
+let fieldSeq = 0;
+
+function nextFieldId(): string {
+	fieldSeq += 1;
+	return `field-${fieldSeq}`;
+}
+
+function draftOf(form: SiteForm): FormDraft {
+	return {
+		name: form.name,
+		submitLabel: form.submit_label,
+		successText: form.success_text,
+		fields: form.fields.map((field) => ({
+			id: nextFieldId(),
+			key: field.key,
+			label: field.label,
+			type: field.type,
+			required: field.required ?? false,
+			placeholder: field.placeholder ?? "",
+			options: (field.options ?? []).join(", "),
+		})),
+	};
+}
+
+function splitList(value: string): string[] {
+	return value
+		.split(",")
+		.map((part) => part.trim())
+		.filter((part) => part.length > 0);
+}
+
+function inputOf(draft: FormDraft, slug: string): SiteFormInput {
+	return {
+		slug,
+		name: draft.name,
+		submit_label: draft.submitLabel,
+		success_text: draft.successText,
+		fields: draft.fields.map((field) => {
+			const next: SiteFormField = {
+				key: field.key.trim(),
+				label: field.label.trim(),
+				type: field.type,
+			};
+			if (field.required) next.required = true;
+			if (field.placeholder.trim().length > 0)
+				next.placeholder = field.placeholder.trim();
+			if (field.type === "select") {
+				const options = splitList(field.options);
+				if (options.length > 0) next.options = options;
+			}
+			return next;
+		}),
+	};
+}
+
+// The usual three inputs a new form starts with; the editor rewrites them.
+function defaultFields(): FieldDraft[] {
+	return [
+		{
+			id: nextFieldId(),
+			key: "name",
+			label: "Name",
+			type: "text",
+			required: true,
+			placeholder: "",
+			options: "",
+		},
+		{
+			id: nextFieldId(),
+			key: "email",
+			label: "Email",
+			type: "email",
+			required: false,
+			placeholder: "",
+			options: "",
+		},
+		{
+			id: nextFieldId(),
+			key: "message",
+			label: "Message",
+			type: "textarea",
+			required: false,
+			placeholder: "",
+			options: "",
+		},
+	];
+}
+
+function FormEditor({
+	projectId,
+	siteId,
+	form,
+	canWrite,
+	onSaved,
+}: {
+	projectId: string;
+	siteId: string;
+	form: SiteForm;
+	canWrite: boolean;
+	onSaved: () => void;
+}) {
+	const { t } = useTranslation("projects");
+	// Keyed on the form's id by the caller, so the draft starts from the row
+	// and is never clobbered by a refetch while the user is typing.
+	const [draft, setDraft] = useState<FormDraft>(() => draftOf(form));
+
+	const saveMutation = useMutation({
+		meta: { success: "updated", subject: "site" },
+		mutationFn: () =>
+			updateSiteForm(projectId, siteId, form.id, inputOf(draft, form.slug)),
+		onSuccess: onSaved,
+		onError: (error) => notifyError(error),
+	});
+
+	const patch = (next: Partial<FormDraft>) =>
+		setDraft((current) => ({ ...current, ...next }));
+
+	const patchField = (id: string, next: Partial<FieldDraft>) =>
+		setDraft((current) => ({
+			...current,
+			fields: current.fields.map((field) =>
+				field.id === id ? { ...field, ...next } : field,
+			),
+		}));
+
+	return (
+		<div className="px-5 py-3.5 space-y-3">
+			<div className="grid gap-3 sm:grid-cols-2">
+				<div className="space-y-1.5">
+					<Label className="text-xs text-muted-foreground">
+						{t("sites.detail.leads.forms.name")}
+					</Label>
+					<Input
+						className="h-8 text-xs"
+						maxLength={SITE_FORM_NAME_MAX_LENGTH}
+						value={draft.name}
+						disabled={!canWrite}
+						placeholder={t("sites.detail.leads.forms.nameHint")}
+						onChange={(event) => patch({ name: event.target.value })}
+					/>
+				</div>
+				<div className="space-y-1.5">
+					<Label className="text-xs text-muted-foreground">
+						{t("sites.detail.leads.forms.slug")}
+					</Label>
+					<div className="flex items-center gap-2">
+						<code className="text-xs font-mono flex-1 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">
+							{form.slug}
+						</code>
+						<span className="text-[11px] text-muted-foreground">
+							{t("sites.detail.leads.forms.slugImmutable")}
+						</span>
+					</div>
+				</div>
+			</div>
+
+			<div className="space-y-2">
+				<div className="flex items-center gap-2">
+					<span className="text-xs font-medium">
+						{t("sites.detail.leads.forms.fields")}
+					</span>
+					{canWrite && draft.fields.length < SITE_FORM_MAX_FIELDS && (
+						<Button
+							size="sm"
+							variant="ghost"
+							className="ml-auto h-7 px-2 text-xs"
+							onClick={() =>
+								patch({
+									fields: [
+										...draft.fields,
+										{
+											id: nextFieldId(),
+											key: "",
+											label: "",
+											type: "text",
+											required: false,
+											placeholder: "",
+											options: "",
+										},
+									],
+								})
+							}
+						>
+							<Plus className="size-3.5 mr-1" />
+							{t("sites.detail.leads.forms.addField")}
+						</Button>
+					)}
+				</div>
+				<div className="space-y-2">
+					{draft.fields.map((field) => (
+						<div
+							key={field.id}
+							className="rounded-lg border border-border/50 p-2.5 space-y-2"
+						>
+							<div className="flex items-center gap-2">
+								<Input
+									className="h-8 text-xs flex-1 min-w-0"
+									value={field.key}
+									disabled={!canWrite}
+									placeholder={t("sites.detail.leads.forms.fieldKey")}
+									onChange={(event) =>
+										patchField(field.id, { key: event.target.value })
+									}
+								/>
+								<Input
+									className="h-8 text-xs flex-1 min-w-0"
+									value={field.label}
+									disabled={!canWrite}
+									placeholder={t("sites.detail.leads.forms.fieldLabel")}
+									onChange={(event) =>
+										patchField(field.id, { label: event.target.value })
+									}
+								/>
+								<Select
+									value={field.type}
+									onValueChange={(value) =>
+										patchField(field.id, { type: value as SiteFormFieldType })
+									}
+								>
+									<SelectTrigger className="h-8 w-28 text-xs shrink-0">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										{SITE_FORM_FIELD_TYPES.map((type) => (
+											<SelectItem key={type} value={type}>
+												{t(`sites.detail.leads.forms.type.${type}`)}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								{canWrite && (
+									<Button
+										variant="ghost"
+										size="icon"
+										className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+										aria-label={t("sites.detail.leads.forms.removeField")}
+										onClick={() =>
+											patch({
+												fields: draft.fields.filter(
+													(item) => item.id !== field.id,
+												),
+											})
+										}
+									>
+										<X className="size-3.5" />
+									</Button>
+								)}
+							</div>
+							<div className="flex items-center gap-3 flex-wrap">
+								<label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
+									<Checkbox
+										checked={field.required}
+										disabled={!canWrite}
+										onCheckedChange={(checked) =>
+											patchField(field.id, { required: checked === true })
+										}
+									/>
+									{t("sites.detail.leads.forms.required")}
+								</label>
+								<Input
+									className="h-8 text-xs flex-1 min-w-40"
+									value={field.placeholder}
+									disabled={!canWrite}
+									placeholder={t("sites.detail.leads.forms.placeholder")}
+									onChange={(event) =>
+										patchField(field.id, { placeholder: event.target.value })
+									}
+								/>
+								{field.type === "select" && (
+									<Input
+										className="h-8 text-xs flex-1 min-w-40"
+										value={field.options}
+										disabled={!canWrite}
+										placeholder={t("sites.detail.leads.forms.optionsHint")}
+										onChange={(event) =>
+											patchField(field.id, { options: event.target.value })
+										}
+									/>
+								)}
+							</div>
+						</div>
+					))}
+					{draft.fields.length === 0 && (
+						<p className="text-xs text-muted-foreground">
+							{t("sites.detail.leads.forms.noFields")}
+						</p>
+					)}
+				</div>
+			</div>
+
+			<div className="grid gap-3 sm:grid-cols-2">
+				<div className="space-y-1.5">
+					<Label className="text-xs text-muted-foreground">
+						{t("sites.detail.leads.forms.submitLabel")}
+					</Label>
+					<Input
+						className="h-8 text-xs"
+						value={draft.submitLabel}
+						disabled={!canWrite}
+						placeholder={t("sites.detail.leads.forms.submitLabelHint")}
+						onChange={(event) => patch({ submitLabel: event.target.value })}
+					/>
+				</div>
+				<div className="space-y-1.5">
+					<Label className="text-xs text-muted-foreground">
+						{t("sites.detail.leads.forms.successText")}
+					</Label>
+					<Input
+						className="h-8 text-xs"
+						value={draft.successText}
+						disabled={!canWrite}
+						placeholder={t("sites.detail.leads.forms.successTextHint")}
+						onChange={(event) => patch({ successText: event.target.value })}
+					/>
+				</div>
+			</div>
+
+			{canWrite && (
+				<div className="flex justify-end">
+					<Button
+						size="sm"
+						variant="outline"
+						onClick={() => saveMutation.mutate()}
+						disabled={saveMutation.isPending}
+					>
+						{saveMutation.isPending
+							? t("sites.detail.leads.forms.saving")
+							: t("sites.detail.leads.forms.save")}
+					</Button>
+				</div>
+			)}
+		</div>
+	);
+}
+
+// ── The destination ───────────────────────────────────────────────────────────
+
+// Sentinels the selects use for "no value": a project the caller did not pick
+// is the site's own, and an automation node left on "create one" sends null so
+// the service provisions the form's own webhook node.
+const OWN_PROJECT = "__own__";
+const CREATE_NODE = "__create__";
+
+function FormDestination({
+	projectId,
+	siteId,
+	form,
+	canWrite,
+	onSaved,
+	onToken,
+}: {
+	projectId: string;
+	siteId: string;
+	form: SiteForm;
+	canWrite: boolean;
+	onSaved: () => void;
+	onToken: (token: string) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const [kind, setKind] = useState<SiteFormDestinationKind>(
+		form.destination_kind,
+	);
+	const [project, setProject] = useState(form.lead_project_id ?? "");
+	const [tags, setTags] = useState((form.lead_tags ?? []).join(", "));
+	const [assignee, setAssignee] = useState(form.lead_assignee_id ?? "");
+	const [automationId, setAutomationId] = useState(form.automation_id ?? "");
+	const [nodeId, setNodeId] = useState(form.node_id ?? "");
+
+	const projectsQuery = useQuery(projectsQueryOptions());
+	const destinationsQuery = useQuery(
+		siteFormDestinationsQueryOptions(projectId, siteId),
+	);
+	// The assignee has to be a member of the project the task lands in, so the
+	// roster follows the routing target.
+	const targetProjectId =
+		kind === "lead_task" && project.length > 0 ? project : projectId;
+	const membersQuery = useQuery({
+		queryKey: [
+			"projects",
+			targetProjectId,
+			"members",
+			"form-assignees",
+		] as const,
+		queryFn: () => listProjectMembers(targetProjectId, { pageSize: 100 }),
+		enabled: kind === "lead_task",
+	});
+
+	const automations = destinationsQuery.data ?? [];
+	const chosenAutomation = automations.find(
+		(option) => option.automation_id === automationId,
+	);
+
+	const saveMutation = useMutation({
+		meta: { success: "updated", subject: "site" },
+		mutationFn: () => {
+			const input: SiteFormDestinationInput = { kind };
+			if (kind === "lead_task") {
+				input.project_id = project.length > 0 ? project : null;
+				input.tags = splitList(tags);
+				input.assignee_id = assignee.length > 0 ? assignee : null;
+			} else {
+				input.automation_id =
+					automationId.length > 0 && automationId !== OWN_PROJECT
+						? automationId
+						: null;
+				input.node_id =
+					nodeId.length > 0 && nodeId !== CREATE_NODE ? nodeId : null;
+			}
+			return setSiteFormDestination(projectId, siteId, form.id, input);
+		},
+		onSuccess: (fresh) => {
+			onSaved();
+			// Switching kind or automation mints a credential the live page may
+			// still be using; surface it the way regeneration does.
+			if (fresh.token) onToken(fresh.token);
+		},
+		onError: (error) => notifyError(error),
+	});
+
+	return (
+		<div className="px-5 py-3.5 space-y-3">
+			<div className="flex items-center justify-between gap-2">
+				<span className="text-xs font-medium">
+					{t("sites.detail.leads.dest.title")}
+				</span>
+				{canWrite && (
+					<Button
+						size="sm"
+						variant="outline"
+						onClick={() => saveMutation.mutate()}
+						disabled={saveMutation.isPending}
+					>
+						{saveMutation.isPending
+							? t("sites.detail.leads.dest.saving")
+							: t("sites.detail.leads.dest.save")}
+					</Button>
+				)}
+			</div>
+			<p className="text-xs text-muted-foreground">
+				{t("sites.detail.leads.dest.description")}
+			</p>
+
+			<div className="grid gap-3 sm:grid-cols-2">
+				<div className="space-y-1.5">
+					<Label className="text-xs text-muted-foreground">
+						{t("sites.detail.leads.dest.kind")}
+					</Label>
+					<Select
+						value={kind}
+						disabled={!canWrite}
+						onValueChange={(value) => setKind(value as SiteFormDestinationKind)}
+					>
+						<SelectTrigger className="h-8 text-xs">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="lead_task">
+								{t("sites.detail.leads.dest.kindLeadTask")}
+							</SelectItem>
+							<SelectItem value="automation">
+								{t("sites.detail.leads.dest.kindAutomation")}
+							</SelectItem>
+						</SelectContent>
+					</Select>
+				</div>
+
+				{kind === "lead_task" ? (
+					<div className="space-y-1.5">
+						<Label className="text-xs text-muted-foreground">
+							{t("sites.detail.leads.dest.project")}
+						</Label>
+						<Select
+							value={project || OWN_PROJECT}
+							disabled={!canWrite}
+							onValueChange={(value) =>
+								setProject(!value || value === OWN_PROJECT ? "" : value)
+							}
+						>
+							<SelectTrigger className="h-8 text-xs">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={OWN_PROJECT}>
+									{t("sites.detail.leads.dest.ownProject")}
+								</SelectItem>
+								{(projectsQuery.data?.items ?? [])
+									.filter((item) => item.id !== projectId)
+									.map((item) => (
+										<SelectItem key={item.id} value={item.id}>
+											{item.name}
+										</SelectItem>
+									))}
+							</SelectContent>
+						</Select>
+					</div>
+				) : (
+					<div className="space-y-1.5">
+						<Label className="text-xs text-muted-foreground">
+							{t("sites.detail.leads.dest.automation")}
+						</Label>
+						<Select
+							value={automationId || OWN_PROJECT}
+							disabled={!canWrite}
+							onValueChange={(value) => {
+								setAutomationId(!value || value === OWN_PROJECT ? "" : value);
+								// A different automation has different nodes.
+								setNodeId("");
+							}}
+						>
+							<SelectTrigger className="h-8 text-xs">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={OWN_PROJECT}>
+									{t("sites.detail.leads.dest.createAutomation")}
+								</SelectItem>
+								{automations.map((option) => (
+									<SelectItem
+										key={option.automation_id}
+										value={option.automation_id}
+									>
+										{option.name}
+										{option.status !== "active" && (
+											<span className="text-[10px] opacity-70 ml-1.5">
+												{t("sites.detail.leads.dest.statusInactive")}
+											</span>
+										)}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+				)}
+			</div>
+
+			{kind === "lead_task" ? (
+				<div className="grid gap-3 sm:grid-cols-2">
+					<div className="space-y-1.5">
+						<Label className="text-xs text-muted-foreground">
+							{t("sites.detail.leads.dest.tags")}
+						</Label>
+						<Input
+							className="h-8 text-xs"
+							value={tags}
+							disabled={!canWrite}
+							placeholder={t("sites.detail.leads.dest.tagsHint")}
+							onChange={(event) => setTags(event.target.value)}
+						/>
+					</div>
+					<div className="space-y-1.5">
+						<Label className="text-xs text-muted-foreground">
+							{t("sites.detail.leads.dest.assignee")}
+						</Label>
+						<Select
+							value={assignee || OWN_PROJECT}
+							disabled={!canWrite}
+							onValueChange={(value) =>
+								setAssignee(!value || value === OWN_PROJECT ? "" : value)
+							}
+						>
+							<SelectTrigger className="h-8 text-xs">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={OWN_PROJECT}>
+									{t("sites.detail.leads.dest.noAssignee")}
+								</SelectItem>
+								{(membersQuery.data?.items ?? []).map((member) => (
+									<SelectItem
+										key={member.id}
+										value={
+											member.user_id ||
+											member.agent_id ||
+											member.service_account_id ||
+											""
+										}
+									>
+										{member.full_name ||
+											member.username ||
+											member.agent_name ||
+											member.id}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+				</div>
+			) : (
+				<div className="space-y-1.5">
+					<Label className="text-xs text-muted-foreground">
+						{t("sites.detail.leads.dest.node")}
+					</Label>
+					<Select
+						value={nodeId || CREATE_NODE}
+						disabled={!canWrite}
+						onValueChange={(value) =>
+							setNodeId(!value || value === CREATE_NODE ? "" : value)
+						}
+					>
+						<SelectTrigger className="h-8 text-xs">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value={CREATE_NODE}>
+								{t("sites.detail.leads.dest.createNode")}
+							</SelectItem>
+							{(chosenAutomation?.webhook_nodes ?? []).map((node) => (
+								<SelectItem key={node.node_id} value={node.node_id}>
+									<code className="font-mono text-xs">{node.node_id}</code>
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					<p className="text-xs text-muted-foreground">
+						{t("sites.detail.leads.dest.nodeHint")}
+					</p>
+					{automations.length === 0 && (
+						<p className="text-xs text-amber-500">
+							{t("sites.detail.leads.dest.noAutomation")}
+						</p>
+					)}
+				</div>
+			)}
+		</div>
+	);
+}
+
+// ── The runs ledger ───────────────────────────────────────────────────────────
+
+function FormRuns({
+	projectId,
+	siteId,
+	form,
+}: {
+	projectId: string;
+	siteId: string;
+	form: SiteForm;
+}) {
+	const { t } = useTranslation("projects");
+	const { data, isLoading } = useQuery(
+		siteFormRunsQueryOptions(projectId, siteId, form.id),
+	);
+	const runs = data?.items ?? [];
+
+	return (
+		<div className="divide-y divide-border/40">
+			{isLoading ? (
+				<div className="px-5 py-4">
+					<Skeleton className="h-6 w-48 rounded-lg" />
+				</div>
+			) : runs.length === 0 ? (
+				<div className="px-5 py-4">
+					<p className="text-sm text-muted-foreground">
+						{t("sites.detail.leads.noRuns")}
+					</p>
+				</div>
+			) : (
+				<ul className="divide-y divide-border/40">
+					{runs.map((run) => (
+						<li
+							key={run.id}
+							className="flex items-center gap-2 px-5 py-2.5 flex-wrap"
+						>
+							<Badge
+								variant="outline"
+								className={cn(
+									"text-xs font-medium",
+									RUN_STATUS_COLORS[run.status],
+								)}
+							>
+								{t(`sites.detail.leads.status.${run.status}`)}
+							</Badge>
+							<span className="text-xs text-muted-foreground font-mono">
+								{run.id.slice(0, 8)}
+							</span>
+							<span className="text-xs text-muted-foreground ml-auto">
+								{new Date(run.started_at).toLocaleString()}
+							</span>
+						</li>
+					))}
+				</ul>
+			)}
+		</div>
+	);
+}
+
+// ── New form ──────────────────────────────────────────────────────────────────
+
+function CreateFormDialog({
+	projectId,
+	siteId,
+	open,
+	onOpenChange,
+	onCreated,
+}: {
+	projectId: string;
+	siteId: string;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	onCreated: (form: SiteForm) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const [slug, setSlug] = useState("");
+	const [name, setName] = useState("");
+
+	const createMutation = useMutation({
+		meta: { success: "created", subject: "site" },
+		mutationFn: () =>
+			createSiteForm(projectId, siteId, {
+				slug: slug.trim(),
+				name: name.trim(),
+				// A form needs at least one input to be valid, so it starts with
+				// the usual three and the editor rewrites them.
+				fields: defaultFields().map((field) => ({
+					key: field.key,
+					label: field.label,
+					type: field.type,
+					required: field.required,
+				})),
+			}),
+		onSuccess: (form) => {
+			onCreated(form);
+			onOpenChange(false);
+			setSlug("");
+			setName("");
+		},
+		onError: (error) => notifyError(error),
+	});
+
+	const slugValid =
+		slug.trim().length === 0 || isValidSiteFormSlug(slug.trim());
+
+	return (
+		<Dialog open={open} onOpenChange={onOpenChange}>
+			<DialogContent className="sm:max-w-md">
+				<DialogHeader>
+					<DialogTitle>{t("sites.detail.leads.forms.addTitle")}</DialogTitle>
+					<DialogDescription>
+						{t("sites.detail.leads.forms.addDescription")}
+					</DialogDescription>
+				</DialogHeader>
+				<div className="space-y-3">
+					<div className="space-y-1.5">
+						<Label className="text-xs text-muted-foreground">
+							{t("sites.detail.leads.forms.slug")}
+						</Label>
+						<Input
+							className="h-8 text-xs"
+							maxLength={SITE_FORM_SLUG_MAX_LENGTH}
+							value={slug}
+							placeholder="callback"
+							aria-invalid={!slugValid}
+							onChange={(event) => setSlug(event.target.value)}
+						/>
+						<p
+							className={cn(
+								"text-xs",
+								slugValid ? "text-muted-foreground" : "text-destructive",
+							)}
+						>
+							{t("sites.detail.leads.forms.slugHint")}
+						</p>
+					</div>
+					<div className="space-y-1.5">
+						<Label className="text-xs text-muted-foreground">
+							{t("sites.detail.leads.forms.name")}
+						</Label>
+						<Input
+							className="h-8 text-xs"
+							maxLength={SITE_FORM_NAME_MAX_LENGTH}
+							value={name}
+							placeholder={t("sites.detail.leads.forms.nameHint")}
+							onChange={(event) => setName(event.target.value)}
+						/>
+					</div>
+				</div>
+				<DialogFooter>
+					<Button variant="outline" onClick={() => onOpenChange(false)}>
+						{t("sites.detail.leads.close")}
+					</Button>
+					<Button
+						onClick={() => createMutation.mutate()}
+						disabled={
+							createMutation.isPending || slug.trim().length === 0 || !slugValid
+						}
+					>
+						{createMutation.isPending
+							? t("sites.detail.leads.forms.creating")
+							: t("sites.detail.leads.forms.add")}
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
 const RUN_STATUS_COLORS: Record<string, string> = {
 	running: "text-amber-500",
 	completed: "text-emerald-500",
 	failed: "text-destructive",
 };
 
-// buildLeadSnippet renders the ready form (decision 3): the webhook URL in
-// the fetch call, the token in X-Webhook-Token (the YOUR_WEBHOOK_TOKEN
-// placeholder until the caller holds one), and the two anti-spam fields the
-// provisioned graph's condition nodes read — the hidden honeypot and the
-// fill-time lead_seconds. Paste it into any page of the site's Astro
-// workspace; the form works with any starter.
-function buildLeadSnippet(
-	webhookUrl: string,
-	token: string | undefined,
-): string {
-	const tokenValue = token && token.length > 0 ? token : "YOUR_WEBHOOK_TOKEN";
-	return [
-		"<!-- Paca lead form: posts to the site's intake webhook.",
+// The slug shape lives in site-api next to the cap it is checked against; the
+// dialog mirrors it so the user hears about a bad slug while still typing.
+
+// buildFormSnippet renders the form for a page outside the site kit: the fields
+// the row declares, the two anti-spam inputs the provisioned graph's condition
+// nodes read (a hidden honeypot and the fill time), and the webhook URL with the
+// token in X-Webhook-Token. The kit's <LeadForm> is the recommended route — this
+// is the fallback for a page that cannot import it.
+function buildFormSnippet(form: SiteForm, webhookUrl: string): string {
+	const url = webhookUrl.length > 0 ? webhookUrl : "YOUR_WEBHOOK_URL";
+	const token =
+		form.token && form.token.length > 0 ? form.token : "YOUR_WEBHOOK_TOKEN";
+	const lines: string[] = [
+		`<!-- Paca lead form "${form.slug}": posts to the site's intake webhook.`,
 		"     The honeypot and lead_seconds fields are anti-spam checks — keep them hidden. -->",
 		"<form data-paca-lead-form>",
-		'  <label>Name <input type="text" name="name" required /></label>',
-		'  <label>Email <input type="email" name="email" /></label>',
-		'  <label>Message <textarea name="message" rows="4"></textarea></label>',
+	];
+	for (const field of form.fields) {
+		lines.push(...renderField(field));
+	}
+	lines.push(
 		'  <input type="text" name="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true"',
 		'         style="position:absolute;left:-9999px;top:-9999px" />',
 		'  <input type="hidden" name="lead_seconds" value="" />',
-		'  <button type="submit">Send</button>',
+		`  <button type="submit">${form.submit_label || "Send"}</button>`,
 		"</form>",
 		"<script>",
 		"(function () {",
@@ -459,21 +1351,56 @@ function buildLeadSnippet(
 		"  var startedAt = Date.now();",
 		'  form.addEventListener("submit", function (event) {',
 		"    event.preventDefault();",
-		`    form.querySelector('[name="lead_seconds"]').value = String(Math.round((Date.now() - startedAt) / 1000));`,
+		"    form.querySelector('[name=\"lead_seconds\"]').value = String(Math.round((Date.now() - startedAt) / 1000));",
 		"    var data = {};",
 		"    new FormData(form).forEach(function (value, key) { data[key] = value; });",
-		`    fetch("${webhookUrl}", {`,
+		`    fetch("${url}", {`,
 		'      method: "POST",',
 		'      headers: { "Content-Type": "application/json", "X-Webhook-Token": "' +
-			tokenValue +
+			token +
 			'" },',
 		"      body: JSON.stringify(data)",
-		"    }).finally(function () {",
+		"    }).then(function (response) {",
 		"      form.reset();",
 		"      startedAt = Date.now();",
+		`      if (response.ok) alert(${JSON.stringify(form.success_text || "Thanks!")});`,
 		"    });",
 		"  });",
 		"})()",
 		"</script>",
-	].join("\n");
+	);
+	return lines.join("\n");
+}
+
+// renderField is one input of the raw snippet: a textarea for a long answer, a
+// select for a fixed choice, a checkbox for a yes/no, and a typed input for the
+// rest (an email or a phone keeps its type so the browser validates it).
+function renderField(field: SiteFormField): string[] {
+	const required = field.required ? " required" : "";
+	const placeholder = field.placeholder
+		? ` placeholder="${field.placeholder}"`
+		: "";
+	const label = `<label>${field.label} `;
+	if (field.type === "textarea") {
+		return [
+			`${label}<textarea name="${field.key}" rows="4"${required}${placeholder}></textarea></label>`,
+		];
+	}
+	if (field.type === "select") {
+		const options = (field.options ?? [])
+			.map((option) => `<option value="${option}">${option}</option>`)
+			.join("");
+		return [
+			`${label}<select name="${field.key}"${required}>${options}</select></label>`,
+		];
+	}
+	if (field.type === "checkbox") {
+		return [
+			`<label><input type="checkbox" name="${field.key}"${required} /> ${field.label}</label>`,
+		];
+	}
+	const type = field.type === "text" ? "text" : field.type;
+	return [
+		`${label}<input type="${type}" name="${field.key}"${required}${placeholder} /></label>`,
+	];
 }

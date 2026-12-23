@@ -339,6 +339,26 @@ func (h *SiteHandler) ProposeSiteBranding(w http.ResponseWriter, r *http.Request
 	presenter.OK(w, r, dto.BrandingProposalFromEntity(proposal))
 }
 
+// ApplySiteKit handles POST .../sites/:siteId/kit/apply — the site kit's
+// re-apply: the shared head/header/footer/layout and the Button/LeadForm
+// components, forms.json with the site's named lead forms, and the 'site'
+// content collection's wiring. The answer reports whether the workspace took it
+// and what the pass found, the same shape the branding save uses. It writes the
+// workspace and commits, so it sits on sites:write.
+func (h *SiteHandler) ApplySiteKit(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	res, err := h.svc.ApplySiteKit(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteKitFromResult(res))
+}
+
 // UploadSiteFavicon handles POST .../sites/:siteId/favicon — one
 // base64-encoded icon into object storage plus the workspace copy (the same
 // shape UploadSiteImage takes; the service enforces the type and size
@@ -1552,4 +1572,297 @@ func (h *SiteHandler) UpdateLeadRouting(w http.ResponseWriter, r *http.Request) 
 		Runs:            []dto.LeadRunResponse{},
 		PageSize:        20,
 	})
+}
+
+// =========================================================================
+// Named forms (migration 000152)
+// =========================================================================
+//
+// The /leads endpoints above are the legacy shape over one form — the site's
+// 'main'. These eight are the whole set: a site's forms, each with its own
+// field set, its own webhook node and credential and its own destination. The
+// primary form is protected from deletion because /leads is served from it.
+
+// ListSiteForms handles GET /projects/:projectId/sites/:siteId/forms — the
+// site's named forms, the primary one first. The first call over a site that
+// holds none creates its 'main' row and adopts the intake the legacy sites
+// columns carry, so the listing never answers empty for a site that collects
+// leads. Each form carries its webhook path and its credential unsealed,
+// exactly as GET /leads has always done: the token is in the site's own client
+// HTML anyway.
+func (h *SiteHandler) ListSiteForms(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	forms, err := h.svc.ListSiteForms(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := dto.SiteFormListResponse{Items: make([]dto.SiteFormResponse, 0, len(forms))}
+	for _, form := range forms {
+		resp.Items = append(resp.Items, dto.SiteFormFromEntity(form))
+	}
+	presenter.OK(w, r, resp)
+}
+
+// CreateSiteForm handles POST /projects/:projectId/sites/:siteId/forms — one
+// named form. It starts without a destination: PUT .../destination is what
+// provisions its graph and mints its token, so a create never builds an
+// automation the caller may not want.
+func (h *SiteHandler) CreateSiteForm(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SiteFormRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	read, err := h.svc.CreateSiteForm(r.Context(), projectID, siteID, req.ToDomain())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.SiteFormFromEntity(read))
+}
+
+// UpdateSiteForm handles PATCH /projects/:projectId/sites/:siteId/forms/
+// {formId} — the labels and the field set. The slug is immutable: a payload
+// carrying a different one is refused, because a page already renders the old
+// one and the caller believes it renamed the form.
+func (h *SiteHandler) UpdateSiteForm(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	formID, err := parseParamUUID(r, "formId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SiteFormRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	read, err := h.svc.UpdateSiteForm(r.Context(), projectID, siteID, formID, req.ToDomain())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteFormFromEntity(read))
+}
+
+// DeleteSiteForm handles DELETE /projects/:projectId/sites/:siteId/forms/
+// {formId} — removes one form and takes its provisioned graph down with it.
+// The site's primary form is protected (SITE_FORM_MAIN_PROTECTED): /leads is
+// served from it, so it is re-pointed instead of deleted.
+func (h *SiteHandler) DeleteSiteForm(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	formID, err := parseParamUUID(r, "formId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteSiteForm(r.Context(), projectID, siteID, formID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"deleted": true})
+}
+
+// SetFormDestination handles PUT /projects/:projectId/sites/:siteId/forms/
+// {formId}/destination — where the form's submissions go: a lead task behind
+// its own provisioned graph, or a webhook node of one of the project's
+// automations. The response carries the form and its credential; token is
+// empty when the write kept the one the form already had, because minting
+// would revoke a token the live page may be using.
+func (h *SiteHandler) SetFormDestination(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	formID, err := parseParamUUID(r, "formId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SiteFormDestinationRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	read, token, err := h.svc.SetFormDestination(r.Context(), projectID, siteID, callerID, formID, req.ToDomain())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := dto.SiteFormFromEntity(read)
+	// A fresh mint answers with the plaintext directly; a write that kept the
+	// credential leaves it empty and the read's unsealed copy stands.
+	if token != "" {
+		resp.Token = token
+		resp.HasToken = true
+	}
+	presenter.OK(w, r, resp)
+}
+
+// RegenerateFormToken handles POST /projects/:projectId/sites/:siteId/forms/
+// {formId}/token — revokes the form's current webhook token and returns the
+// new one's plaintext; the only time the credential is available. A form with
+// no destination yet is provisioned first, so the call always ends with a
+// credential the form can post under.
+func (h *SiteHandler) RegenerateFormToken(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	formID, err := parseParamUUID(r, "formId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	token, err := h.svc.RegenerateFormToken(r.Context(), projectID, siteID, formID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.LeadTokenResponse{Token: token})
+}
+
+// ListFormRuns handles GET /projects/:projectId/sites/:siteId/forms/{formId}/
+// runs — one form submission per run, the journal the panel shows next to the
+// form. A form with no destination has none (SITE_FORM_NO_DESTINATION).
+//   - page_size=<1-100>  (default 20)
+func (h *SiteHandler) ListFormRuns(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	formID, err := parseParamUUID(r, "formId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	pageSize, err := parsePageSize(r, 20, 100)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	runs, err := h.svc.ListFormRuns(r.Context(), projectID, siteID, formID, pageSize)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.LeadRunResponse, 0, len(runs))
+	for _, run := range runs {
+		resp = append(resp, dto.LeadRunFromEntity(run))
+	}
+	presenter.OK(w, r, dto.SiteFormRunsResponse{Items: resp, PageSize: pageSize})
+}
+
+// ListFormDestinations handles GET /projects/:projectId/sites/:siteId/forms/
+// destinations — the destination picker's candidates: the project's automations
+// and the webhook nodes each already has. Nothing is created or changed here;
+// the write that names one is PUT .../forms/{formId}/destination.
+func (h *SiteHandler) ListFormDestinations(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	opts, err := h.svc.ListFormDestinations(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := dto.SiteFormDestinationsResponse{
+		Items: make([]dto.SiteFormDestinationOptionResponse, 0, len(opts)),
+	}
+	for _, opt := range opts {
+		out := dto.SiteFormDestinationOptionResponse{
+			AutomationID: opt.AutomationID,
+			Name:         opt.Name,
+			Status:       opt.Status,
+			WebhookNodes: make([]dto.SiteFormWebhookNodeResponse, 0, len(opt.WebhookNodes)),
+		}
+		for _, n := range opt.WebhookNodes {
+			out.WebhookNodes = append(out.WebhookNodes, dto.SiteFormWebhookNodeResponse{NodeID: n.NodeID})
+		}
+		resp.Items = append(resp.Items, out)
+	}
+	presenter.OK(w, r, resp)
+}
+
+// =========================================================================
+// Pages (slice 3)
+// =========================================================================
+//
+// The inventory and the one write behind it: a site's routes, read live from
+// the workspace, and a new page over the site kit's layout. There is no edit
+// or delete here on purpose — an existing page belongs to whoever wrote it,
+// and changing one is the AI panel's job ("Править с ИИ").
+
+// ListSitePages handles GET /projects/:projectId/sites/:siteId/pages — the
+// site's routes, sorted: every file under src/pages with the route it answers
+// at, its kind (dynamic/collection/static), the locale it belongs to when its
+// first segment names one, and the title the page declares. The walk runs
+// inside the site's environment, so pages created by hand or by an agent
+// appear without a sync step.
+func (h *SiteHandler) ListSitePages(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	pages, err := h.svc.ListSitePages(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := dto.SitePageListResponse{Items: make([]dto.SitePageResponse, 0, len(pages))}
+	for _, page := range pages {
+		resp.Items = append(resp.Items, dto.SitePageFromEntity(page))
+	}
+	presenter.OK(w, r, resp)
+}
+
+// CreateSitePage handles POST /projects/:projectId/sites/:siteId/pages — one
+// new page. The route becomes a file under src/pages over the kit's layout; a
+// route the workspace already answers is refused (SITE_PAGE_EXISTS) rather
+// than overwritten, and add_to_menu appends the page to the site settings'
+// menu when the settings exist. The new file commits when the site has a Git
+// repository linked.
+func (h *SiteHandler) CreateSitePage(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SitePageRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	page, err := h.svc.CreateSitePage(r.Context(), projectID, siteID, callerID, req.ToDomain())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.SitePageFromEntity(*page))
 }

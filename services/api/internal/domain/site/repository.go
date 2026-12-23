@@ -9,8 +9,9 @@ import (
 
 // Repository is the storage contract for the Site aggregate — the tables
 // of migration 000132_sites.sql plus the content-schema cache of
-// migration 000133_site_content_schemas.sql and the image-listing cache of
-// migration 000143_site_images_cache.sql.
+// migration 000133_site_content_schemas.sql, the image-listing cache of
+// migration 000143_site_images_cache.sql and the named forms of
+// migration 000152_site_forms.sql.
 type Repository interface {
 	SiteRepository
 	SitePublishTargetRepository
@@ -19,6 +20,7 @@ type Repository interface {
 	ContentSchemaRepository
 	SiteImagesCacheRepository
 	SiteAIDocumentRepository
+	SiteFormRepository
 }
 
 // SiteFilter narrows a site listing. Zero values match everything.

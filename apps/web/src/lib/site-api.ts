@@ -1261,6 +1261,44 @@ export function siteFaviconContentUrl(
 	return `/api/v1/projects/${projectId}/sites/${siteId}/favicon`;
 }
 
+// ── The site kit (the shared chrome every page is built from) ──
+
+// Mirrors dto.SiteKitResponse. The kit is derived state — nothing is stored for
+// it — so the two halves of its report answer different questions: `installed`
+// is the workspace's own read (every component present and marked
+// product-owned), while `files` counts only what this pass changed — 9 on a
+// starter that had no chrome, 0 on a re-apply that found the kit in place.
+// `site_collection` reports how the 'site' collection's wiring went ('wired',
+// 'already', 'skipped:no-export', 'skipped:no-config'), and `forms` how many
+// lead forms forms.json now holds. applied false is never an error, exactly as
+// in the branding write: `reason` carries one of SiteLanguagesReason's tokens
+// and `detail` the diagnosis.
+export interface SiteKitResult {
+	site: Site;
+	applied: boolean;
+	installed: boolean;
+	reason: SiteLanguagesReason | "";
+	detail: string;
+	files: number;
+	forms: number;
+	site_collection: string;
+}
+
+// applySiteKit installs or refreshes the kit inside the site's workspace and
+// commits it to the linked repository. Idempotent and safe on a ready site:
+// product-owned files are rewritten, the owner's own files are left alone, and
+// a site still provisioning answers 'not-ready' because the provisioner applies
+// the kit before its initial commit.
+export async function applySiteKit(
+	projectId: string,
+	siteId: string,
+): Promise<SiteKitResult> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<SiteKitResult>
+	>(`/projects/${projectId}/sites/${siteId}/kit/apply`);
+	return data.data;
+}
+
 // ── Site font calls ──────────────────────────────────────────────────────────
 // The slot values themselves travel inside the branding PUT (the panel always
 // submits the whole set); these five calls are the immediate mutations the
@@ -1559,6 +1597,408 @@ export const leadsQueryOptions = (projectId: string, siteId: string) =>
 		// run is running, then settle (same posture as the deploy ledger).
 		refetchInterval: (query) =>
 			query.state.data?.runs.some((r) => r.status === "running") ? 3000 : false,
+	});
+
+// ── Named forms (migration 000152) ────────────────────────────────────────────
+
+// The field types the site kit's <LeadForm> renders — mirrors sitedom's
+// FormField* constants, so a type outside this set would render as a text
+// input and silently lose its meaning.
+export type SiteFormFieldType =
+	| "text"
+	| "email"
+	| "tel"
+	| "textarea"
+	| "select"
+	| "checkbox";
+
+export const SITE_FORM_FIELD_TYPES: readonly SiteFormFieldType[] = [
+	"text",
+	"email",
+	"tel",
+	"textarea",
+	"select",
+	"checkbox",
+];
+
+// The destinations a form can have: a lead task behind its own provisioned
+// graph, or a webhook node of one of the project's automations.
+export type SiteFormDestinationKind = "lead_task" | "automation";
+
+export const SITE_FORM_DESTINATION_KINDS: readonly SiteFormDestinationKind[] = [
+	"lead_task",
+	"automation",
+];
+
+// One input of a named form. The keys are the payload's names and the
+// automation's {{event.<key>}} at once, so they stay bare lowercase
+// identifiers; "honeypot" and "lead_seconds" are reserved by the anti-spam
+// graph and refused.
+export interface SiteFormField {
+	key: string;
+	label: string;
+	type: SiteFormFieldType;
+	required?: boolean;
+	placeholder?: string;
+	options?: string[];
+}
+
+// Mirrors dto.SiteFormResponse: one named form plus the intake derived from
+// it. token is the unsealed webhook credential, carried exactly as LeadIntake
+// carries the site's — the panel shows and copies it.
+export interface SiteForm {
+	id: string;
+	site_id: string;
+	// The name <LeadForm form="slug"> puts on the page and the forms.json key;
+	// unique per site and never changed after creation.
+	slug: string;
+	name: string;
+	fields: SiteFormField[];
+	// Empty keeps the component's localized defaults.
+	submit_label: string;
+	success_text: string;
+	destination_kind: SiteFormDestinationKind;
+	// Lead routing (lead_task only): null project is the site's own.
+	lead_project_id: string | null;
+	lead_tags: string[];
+	lead_assignee_id: string | null;
+	// The intake pointers, for either kind; null until a destination is set.
+	automation_id: string | null;
+	node_id: string | null;
+	has_token: boolean;
+	token?: string;
+	// The public automation entry the form posts to, empty until a node exists.
+	webhook_path: string;
+	inbox_task_id: string | null;
+	target_project_id: string;
+	created_at: string;
+	updated_at: string;
+}
+
+// The create/update payload. The slug is immutable after creation, so an
+// update carries it only to check it — one naming a different slug is refused.
+export interface SiteFormInput {
+	slug: string;
+	name: string;
+	fields: SiteFormField[];
+	submit_label?: string;
+	success_text?: string;
+}
+
+// The destination payload: which kind the form posts to and, for lead_task,
+// where its task lands. automation_id is set only when the caller picked an
+// existing automation; node_id names one of its webhook nodes, and omitting
+// it lets the service create one.
+export interface SiteFormDestinationInput {
+	kind: SiteFormDestinationKind;
+	project_id?: string | null;
+	tags?: string[];
+	assignee_id?: string | null;
+	automation_id?: string | null;
+	node_id?: string | null;
+}
+
+// One automation the destination picker offers, with the webhook nodes it
+// already has. Nodes are read, never created here.
+export interface SiteFormDestinationOption {
+	automation_id: string;
+	name: string;
+	status: string;
+	webhook_nodes: { node_id: string }[];
+}
+
+// The caps the service enforces — carried here so the panel can say so while
+// the user is still typing (same posture as SITE_SLUG_MAX_LENGTH above).
+export const SITE_FORM_MAX_FORMS = 10;
+export const SITE_FORM_MAX_FIELDS = 12;
+export const SITE_FORM_MAX_OPTIONS = 20;
+export const SITE_FORM_MAX_TAGS = 20;
+export const SITE_FORM_NAME_MAX_LENGTH = 100;
+export const SITE_FORM_SLUG_MAX_LENGTH = 40;
+export const SITE_FORM_LABEL_MAX_LENGTH = 120;
+
+// The slug shape the service validates: a bare lowercase word or a dashed pair
+// of them, because it names a page anchor (#paca-form-<slug>) and a forms.json
+// key.
+export const SITE_FORM_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// The slug of the site's primary form: the row the lazy creation and the
+// migration's backfill hand to, and the one /leads is still served from — so
+// it cannot be deleted, only re-pointed.
+export const SITE_FORM_PRIMARY_SLUG = "main";
+
+export function isPrimarySiteForm(form: SiteForm): boolean {
+	return form.slug === SITE_FORM_PRIMARY_SLUG;
+}
+
+export function isValidSiteFormSlug(slug: string): boolean {
+	return (
+		slug.length > 0 &&
+		slug.length <= SITE_FORM_SLUG_MAX_LENGTH &&
+		SITE_FORM_SLUG_PATTERN.test(slug)
+	);
+}
+
+export const SITE_FORM_RUNS_PAGE_SIZE = 20;
+
+/**
+ * The site's named forms, the primary one first. The first call over a site
+ * that holds none creates its 'main' row, so the listing never answers empty
+ * for a site that collects leads.
+ */
+export async function listSiteForms(
+	projectId: string,
+	siteId: string,
+): Promise<SiteForm[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: SiteForm[] }>
+	>(`/projects/${projectId}/sites/${siteId}/forms`);
+	return data.data.items ?? [];
+}
+
+/** Adds one named form; it starts without a destination. */
+export async function createSiteForm(
+	projectId: string,
+	siteId: string,
+	input: SiteFormInput,
+): Promise<SiteForm> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<SiteForm>>(
+		`/projects/${projectId}/sites/${siteId}/forms`,
+		input,
+	);
+	return data.data;
+}
+
+/** Rewrites the labels and the field set; the slug stays. */
+export async function updateSiteForm(
+	projectId: string,
+	siteId: string,
+	formId: string,
+	input: SiteFormInput,
+): Promise<SiteForm> {
+	const { data } = await apiClient.instance.patch<SuccessEnvelope<SiteForm>>(
+		`/projects/${projectId}/sites/${siteId}/forms/${formId}`,
+		input,
+	);
+	return data.data;
+}
+
+/** Removes one form and takes its provisioned graph down with it. */
+export async function deleteSiteForm(
+	projectId: string,
+	siteId: string,
+	formId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/projects/${projectId}/sites/${siteId}/forms/${formId}`,
+	);
+}
+
+/**
+ * Decides where the form's submissions go. The response carries the form and
+ * its credential; token is empty when the write kept the one the form already
+ * had, because minting would revoke a token the live page may be using.
+ */
+export async function setSiteFormDestination(
+	projectId: string,
+	siteId: string,
+	formId: string,
+	input: SiteFormDestinationInput,
+): Promise<SiteForm> {
+	const { data } = await apiClient.instance.put<SuccessEnvelope<SiteForm>>(
+		`/projects/${projectId}/sites/${siteId}/forms/${formId}/destination`,
+		input,
+	);
+	return data.data;
+}
+
+/** Revokes the form's current token and returns the new one's plaintext. */
+export async function regenerateSiteFormToken(
+	projectId: string,
+	siteId: string,
+	formId: string,
+): Promise<string> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<{ token: string }>
+	>(`/projects/${projectId}/sites/${siteId}/forms/${formId}/token`);
+	return data.data.token;
+}
+
+/** One form submission per run — the journal next to the form. */
+export interface SiteFormRunsPage {
+	items: LeadRun[];
+	page_size: number;
+}
+
+export async function listSiteFormRuns(
+	projectId: string,
+	siteId: string,
+	formId: string,
+	pageSize: number = SITE_FORM_RUNS_PAGE_SIZE,
+): Promise<SiteFormRunsPage> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<SiteFormRunsPage>
+	>(`/projects/${projectId}/sites/${siteId}/forms/${formId}/runs`, {
+		params: { page_size: pageSize },
+	});
+	return data.data;
+}
+
+/** The destination picker's candidates: the project's automations and their nodes. */
+export async function listSiteFormDestinations(
+	projectId: string,
+	siteId: string,
+): Promise<SiteFormDestinationOption[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: SiteFormDestinationOption[] }>
+	>(`/projects/${projectId}/sites/${siteId}/forms/destinations`);
+	return data.data.items ?? [];
+}
+
+export const siteFormsQueryOptions = (projectId: string, siteId: string) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), siteId, "forms"] as const,
+		queryFn: () => listSiteForms(projectId, siteId),
+		// The listing carries no runs, so it settles; the runs ledger below is
+		// what stays live while one is in flight.
+		staleTime: 30_000,
+		placeholderData: (previous) => previous,
+	});
+
+export const siteFormDestinationsQueryOptions = (
+	projectId: string,
+	siteId: string,
+) =>
+	queryOptions({
+		queryKey: [
+			...sitesKey(projectId),
+			siteId,
+			"forms",
+			"destinations",
+		] as const,
+		queryFn: () => listSiteFormDestinations(projectId, siteId),
+		staleTime: 30_000,
+		placeholderData: (previous) => previous,
+	});
+
+export const siteFormRunsQueryOptions = (
+	projectId: string,
+	siteId: string,
+	formId: string,
+) =>
+	queryOptions({
+		queryKey: [
+			...sitesKey(projectId),
+			siteId,
+			"forms",
+			formId,
+			"runs",
+		] as const,
+		queryFn: () => listSiteFormRuns(projectId, siteId, formId),
+		// Same posture as the leads ledger: refetch every 3s while a run is in
+		// flight, then settle.
+		refetchInterval: (query) =>
+			query.state.data?.items.some((r) => r.status === "running")
+				? 3000
+				: false,
+	});
+
+// ── Pages (slice 3) ───────────────────────────────────────────────────────────
+
+// The kinds the inventory reports: a route with a parameter segment is
+// dynamic, a file that pulls the content collections is collection, the rest
+// are static. Mirrors sitedom's PageKind* constants.
+export type SitePageKind = "dynamic" | "collection" | "static";
+
+// The templates a new page starts from: the plain body, the hero's call to
+// action, and the page that carries the site's primary form inline.
+export type SitePageTemplate = "page" | "landing" | "contacts";
+
+export const SITE_PAGE_TEMPLATES: readonly SitePageTemplate[] = [
+	"page",
+	"landing",
+	"contacts",
+];
+
+// Mirrors dto.SitePageResponse: one inventoried route — where it lives, what
+// it is and what it says about itself. The inventory is a live dump of
+// src/pages inside the site's environment, so pages created by hand or by an
+// agent appear without a sync step.
+export interface SitePage {
+	route: string;
+	file: string;
+	kind: SitePageKind;
+	// The route's first segment when it names one of the site's languages.
+	locale: string;
+	title: string;
+	description: string;
+	updated_at: string;
+	size: number;
+}
+
+// The create payload. The route becomes a file under src/pages over the site
+// kit's layout, an existing route is refused rather than overwritten, and
+// add_to_menu appends the page to the site settings' menu.
+export interface SitePageInput {
+	route: string;
+	title: string;
+	description?: string;
+	template?: SitePageTemplate;
+	add_to_menu?: boolean;
+}
+
+// The caps the service enforces — carried here so the panel can say so while
+// the user is still typing (same posture as SITE_FORM_* above).
+export const SITE_PAGE_ROUTE_MAX_LENGTH = 120;
+export const SITE_PAGE_TITLE_MAX_LENGTH = 100;
+export const SITE_PAGE_DESCRIPTION_MAX_LENGTH = 200;
+
+// One route segment's shape: a bare lowercase word, dashes allowed — the same
+// URL-safe alphabet the site's slug follows, because the segment names a
+// folder under src/pages.
+export const SITE_PAGE_SEGMENT_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
+
+export function isValidSitePageRoute(route: string): boolean {
+	const cleaned = route.trim().replace(/^\/+/, "").replace(/\/+$/, "");
+	if (!cleaned || cleaned.length > SITE_PAGE_ROUTE_MAX_LENGTH) return false;
+	if (cleaned.includes("..") || cleaned.includes("//")) return false;
+	return cleaned.split("/").every((s) => SITE_PAGE_SEGMENT_PATTERN.test(s));
+}
+
+/** The site's routes, sorted: every file under src/pages with the route it
+ * answers at. The walk runs inside the site's environment. */
+export async function listSitePages(
+	projectId: string,
+	siteId: string,
+): Promise<SitePage[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: SitePage[] }>
+	>(`/projects/${projectId}/sites/${siteId}/pages`);
+	return data.data.items ?? [];
+}
+
+/** Lands one new page; a route the workspace already answers is refused. */
+export async function createSitePage(
+	projectId: string,
+	siteId: string,
+	input: SitePageInput,
+): Promise<SitePage> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<SitePage>>(
+		`/projects/${projectId}/sites/${siteId}/pages`,
+		input,
+	);
+	return data.data;
+}
+
+export const sitePagesQueryOptions = (projectId: string, siteId: string) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), siteId, "pages"] as const,
+		queryFn: () => listSitePages(projectId, siteId),
+		// The inventory is a walk inside the environment — seconds of latency
+		// for an answer that changes only when someone changes a page, and the
+		// panel invalidates it after its own write.
+		staleTime: 30_000,
+		placeholderData: (previous) => previous,
 	});
 
 // ── Query options ─────────────────────────────────────────────────────────────

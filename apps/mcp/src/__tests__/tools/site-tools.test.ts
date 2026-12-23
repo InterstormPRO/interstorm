@@ -41,6 +41,16 @@ function makeClient(overrides: Record<string, any> = {}) {
 			slug: "alpha-copy",
 		}),
 		commitSiteWorkspace: vi.fn().mockResolvedValue({ committed: true }),
+		applySiteKit: vi.fn().mockResolvedValue({
+			site: { ...site, status: "ready" },
+			applied: true,
+			installed: false,
+			reason: "",
+			detail: "",
+			files: 9,
+			forms: 1,
+			site_collection: "wired",
+		}),
 		generateSiteImage: vi.fn().mockResolvedValue({
 			name: "hero.png",
 			url: "/images/hero.png",
@@ -74,6 +84,30 @@ function makeClient(overrides: Record<string, any> = {}) {
 			path: "hello.md",
 			data: { title: "Hello again" },
 		}),
+		listSiteForms: vi
+			.fn()
+			.mockResolvedValue([
+				form,
+				{ ...form, id: "f2", slug: "demo", name: "Demo request" },
+			]),
+		createSiteForm: vi.fn().mockResolvedValue(form),
+		updateSiteForm: vi.fn().mockResolvedValue({ ...form, name: "Contact" }),
+		setSiteFormDestination: vi.fn().mockResolvedValue({
+			...form,
+			destination_kind: "lead_task",
+			has_token: true,
+			webhook_path: "/api/v1/webhooks/automations/n1",
+		}),
+		listSiteFormDestinations: vi.fn().mockResolvedValue([
+			{
+				automation_id: "a1",
+				name: "Onboarding",
+				status: "active",
+				webhook_nodes: [{ node_id: "n1" }],
+			},
+		]),
+		listSitePages: vi.fn().mockResolvedValue([page]),
+		createSitePage: vi.fn().mockResolvedValue(page),
 		...overrides,
 	} as any;
 }
@@ -82,13 +116,59 @@ function siteTool(name: string) {
 	return getSiteTools().find((tool) => tool.name === name) as any;
 }
 
+// The site's primary form as the API answers it — token included on purpose,
+// because the client is what has to strip it.
+const form = {
+	id: "f1",
+	site_id: "s1",
+	slug: "main",
+	name: "Main form",
+	fields: [
+		{ key: "name", label: "Name", type: "text", required: true },
+		{
+			key: "budget",
+			label: "Budget",
+			type: "select",
+			options: ["small", "large"],
+		},
+	],
+	submit_label: "Send",
+	success_text: "Thanks!",
+	destination_kind: "lead_task",
+	lead_project_id: null,
+	lead_tags: ["lead"],
+	lead_assignee_id: null,
+	automation_id: null,
+	node_id: null,
+	has_token: true,
+	token: "secret-token",
+	webhook_path: "/api/v1/webhooks/automations/n1",
+	inbox_task_id: "t1",
+	target_project_id: "p1",
+	created_at: "2026-12-14T00:00:00Z",
+	updated_at: "2026-12-14T00:00:00Z",
+};
+
+// One inventoried page as the walk reports it (dto.SitePageResponse): the
+// home route, static, with the meta read off the file itself.
+const page = {
+	route: "/",
+	file: "src/pages/index.astro",
+	kind: "static",
+	locale: "",
+	title: "Home",
+	description: "Welcome to the site",
+	updated_at: "2026-12-18T00:00:00Z",
+	size: 4200,
+};
+
 // ---------------------------------------------------------------------------
 // getSiteTools
 // ---------------------------------------------------------------------------
 
 describe("getSiteTools", () => {
-	it("returns exactly 9 tools", () => {
-		expect(getSiteTools()).toHaveLength(9);
+	it("returns exactly 17 tools", () => {
+		expect(getSiteTools()).toHaveLength(17);
 	});
 
 	it("declares a tool for every name the router dispatches", () => {
@@ -142,6 +222,13 @@ describe("getSiteTools", () => {
 			"projectId",
 			"siteId",
 		]);
+	});
+
+	it("exposes apply_site_kit on the site coordinates alone", () => {
+		// No body at all: the kit's inputs are the workspace, not the caller.
+		const tool = siteTool("apply_site_kit");
+		expect(tool.name).toBe("apply_site_kit");
+		expect(tool.inputSchema.required).toEqual(["projectId", "siteId"]);
 	});
 
 	it("exposes generate_site_image with a required prompt", () => {
@@ -288,6 +375,33 @@ describe("handleSiteTool – get_site", () => {
 		await expect(
 			handleSiteTool("get_site", { projectId: "p1" }, makeClient()),
 		).rejects.toThrow();
+	});
+
+	it("carries the form slugs a page can render", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"get_site",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		const text = result.content[0].text;
+		expect(text).toContain("Forms on this site: main, demo");
+		expect(text).toContain('<LeadForm form="slug" />');
+	});
+
+	it("still answers when the forms cannot be read yet", async () => {
+		// A provisioning site has no intake to list: the enrichment degrades
+		// to the plain summary instead of failing the one-stop site read.
+		const client = makeClient({
+			listSiteForms: vi.fn().mockRejectedValue(new Error("not ready")),
+		});
+		const result = await handleSiteTool(
+			"get_site",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(result.content[0].text).toContain("Site: Alpha Site");
+		expect(result.content[0].text).not.toContain("Forms on this site");
 	});
 });
 
@@ -524,6 +638,125 @@ describe("handleSiteTool – commit_site", () => {
 });
 
 // ---------------------------------------------------------------------------
+// handleSiteTool – apply_site_kit
+// ---------------------------------------------------------------------------
+
+describe("handleSiteTool – apply_site_kit", () => {
+	it("posts the kit apply to the site's kit route", async () => {
+		const client = makeClient();
+		await handleSiteTool(
+			"apply_site_kit",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(client.applySiteKit).toHaveBeenCalledWith("p1", "s1");
+	});
+
+	it("says the chrome was written and counts what it wrote", async () => {
+		const result = await handleSiteTool(
+			"apply_site_kit",
+			{ projectId: "p1", siteId: "s1" },
+			makeClient(),
+		);
+		const text = result.content[0].text;
+		expect(text).toContain(
+			"Site kit written into src/paca-kit: 9 file(s) changed by this pass",
+		);
+		expect(text).toContain("1 lead form(s)");
+		expect(text).toContain("is now wired");
+	});
+
+	it("says the kit was already in the tree when nothing was rewritten", async () => {
+		const client = makeClient({
+			applySiteKit: vi.fn().mockResolvedValue({
+				site: { ...site, status: "ready" },
+				applied: true,
+				installed: true,
+				reason: "",
+				detail: "",
+				files: 0,
+				forms: 1,
+				site_collection: "already",
+			}),
+		});
+		const result = await handleSiteTool(
+			"apply_site_kit",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(result.content[0].text).toContain(
+			"Site kit already in the tree and verified: 0 file(s) changed by this pass",
+		);
+		expect(result.content[0].text).toContain("was already wired");
+	});
+
+	it("names the posture that refused the kit instead of throwing", async () => {
+		const client = makeClient({
+			applySiteKit: vi.fn().mockResolvedValue({
+				site: { ...site, status: "creating" },
+				applied: false,
+				installed: false,
+				reason: "not-ready",
+				detail: "site is provisioning",
+				files: 0,
+				forms: 0,
+				site_collection: "skipped:no-workspace",
+			}),
+		});
+		const result = await handleSiteTool(
+			"apply_site_kit",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		const text = result.content[0].text;
+		expect(text).toContain(
+			"Site kit not applied (not-ready): site is provisioning",
+		);
+		// A refused apply still reports the site, because that is what the
+		// agent needs to decide whether to wait or to retry.
+		expect(text).toContain("Alpha Site");
+	});
+
+	// The brand block is what makes a kit apply legible: the agent asked for
+	// chrome and gets the palette the pages now build on.
+	it("prints the site's brand block alongside the kit answer", async () => {
+		const client = makeClient({
+			applySiteKit: vi.fn().mockResolvedValue({
+				site: {
+					...site,
+					status: "ready",
+					branding: { brand: "#1d4ed8", fonts: { body: "Inter" } },
+					themes_enabled: true,
+					favicon_url: "/api/v1/sites/s1/favicon",
+				},
+				applied: true,
+				installed: true,
+				reason: "",
+				detail: "",
+				files: 0,
+				forms: 1,
+				site_collection: "wired",
+			}),
+		});
+		const result = await handleSiteTool(
+			"apply_site_kit",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		const text = result.content[0].text;
+		expect(text).toContain("Brand: brand #1d4ed8 | fonts: body Inter");
+		expect(text).toContain("theme switch: on");
+		expect(text).toContain("favicon: /api/v1/sites/s1/favicon");
+	});
+
+	it("throws when siteId is missing", async () => {
+		await expect(
+			handleSiteTool("apply_site_kit", { projectId: "p1" }, makeClient()),
+		).rejects.toThrow();
+	});
+});
+
+// ---------------------------------------------------------------------------
 // handleSiteTool – generate_site_image
 // ---------------------------------------------------------------------------
 
@@ -674,6 +907,309 @@ describe("handleSiteTool – write_site_entry", () => {
 				makeClient(),
 			),
 		).rejects.toThrow();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// handleSiteTool – named forms
+// ---------------------------------------------------------------------------
+
+describe("handleSiteTool – named forms", () => {
+	it("lists the site's forms with the slug a page renders them under", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"list_site_forms",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(client.listSiteForms).toHaveBeenCalledWith("p1", "s1");
+		const text = result.content[0].text;
+		expect(text).toContain("main");
+		expect(text).toContain("Demo request");
+		// The primary form is called out, since /leads is served from it.
+		expect(text).toContain("primary");
+	});
+
+	it("says so when a site has no forms instead of an empty list", async () => {
+		const client = makeClient({
+			listSiteForms: vi.fn().mockResolvedValue([]),
+		});
+		const result = await handleSiteTool(
+			"list_site_forms",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(result.content[0].text).toContain("no forms yet");
+	});
+
+	it("never repeats the webhook credential in an answer", async () => {
+		const client = makeClient({
+			listSiteForms: vi.fn().mockResolvedValue([form]),
+		});
+		const result = await handleSiteTool(
+			"list_site_forms",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		// The tool's own mock hands the API's shape over, token included: what
+		// matters is that no formatter prints it.
+		expect(result.content[0].text).not.toContain("secret-token");
+		expect(result.content[0].text).toContain("Every form has its intake");
+	});
+
+	it("creates a form and points at the destination write that follows", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"create_site_form",
+			{
+				projectId: "p1",
+				siteId: "s1",
+				slug: "demo",
+				name: "Demo request",
+				fields: [
+					{ key: "email", label: "Email", type: "email", required: true },
+				],
+				submitLabel: "Request",
+			},
+			client,
+		);
+		expect(client.createSiteForm).toHaveBeenCalledWith("p1", "s1", {
+			slug: "demo",
+			name: "Demo request",
+			fields: [{ key: "email", label: "Email", type: "email", required: true }],
+			submitLabel: "Request",
+			successText: undefined,
+		});
+		const text = result.content[0].text;
+		expect(text).toContain("Form created");
+		expect(text).toContain('<LeadForm form="main" />');
+		expect(text).toContain("set_site_form_destination");
+	});
+
+	it("refuses a slug that is not URL-safe", async () => {
+		await expect(
+			handleSiteTool(
+				"create_site_form",
+				{ projectId: "p1", siteId: "s1", slug: "Demo Request", name: "Demo" },
+				makeClient(),
+			),
+		).rejects.toThrow();
+	});
+
+	it("refuses a field type the domain does not know", async () => {
+		await expect(
+			handleSiteTool(
+				"create_site_form",
+				{
+					projectId: "p1",
+					siteId: "s1",
+					slug: "demo",
+					name: "Demo",
+					fields: [{ key: "photo", label: "Photo", type: "file" }],
+				},
+				makeClient(),
+			),
+		).rejects.toThrow();
+	});
+
+	it("updates a form and warns that the field list is replaced whole", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"update_site_form",
+			{
+				projectId: "p1",
+				siteId: "s1",
+				formId: "f1",
+				slug: "main",
+				name: "Contact",
+				fields: [{ key: "email", label: "Email", type: "email" }],
+			},
+			client,
+		);
+		expect(client.updateSiteForm).toHaveBeenCalledWith(
+			"p1",
+			"s1",
+			"f1",
+			expect.objectContaining({ slug: "main", name: "Contact" }),
+		);
+		expect(result.content[0].text).toContain("fields left out are gone");
+	});
+
+	it("lists the automations a form can feed with their webhook nodes", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"list_site_form_destinations",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(client.listSiteFormDestinations).toHaveBeenCalledWith("p1", "s1");
+		const text = result.content[0].text;
+		expect(text).toContain("Onboarding");
+		expect(text).toContain("a1");
+		expect(text).toContain("n1");
+	});
+
+	it("says what to do when the project has no automations", async () => {
+		const client = makeClient({
+			listSiteFormDestinations: vi.fn().mockResolvedValue([]),
+		});
+		const result = await handleSiteTool(
+			"list_site_form_destinations",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(result.content[0].text).toContain("lead_task");
+	});
+
+	it("routes a submission to a lead task with its routing", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"set_site_form_destination",
+			{
+				projectId: "p1",
+				siteId: "s1",
+				formId: "f1",
+				kind: "lead_task",
+				leadProjectId: "p2",
+				tags: ["sales"],
+			},
+			client,
+		);
+		expect(client.setSiteFormDestination).toHaveBeenCalledWith(
+			"p1",
+			"s1",
+			"f1",
+			{
+				kind: "lead_task",
+				projectId: "p2",
+				tags: ["sales"],
+				assigneeId: null,
+			},
+		);
+		expect(result.content[0].text).toContain("Destination set");
+	});
+
+	it("points an automation destination at an existing webhook node", async () => {
+		const client = makeClient();
+		await handleSiteTool(
+			"set_site_form_destination",
+			{
+				projectId: "p1",
+				siteId: "s1",
+				formId: "f1",
+				kind: "automation",
+				automationId: "a1",
+				nodeId: "n1",
+			},
+			client,
+		);
+		expect(client.setSiteFormDestination).toHaveBeenCalledWith(
+			"p1",
+			"s1",
+			"f1",
+			{
+				kind: "automation",
+				automationId: "a1",
+				nodeId: "n1",
+			},
+		);
+	});
+
+	it("refuses a destination kind outside the two the service knows", async () => {
+		await expect(
+			handleSiteTool(
+				"set_site_form_destination",
+				{
+					projectId: "p1",
+					siteId: "s1",
+					formId: "f1",
+					kind: "email",
+				},
+				makeClient(),
+			),
+		).rejects.toThrow();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// handleSiteTool – pages
+// ---------------------------------------------------------------------------
+
+describe("handleSiteTool – pages", () => {
+	it("lists the route inventory with the linking rule", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"list_site_pages",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(client.listSitePages).toHaveBeenCalledWith("p1", "s1");
+		const text = result.content[0].text;
+		expect(text).toContain("Site pages (1)");
+		expect(text).toContain("src/pages/index.astro");
+		expect(text).toContain("kind: static");
+		expect(text).toContain("Link to these routes only");
+	});
+
+	it("says what to do when the workspace has no pages yet", async () => {
+		const client = makeClient({
+			listSitePages: vi.fn().mockResolvedValue([]),
+		});
+		const result = await handleSiteTool(
+			"list_site_pages",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(result.content[0].text).toContain("create_site_page");
+	});
+
+	it("creates a page and reports the kit layout it builds on", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"create_site_page",
+			{
+				projectId: "p1",
+				siteId: "s1",
+				route: "about",
+				title: "About us",
+				template: "landing",
+				addToMenu: true,
+			},
+			client,
+		);
+		expect(client.createSitePage).toHaveBeenCalledWith("p1", "s1", {
+			route: "about",
+			title: "About us",
+			description: undefined,
+			template: "landing",
+			addToMenu: true,
+		});
+		const text = result.content[0].text;
+		expect(text).toContain("Page created");
+		expect(text).toContain("SiteLayout");
+		expect(text).toContain("in the site's menu");
+	});
+
+	it("refuses a route the domain would reject", async () => {
+		for (const route of ["About", "../secret", "a//b", ""]) {
+			await expect(
+				handleSiteTool(
+					"create_site_page",
+					{ projectId: "p1", siteId: "s1", route, title: "X" },
+					makeClient(),
+				),
+			).rejects.toThrow();
+		}
+	});
+
+	it("accepts a nested lowercase route", async () => {
+		const client = makeClient();
+		await handleSiteTool(
+			"create_site_page",
+			{ projectId: "p1", siteId: "s1", route: "blog/post", title: "Post" },
+			client,
+		);
+		expect(client.createSitePage).toHaveBeenCalled();
 	});
 });
 

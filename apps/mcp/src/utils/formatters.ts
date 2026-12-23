@@ -7,7 +7,11 @@ import type {
 	Project,
 	ProjectMember,
 	Site,
+	SiteForm,
+	SiteFormDestinationOption,
+	SiteFormField,
 	SiteImage,
+	SitePage,
 	Sprint,
 	Task,
 	TaskActivity,
@@ -361,6 +365,51 @@ Created: ${project.created_at}`;
 }
 
 /**
+ * The site's identity on one line: the brand colors that were chosen, the
+ * typography slots, the theme switch and the favicon. A color the owner never
+ * chose is left out — an empty hex would read as a real value, while the truth
+ * is that the starter's own palette is still in play.
+ * @param site - The site object to describe
+ * @returns One-line identity summary
+ */
+function formatSiteBrand(site: Site): string {
+	const b = site.branding ?? {};
+	const chosen: string[] = [];
+	if (b.background) chosen.push(`background ${b.background}`);
+	if (b.surface) chosen.push(`surface ${b.surface}`);
+	if (b.text) chosen.push(`text ${b.text}`);
+	if (b.brand) chosen.push(`brand ${b.brand}`);
+	if (b.brand_secondary) chosen.push(`brand2 ${b.brand_secondary}`);
+
+	const fonts = b.fonts;
+	const slots: string[] = [];
+	if (fonts?.body) slots.push(`body ${fonts.body}`);
+	if (fonts?.headings) slots.push(`headings ${fonts.headings}`);
+	if (fonts?.mono) slots.push(`mono ${fonts.mono}`);
+	if (fonts?.families?.length) {
+		slots.push(
+			`${fonts.families.length} collected (${fonts.families.map((f) => f.name).join(", ")})`,
+		);
+	}
+
+	return [
+		chosen.length
+			? chosen.join(", ")
+			: "no colors chosen (the starter's own palette)",
+		`fonts: ${slots.join(", ") || "not set"}`,
+		`theme switch: ${site.themes_enabled ? "on" : "off"}`,
+		`favicon: ${site.favicon_url || "none"}`,
+	].join(" | ");
+}
+
+// The kit is derived state — no row stores it — so this view can only say where
+// the chrome lives and how an agent proves it is there.
+const SITE_KIT_NOTE =
+	"src/paca-kit (shared SiteLayout, SiteHead, SiteHeader, SiteFooter, Button, " +
+	"LeadForm): derived state, so get_site cannot say whether it is installed " +
+	"— call apply_site_kit, which is idempotent and answers installed/files/forms";
+
+/**
  * Formats a site object into a readable string.
  * @param site - The site object to format
  * @returns Formatted site string
@@ -375,6 +424,8 @@ Hosting: ${site.hosting_mode || "interstorm"}
 Served at: ${site.public_url || "no address yet"}
 Domain: ${site.domain || "None"}
 Languages: ${site.locales?.length ? `${site.locales.join(", ")} (default: ${site.default_locale || "unset"})` : "single language"}
+Brand: ${formatSiteBrand(site)}
+Site kit: ${SITE_KIT_NOTE}
 Repository: ${site.repository_id || "None"}
 Environment: ${site.environment_id || "Pending"}
 Auto-deploy: ${site.auto_deploy ? "on" : "off"}
@@ -420,6 +471,139 @@ export function formatSiteImage(image: SiteImage): string {
 URL: ${image.url}
 Size: ${image.size} bytes
 Alt: ${image.alt || "Not set"}`;
+}
+
+// The site's primary form's slug: the row a site is created with and the one
+// the legacy /leads routes are served from, so it is called out in a list
+// where the others are not.
+const SITE_FORM_PRIMARY_SLUG = "main";
+
+/**
+ * One field of a named form as a line an agent can act on: the payload key it
+ * carries (`{{event.<key>}}` downstream), its label, type and whether it is
+ * required. Options are spelled out because a select's choices are the only
+ * values the field can ever carry.
+ * @param field - The form's field
+ * @returns One-line field summary
+ */
+function formatSiteFormField(field: SiteFormField): string {
+	const parts = [
+		`${field.key} (${field.label})`,
+		`type: ${field.type}`,
+		field.required ? "required" : "optional",
+	];
+	if (field.placeholder) parts.push(`placeholder: ${field.placeholder}`);
+	if (field.options?.length)
+		parts.push(`options: ${field.options.join(" | ")}`);
+	return `  - ${parts.join(", ")}`;
+}
+
+/**
+ * Formats one named lead form into what an agent decides with: the slug a
+ * page renders it under, the fields it collects, and where its submissions go.
+ *
+ * The webhook token is deliberately absent — the client strips it on the way
+ * in — so this view cannot leak the credential. What it says instead is
+ * whether an intake exists yet (`has_token`), which is the fact that decides
+ * whether a destination write is still owed.
+ * @param form - The form to format
+ * @returns Multi-line form summary
+ */
+export function formatSiteForm(form: SiteForm): string {
+	const fields = form.fields?.length
+		? form.fields.map(formatSiteFormField).join("\n")
+		: "  - (no fields: the form posts whatever the page sends)";
+	const destination =
+		form.destination_kind === "automation"
+			? form.automation_id
+				? `automation ${form.automation_id}${form.node_id ? ` (webhook node ${form.node_id})` : " (no webhook node yet)"}`
+				: "no automation chosen yet"
+			: form.destination_kind === "lead_task"
+				? `lead task${form.lead_project_id ? ` in project ${form.lead_project_id}` : " in the site's own project"}${form.lead_tags?.length ? `, tagged ${form.lead_tags.join(", ")}` : ""}${form.lead_assignee_id ? `, assigned to ${form.lead_assignee_id}` : ""}`
+				: "no destination yet";
+	return [
+		`Form: ${form.name}`,
+		`ID: ${form.id}`,
+		`Slug: ${form.slug}`,
+		`Fields:`,
+		fields,
+		`Submit label: ${form.submit_label || "(component default)"}`,
+		`Success text: ${form.success_text || "(component default)"}`,
+		`Destination: ${destination}`,
+		`Intake: ${form.has_token ? "provisioned" : "not provisioned yet — call set_site_form_destination"}`,
+		`Posted to: ${form.webhook_path || "nothing yet"}`,
+	].join("\n");
+}
+
+/**
+ * Formats a site's whole form set: the slugs the pages can render, which one
+ * is the primary, and whether any of them still lacks a destination. The list
+ * is the answer to "can I put a form on this page" — a slug absent here has
+ * nothing behind it, so `<LeadForm form="…">` would render nothing.
+ * @param forms - The site's forms, primary first
+ * @returns One block of form lines
+ */
+export function formatSiteFormList(forms: SiteForm[]): string {
+	const lines = forms.map((form) => {
+		const parts = [
+			`${form.slug}`,
+			`"${form.name}"`,
+			`id: ${form.id}`,
+			`fields: ${form.fields?.length ?? 0}`,
+			`destination: ${form.destination_kind === "automation" ? (form.automation_id ? "automation" : "none yet") : form.destination_kind === "lead_task" ? "lead task" : "none yet"}`,
+		];
+		if (form.slug === SITE_FORM_PRIMARY_SLUG)
+			parts.push("primary (what /leads serves)");
+		return `- ${parts.join(" · ")}`;
+	});
+	const missing = forms.filter((form) => !form.has_token);
+	const tail = missing.length
+		? `\n\n${missing.length} of them have no intake yet: call set_site_form_destination for each (lead_task or automation).`
+		: '\n\nEvery form has its intake: a page renders one with <LeadForm form="slug" /> and a button opens it with <Button form="slug" />.';
+	return `${lines.join("\n")}${tail}`;
+}
+
+/**
+ * Formats the page inventory: one line per route — what answers there, which
+ * file it comes from, its kind and language when the walk could tell. An
+ * agent links only to routes listed here, so the count and the routes are the
+ * actionable part; titles come from each file's own meta.
+ * @param pages - The site's inventoried pages
+ * @returns One block of page lines
+ */
+export function formatSitePageList(pages: SitePage[]): string {
+	return pages
+		.map((page) => {
+			const parts = [
+				page.route,
+				page.title || "(no title)",
+				`file: ${page.file}`,
+				`kind: ${page.kind}`,
+			];
+			if (page.locale) parts.push(`locale: ${page.locale}`);
+			if (page.description) parts.push(`"${page.description}"`);
+			return `- ${parts.join(" · ")}`;
+		})
+		.join("\n");
+}
+
+/**
+ * Formats the destination picker's candidates: the project's automations and
+ * the webhook nodes each one already exposes, so a form can be pointed at an
+ * existing entry point instead of getting a new one.
+ * @param options - The project's automations as the destination endpoint lists them
+ * @returns One block of automation lines
+ */
+export function formatSiteFormDestinations(
+	options: SiteFormDestinationOption[],
+): string {
+	const lines = options.map((option) => {
+		const nodes = option.webhook_nodes?.length
+			? option.webhook_nodes.map((node) => node.node_id).join(", ")
+			: "none (a destination write creates one)";
+		return `- ${option.name} · id: ${option.automation_id} · status: ${option.status} · webhook nodes: ${nodes}`;
+	});
+	return lines.join("\n");
 }
 
 /**

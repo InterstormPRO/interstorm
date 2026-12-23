@@ -1827,6 +1827,12 @@ func New(deps Deps) http.Handler {
 						// rides sites:read.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/branding", deps.Site.SetSiteBranding)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/branding/propose", deps.Site.ProposeSiteBranding)
+						// The site kit (the shared head/footer chrome, the
+						// Button/LeadForm components, forms.json and the 'site'
+						// collection's wiring): an explicit re-apply of the same
+						// pass the branding save and the provisioner run. It
+						// writes the workspace and commits, so sites:write.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/kit/apply", deps.Site.ApplySiteKit)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/favicon", deps.Site.UploadSiteFavicon)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/favicon/from-url", deps.Site.SetSiteFaviconFromURL)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/favicon", deps.Site.ClearSiteFavicon)
@@ -1905,6 +1911,32 @@ func New(deps Deps) http.Handler {
 						// The routing (slice H): where the site's leads land — it
 						// re-provisions the intake, so it sits on sites:write.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/leads/routing", deps.Site.UpdateLeadRouting)
+						// Named forms (migration 000152): the site's whole form
+						// set — each with its own field set, webhook node,
+						// credential and destination. The /leads routes above
+						// stay as the legacy shape over the site's 'main' form.
+						// A create/update/delete and the destination/token writes
+						// touch the workspace (forms.json + auto-commit), so they
+						// sit on sites:write; the listing, the runs journal and
+						// the destination picker read under sites:read.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/forms", deps.Site.ListSiteForms)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/forms", deps.Site.CreateSiteForm)
+						// The picker's candidates: the project's automations and
+						// the webhook nodes each already has. Static, so it is
+						// registered before any {formId} route at this depth.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/forms/destinations", deps.Site.ListFormDestinations)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/forms/{formId}", deps.Site.UpdateSiteForm)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/forms/{formId}/destination", deps.Site.SetFormDestination)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/forms/{formId}/token", deps.Site.RegenerateFormToken)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/forms/{formId}/runs", deps.Site.ListFormRuns)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/forms/{formId}", deps.Site.DeleteSiteForm)
+						// Pages (slice 3): the site's route inventory and one new
+						// page's write. The listing is a live walk of src/pages
+						// inside the environment (sites:read); the create lands a
+						// file over the site kit's layout and auto-commits, so it
+						// sits on sites:write like every other workspace write.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/pages", deps.Site.ListSitePages)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/pages", deps.Site.CreateSitePage)
 					})
 				}
 

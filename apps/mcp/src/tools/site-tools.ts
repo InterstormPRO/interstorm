@@ -2,18 +2,24 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { InterstormAPIClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
-import type { Site } from "../types/index.js";
+import type { Site, SiteKitResult } from "../types/index.js";
 import {
 	formatList,
 	formatSite,
+	formatSiteForm,
+	formatSiteFormDestinations,
+	formatSiteFormList,
 	formatSiteImage,
 	formatSiteListItem,
+	formatSitePageList,
 } from "../utils/index.js";
 
 /**
  * Every tool this module answers for: the two reads that let an agent find a
- * site on its own, the four writes on the site itself, and the CMS content
- * trio. The router dispatches on it, so a new tool has to be listed here too.
+ * site on its own, the five writes on the site itself, the CMS content trio,
+ * the named lead forms and where their submissions go, the pages inventory
+ * and create, and the image tool.
+ * The router dispatches on it, so a new tool has to be listed here too.
  */
 export const SITE_TOOL_NAMES = [
 	"list_sites",
@@ -21,10 +27,18 @@ export const SITE_TOOL_NAMES = [
 	"create_site",
 	"duplicate_site",
 	"commit_site",
+	"apply_site_kit",
 	"generate_site_image",
 	"list_site_collections",
 	"read_site_entry",
 	"write_site_entry",
+	"list_site_forms",
+	"create_site_form",
+	"update_site_form",
+	"list_site_form_destinations",
+	"set_site_form_destination",
+	"list_site_pages",
+	"create_site_page",
 ] as const;
 
 const ListSitesSchema = z.object({
@@ -85,6 +99,89 @@ const WriteSiteEntrySchema = SiteEntrySchema.extend({
 	data: z.record(z.string(), z.unknown()),
 });
 
+/** One field of a named form, in the tool's own vocabulary. */
+const SiteFormFieldSchema = z.object({
+	key: z
+		.string()
+		.regex(
+			/^[a-z][a-z0-9_]*$/,
+			"a bare lowercase identifier: it is the input's name and the automation event field ({{event.<key>}})",
+		),
+	label: z.string().max(120),
+	type: z.enum(["text", "email", "tel", "textarea", "select", "checkbox"]),
+	required: z.boolean().optional(),
+	placeholder: z.string().max(120).optional(),
+	options: z.array(z.string().max(120)).max(20).optional(),
+});
+
+/** The form's own fields, shared by create and update — the slug goes with both because the API checks it on a PATCH too. */
+const SiteFormFieldsSchema = z.object({
+	projectId: z.string(),
+	siteId: z.string(),
+	slug: z
+		.string()
+		.regex(
+			/^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+			"lowercase letters, digits and single dashes between them (no leading, trailing or doubled dash)",
+		)
+		.max(40),
+	name: z.string().max(100),
+	fields: z.array(SiteFormFieldSchema).max(12).optional(),
+	submitLabel: z.string().max(60).optional(),
+	successText: z.string().max(200).optional(),
+});
+
+const CreateSiteFormSchema = SiteFormFieldsSchema;
+
+const UpdateSiteFormSchema = SiteFormFieldsSchema.extend({
+	formId: z.string(),
+});
+
+const SetSiteFormDestinationSchema = z.object({
+	projectId: z.string(),
+	siteId: z.string(),
+	formId: z.string(),
+	kind: z.enum(["lead_task", "automation"]),
+	leadProjectId: z.string().nullable().optional(),
+	tags: z.array(z.string()).max(20).optional(),
+	assigneeId: z.string().nullable().optional(),
+	automationId: z.string().nullable().optional(),
+	nodeId: z.string().nullable().optional(),
+});
+
+// The route shape the service enforces: lowercase segments of latin letters,
+// digits and dashes, joined by single slashes, no traversal. Checked here so
+// the agent gets the complaint before a round trip.
+const SitePageRouteSchema = z
+	.string()
+	.min(1)
+	.max(120)
+	.refine(
+		(route) =>
+			!route.includes("..") &&
+			!route.includes("//") &&
+			route
+				.replace(/^\/+|\/+$/g, "")
+				.split("/")
+				.every((segment) => /^[a-z0-9][a-z0-9_-]*$/.test(segment)),
+		"lowercase latin letters, digits and dashes per segment, e.g. 'about' or 'blog/post'",
+	);
+
+const ListSitePagesSchema = z.object({
+	projectId: z.string(),
+	siteId: z.string(),
+});
+
+const CreateSitePageSchema = z.object({
+	projectId: z.string(),
+	siteId: z.string(),
+	route: SitePageRouteSchema,
+	title: z.string().min(1).max(100),
+	description: z.string().max(200).optional(),
+	template: z.enum(["page", "landing", "contacts"]).optional(),
+	addToMenu: z.boolean().optional(),
+});
+
 /**
  * Returns the site-related MCP tools. The Sites section holds the project's
  * Astro sites: the two read tools are what lets an agent find a site on its
@@ -92,10 +189,14 @@ const WriteSiteEntrySchema = SiteEntrySchema.extend({
  * has to paste a UUID — creation is the entry both the UI wizard and agents
  * funnel through (the same POST /projects/{id}/sites the Sites screens call),
  * the duplicate tool copies an existing site instead of scaffolding one, the
- * commit tool lands an agent's workspace edits on the site's repository, and
- * the image tool draws into the site's picture library through the
+ * commit tool lands an agent's workspace edits on the site's repository, the
+ * kit tool installs the shared chrome every page builds on, and the image
+ * tool draws into the site's picture library through the
  * admin-managed provider. The content tools read and write the site's Astro
  * content collections through the same endpoints as the in-product CMS editor.
+ * The forms group is the site's intake: what a page can render, what it
+ * collects and where a submission lands — the same routes the "Forms and
+ * leads" panel posts to, minus the credential, which the client strips.
  * The reads are gated on sites:read, the writes on sites:write.
  */
 export function getSiteTools(): Tool[] {
@@ -291,6 +392,36 @@ export function getSiteTools(): Tool[] {
 			},
 		},
 		{
+			name: "apply_site_kit",
+			description:
+				"Install or refresh the site kit: the shared chrome every site's pages build on — " +
+				"src/paca-kit with SiteLayout, SiteHead, SiteHeader, SiteFooter, Button, LeadForm, " +
+				"the site-settings collection and forms.json. Idempotent and safe to call at any " +
+				"time: product-owned files are rewritten, while the owner's content, " +
+				"src/content/site/site.json and the site's own pages are never touched, and the " +
+				"write is committed to the site's repository. Call it before writing a page (so " +
+				"the page can use SiteLayout), after importing a starter or duplicating a site, " +
+				"and whenever the answer has to say whether the chrome is in the tree: " +
+				"installed=true means every component is present and files is what this pass " +
+				"rewrote — 0 on a no-op re-apply. Needs a site in status 'ready'; a site still " +
+				"provisioning gets the kit from its provisioner.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description: "The technical UUID of the site, from list_sites.",
+					},
+				},
+				required: ["projectId", "siteId"],
+			},
+		},
+		{
 			name: "generate_site_image",
 			description:
 				"Generate an image with the instance's configured image provider " +
@@ -435,7 +566,367 @@ export function getSiteTools(): Tool[] {
 				required: ["projectId", "siteId", "collection", "path", "data"],
 			},
 		},
+		{
+			name: "list_site_forms",
+			description:
+				"List the site's named lead forms — each one carries its own slug, " +
+				"fields, webhook node, credential and destination. The slug is what " +
+				'a page renders it under (<LeadForm form="slug" />), so this is ' +
+				"how an agent knows a form exists before putting one on a page: a " +
+				"slug that is not here has nothing behind it. The site's 'main' " +
+				"form is the primary one the legacy /leads routes serve, and every " +
+				"site has at least one. Read it before writing a page with a form " +
+				"and before create_site_form, which refuses a slug already taken.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description: "The technical UUID of the site, from list_sites.",
+					},
+				},
+				required: ["projectId", "siteId"],
+			},
+		},
+		{
+			name: "create_site_form",
+			description:
+				"Add a named lead form to the site. Give it a slug: lowercase " +
+				"letters, digits and single dashes, at most 40 characters, unique " +
+				"on the site, and it NEVER changes afterwards — pages and " +
+				"forms.json refer to it. A form collects the fields it declares " +
+				"(at most 12; 'text', 'email', 'tel', 'textarea', 'select' with " +
+				"options, 'checkbox'), an optional submit button label and " +
+				"success message. The write also rewrites src/paca-kit/forms.json " +
+				'and commits it, so <LeadForm form="slug" /> finds the form on ' +
+				"the site's next build. A site carries at most 10 forms. The new " +
+				"form has no intake yet: call set_site_form_destination next, or " +
+				"submissions have nowhere to go.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description: "The technical UUID of the site, from list_sites.",
+					},
+					slug: {
+						type: "string",
+						description:
+							"The form's name on the page: lowercase letters, digits and " +
+							"single dashes between them, 1-40 characters, unique on the site " +
+							"(e.g. 'demo-request'). Immutable once created.",
+					},
+					name: {
+						type: "string",
+						description: "The form's display name, at most 100 characters.",
+					},
+					fields: {
+						type: "array",
+						items: { type: "object" },
+						description:
+							"The inputs the form collects, at most 12. Each one: key " +
+							"(a bare lowercase identifier — the payload field and the " +
+							"automation's {{event.<key>}}), label, type ('text', 'email', " +
+							"'tel', 'textarea', 'select', 'checkbox'), optional required, " +
+							"placeholder and options (a select's choices). Omit it and the " +
+							"form posts whatever the page sends.",
+					},
+					submitLabel: {
+						type: "string",
+						description:
+							"Optional text on the submit button, at most 60 characters.",
+					},
+					successText: {
+						type: "string",
+						description:
+							"Optional message shown after a submission, at most 200 characters.",
+					},
+				},
+				required: ["projectId", "siteId", "slug", "name"],
+			},
+		},
+		{
+			name: "update_site_form",
+			description:
+				"Change a form's name, fields, submit label or success text. The " +
+				"slug is required and must be the one the form already has — it " +
+				"is immutable, and a different one is refused rather than ignored " +
+				"because a page already renders the old slug. 'fields' REPLACES " +
+				"the whole field list, so read the form with list_site_forms and " +
+				"send every field you want to keep. The destination, the webhook " +
+				"node and the credential are untouched, and forms.json is rewritten " +
+				"and committed with the change.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description: "The technical UUID of the site, from list_sites.",
+					},
+					formId: {
+						type: "string",
+						description:
+							"The technical UUID of the form, from list_site_forms.",
+					},
+					slug: {
+						type: "string",
+						description:
+							"The form's existing slug, unchanged. A different value is refused.",
+					},
+					name: {
+						type: "string",
+						description: "The form's display name, at most 100 characters.",
+					},
+					fields: {
+						type: "array",
+						items: { type: "object" },
+						description:
+							"The complete field list to keep (at most 12), same shape as " +
+							"create_site_form. Omitted fields are gone from the form.",
+					},
+					submitLabel: {
+						type: "string",
+						description:
+							"Optional text on the submit button, at most 60 characters.",
+					},
+					successText: {
+						type: "string",
+						description:
+							"Optional message shown after a submission, at most 200 characters.",
+					},
+				},
+				required: ["projectId", "siteId", "formId", "slug", "name"],
+			},
+		},
+		{
+			name: "list_site_form_destinations",
+			description:
+				"List the automations a site form's submissions can feed, each with " +
+				"its status and the webhook nodes it already exposes — the " +
+				"candidates set_site_form_destination draws from. Read this first " +
+				"when kind is 'automation': an automationId has to be one of these, " +
+				"the automation has to belong to the site's own project, and a node " +
+				"named here must be one of its webhook nodes. Only the automations " +
+				"the project has are offered; the list is empty when it has none.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description: "The technical UUID of the site, from list_sites.",
+					},
+				},
+				required: ["projectId", "siteId"],
+			},
+		},
+		{
+			name: "set_site_form_destination",
+			description:
+				"Point a form at where its submissions go — a form with no " +
+				"destination collects nothing. kind 'lead_task' turns a submission " +
+				"into a task in Interstorm PRO behind the provisioned anti-spam " +
+				"graph, routed by leadProjectId (null is the site's own project), " +
+				"tags and assigneeId; the intake automation and its inbox task are " +
+				"created for the form. kind 'automation' posts the submission to an " +
+				"automation's webhook node: automationId has to come from " +
+				"list_site_form_destinations, and nodeId null lets the service " +
+				"create the node itself (omit it unless the form must join an " +
+				"existing entry point). The write provisions the credential, " +
+				"revokes the previous one and rewrites forms.json, which is " +
+				"committed to the site's repository. Never post to webhook_path " +
+				"yourself and never echo a token: a page renders the form with " +
+				'<LeadForm form="slug" />, which carries the credential at build ' +
+				"time.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description: "The technical UUID of the site, from list_sites.",
+					},
+					formId: {
+						type: "string",
+						description:
+							"The technical UUID of the form, from list_site_forms.",
+					},
+					kind: {
+						type: "string",
+						enum: ["lead_task", "automation"],
+						description:
+							"'lead_task' makes the submission a routed task; 'automation' " +
+							"posts it to an automation's webhook node.",
+					},
+					leadProjectId: {
+						type: "string",
+						description:
+							"lead_task only: the project the task lands in. Null (the default) " +
+							"is the site's own project.",
+					},
+					tags: {
+						type: "array",
+						items: { type: "string" },
+						description:
+							"lead_task only: extra tags added to the task, at most 20.",
+					},
+					assigneeId: {
+						type: "string",
+						description:
+							"lead_task only: the member the task is assigned to by default.",
+					},
+					automationId: {
+						type: "string",
+						description:
+							"automation only: the automation to feed, from " +
+							"list_site_form_destinations. Required with kind 'automation'.",
+					},
+					nodeId: {
+						type: "string",
+						description:
+							"automation only: one of that automation's webhook nodes. Null lets " +
+							"the service create one.",
+					},
+				},
+				required: ["projectId", "siteId", "formId", "kind"],
+			},
+		},
+		{
+			name: "list_site_pages",
+			description:
+				"Inventory the site's pages: every file under src/pages with the " +
+				"route it answers at, its title and description read from the file " +
+				"itself, its kind (static, dynamic — a parameter segment, or " +
+				"collection-driven) and its language when the route is prefixed " +
+				"with one of the site's locales. The dump is live, so pages added " +
+				"by hand or in an earlier run show up too. Read this BEFORE adding " +
+				"a page or linking to one: internal links should only point at " +
+				"routes listed here, and create_site_page refuses a route the " +
+				"workspace already answers.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description: "The technical UUID of the site, from list_sites.",
+					},
+				},
+				required: ["projectId", "siteId"],
+			},
+		},
+		{
+			name: "create_site_page",
+			description:
+				"Add one page to the site: a file under src/pages built on the " +
+				"site kit's SiteLayout, so its head, chrome and styling follow the " +
+				"rest of the site. The route is lowercase latin segments (" +
+				"'about', 'blog/post') and an existing one is refused — re-read " +
+				"list_site_pages instead of overwriting. Three templates: 'page' " +
+				"is a plain body, 'landing' adds a call-to-action button (it " +
+				"opens the site's 'main' form when one exists, links home " +
+				"otherwise), 'contacts' embeds <LeadForm form=\"main\" /> when the " +
+				"site has that form. add_to_menu appends the page to the site " +
+				"collection's menu — leave it off when the page should not be in " +
+				"the chrome. The write is committed to the linked repository, so " +
+				"auto-deploy republishes; a page needing more than the templates " +
+				"is written as a file in the workspace instead.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description: "The technical UUID of the site, from list_sites.",
+					},
+					route: {
+						type: "string",
+						description:
+							"The page's path without the leading slash: 'about', " +
+							"'blog/post'. Lowercase latin letters, digits and dashes per " +
+							"segment, at most 120 characters, not already in the inventory.",
+					},
+					title: {
+						type: "string",
+						description:
+							"The page's <h1> and title tag, at most 100 characters.",
+					},
+					description: {
+						type: "string",
+						description: "Optional meta description, at most 200 characters.",
+					},
+					template: {
+						type: "string",
+						enum: ["page", "landing", "contacts"],
+						description:
+							"What the page starts from: 'page' (the default, a plain " +
+							"body), 'landing' (a hero with a call-to-action button), " +
+							"'contacts' (the body plus the site's main form inline).",
+					},
+					addToMenu: {
+						type: "boolean",
+						description:
+							"When true, append the page to the site collection's menu " +
+							"(the chrome both the UI and the agent manage). Default false.",
+					},
+				},
+				required: ["projectId", "siteId", "route", "title"],
+			},
+		},
 	];
+}
+
+/**
+ * Turns the kit apply's answer into what an agent acts on: whether the chrome
+ * reached the workspace, whether it was already there, and what the site looks
+ * like now. applied false is never an error — reason says which posture the
+ * site is in ('not-ready' while it provisions, 'no-workspace' when this
+ * deployment wired no environment access, 'workspace-failed' with detail).
+ * @param result - The kit apply answer
+ * @returns One report text
+ */
+function formatSiteKitResult(result: SiteKitResult): string {
+	const line = result.applied
+		? `Site kit ${result.installed ? "already in the tree and verified" : "written into src/paca-kit"}: ${result.files} file(s) changed by this pass, ${result.forms} lead form(s).`
+		: `Site kit not applied (${result.reason || "unknown reason"})${result.detail ? `: ${result.detail}` : ""}.`;
+	const wiring =
+		result.site_collection === "wired"
+			? "The 'site' collection (name, menu, call to action, contacts, legal line) is now wired into the site's content config."
+			: result.site_collection === "already"
+				? "The 'site' collection was already wired into the site's content config."
+				: `The 'site' collection was left as it was (${result.site_collection}).`;
+	return `${line}\n${wiring}\n\n${formatSite(result.site)}\n\n${provisioningNote(result.site)}`;
 }
 
 /**
@@ -513,11 +1004,30 @@ export async function handleSiteTool(
 		case "get_site": {
 			const { projectId, siteId } = SiteRefSchema.parse(args);
 			const site = await client.getSite(projectId, siteId);
+			// The form slugs are what a page needs to render one, so the
+			// one-stop site read carries them too — briefly, not the full
+			// definition. A not-ready site has no intake to read yet, and that
+			// is the site's normal state early on, so the read degrades rather
+			// than failing the whole summary.
+			let formsNote = "";
+			try {
+				const forms = await client.listSiteForms(projectId, siteId);
+				formsNote = forms.length
+					? `\n\nForms on this site: ${forms
+							.map((form) => form.slug)
+							.join(
+								", ",
+							)} — render one with <LeadForm form="slug" /> (list_site_forms for the fields).`
+					: "";
+			} catch {
+				// No workspace yet: the forms will be listed once the site is
+				// ready, and the page reports provisioning anyway.
+			}
 			return {
 				content: [
 					{
 						type: "text",
-						text: `${formatSite(site)}\n\n${provisioningNote(site)}`,
+						text: `${formatSite(site)}\n\n${provisioningNote(site)}${formsNote}`,
 					},
 				],
 			};
@@ -583,6 +1093,19 @@ export async function handleSiteTool(
 						text: result.committed
 							? "Site workspace committed and pushed to the linked repository. Auto-deploy, when the site has it on, picks the push up and republishes."
 							: "Nothing to commit: the site workspace already matches its last commit, so no push happened.",
+					},
+				],
+			};
+		}
+
+		case "apply_site_kit": {
+			const { projectId, siteId } = SiteRefSchema.parse(args);
+			const result = await client.applySiteKit(projectId, siteId);
+			return {
+				content: [
+					{
+						type: "text",
+						text: formatSiteKitResult(result),
 					},
 				],
 			};
@@ -677,7 +1200,211 @@ export async function handleSiteTool(
 			};
 		}
 
+		case "list_site_forms": {
+			const { projectId, siteId } = ListSiteCollectionsSchema.parse(args);
+			const forms = await client.listSiteForms(projectId, siteId);
+			if (forms.length === 0) {
+				return {
+					content: [
+						{
+							type: "text",
+							text: "This site has no forms yet. A site's first form is created when its intake is first read, so call list_site_forms again once the site is ready, or add one with create_site_form.",
+						},
+					],
+				};
+			}
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Site forms (${forms.length}):\n\n${formatSiteFormList(forms)}\n\nPass a formId to update_site_form or set_site_form_destination. A page renders one with <LeadForm form="slug" />.`,
+					},
+				],
+			};
+		}
+
+		case "create_site_form": {
+			const parsed = CreateSiteFormSchema.parse(args);
+			const { projectId, siteId, ...input } = parsed;
+			const form = await client.createSiteForm(
+				projectId,
+				siteId,
+				siteFormInput(input),
+			);
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Form created:\n\n${formatSiteForm(form)}\n\nsrc/paca-kit/forms.json now lists it and the write is committed, so <LeadForm form="${form.slug}" /> renders it once the site rebuilds. It has no intake yet: call set_site_form_destination to say where submissions go.`,
+					},
+				],
+			};
+		}
+
+		case "update_site_form": {
+			const parsed = UpdateSiteFormSchema.parse(args);
+			const { projectId, siteId, formId, ...input } = parsed;
+			const form = await client.updateSiteForm(
+				projectId,
+				siteId,
+				formId,
+				siteFormInput(input),
+			);
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Form updated:\n\n${formatSiteForm(form)}\n\nThe field list is whatever was just sent — fields left out are gone from the form. forms.json was rewritten and committed with it.`,
+					},
+				],
+			};
+		}
+
+		case "list_site_form_destinations": {
+			const { projectId, siteId } = ListSiteCollectionsSchema.parse(args);
+			const options = await client.listSiteFormDestinations(projectId, siteId);
+			if (options.length === 0) {
+				return {
+					content: [
+						{
+							type: "text",
+							text: "The project has no automations to feed. Point the form at kind 'lead_task' instead — that route creates its own intake — or ask for an automation to be built first.",
+						},
+					],
+				};
+			}
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Automations a form can feed:\n\n${formatSiteFormDestinations(options)}\n\nPass one of these ids as automationId to set_site_form_destination with kind 'automation'; a node is created when the form needs one it does not have yet.`,
+					},
+				],
+			};
+		}
+
+		case "set_site_form_destination": {
+			const parsed = SetSiteFormDestinationSchema.parse(args);
+			const { projectId, siteId, formId, ...input } = parsed;
+			const form = await client.setSiteFormDestination(
+				projectId,
+				siteId,
+				formId,
+				siteFormDestinationInput(input),
+			);
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Destination set:\n\n${formatSiteForm(form)}\n\nThe form's intake is provisioned and forms.json was rewritten and committed. Submissions are live now; the previous credential was revoked.`,
+					},
+				],
+			};
+		}
+
+		case "list_site_pages": {
+			const { projectId, siteId } = ListSitePagesSchema.parse(args);
+			const pages = await client.listSitePages(projectId, siteId);
+			if (pages.length === 0) {
+				return {
+					content: [
+						{
+							type: "text",
+							text: "This site has no pages under src/pages yet. Add the first one with create_site_page (or write a file onto the site kit's layout in the workspace) — internal links should then follow the inventory this tool reads.",
+						},
+					],
+				};
+			}
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Site pages (${pages.length}):\n\n${formatSitePageList(pages)}\n\nLink to these routes only. A new page comes from create_site_page or a file on the site kit's SiteLayout; the site menu lives in the 'site' collection, not in the page.`,
+					},
+				],
+			};
+		}
+
+		case "create_site_page": {
+			const {
+				projectId,
+				siteId,
+				route,
+				title,
+				description,
+				template,
+				addToMenu,
+			} = CreateSitePageSchema.parse(args);
+			const page = await client.createSitePage(projectId, siteId, {
+				route,
+				title,
+				description,
+				template,
+				addToMenu,
+			});
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Page created:\n\n${formatSitePageList([page])}\n\n${page.file} builds on the site kit's SiteLayout${addToMenu ? " and the page is now in the site's menu" : ""}. With a repository linked the write was committed, so auto-deploy republishes; refine the body by editing the file in the workspace.`,
+					},
+				],
+			};
+		}
+
 		default:
 			throw new Error(`Unknown site tool: ${toolName}`);
 	}
+}
+
+/**
+ * Maps the tool's destination arguments onto the API's payload, keeping the
+ * two kinds apart: a lead_task carries the routing and an automation carries
+ * the entry point, and sending the other kind's fields would be ignored by
+ * the server rather than refused.
+ * @param input - The parsed destination arguments
+ * @returns The API's destination body
+ */
+function siteFormDestinationInput(input: {
+	kind: "lead_task" | "automation";
+	leadProjectId?: string | null;
+	tags?: string[];
+	assigneeId?: string | null;
+	automationId?: string | null;
+	nodeId?: string | null;
+}) {
+	return {
+		kind: input.kind,
+		...(input.kind === "lead_task"
+			? {
+					projectId: input.leadProjectId ?? null,
+					tags: input.tags ?? [],
+					assigneeId: input.assigneeId ?? null,
+				}
+			: {
+					automationId: input.automationId ?? null,
+					nodeId: input.nodeId ?? null,
+				}),
+	};
+}
+
+/**
+ * Builds the create/update input the client expects from the tool's arguments.
+ * @param args - The parsed form arguments
+ * @returns The form input
+ */
+function siteFormInput(args: {
+	slug: string;
+	name: string;
+	fields?: any[];
+	submitLabel?: string;
+	successText?: string;
+}) {
+	return {
+		slug: args.slug,
+		name: args.name,
+		fields: args.fields ?? [],
+		submitLabel: args.submitLabel,
+		successText: args.successText,
+	};
 }

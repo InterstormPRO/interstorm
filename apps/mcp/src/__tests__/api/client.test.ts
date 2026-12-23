@@ -822,3 +822,192 @@ describe("InterstormAPIClient – site content", () => {
 		});
 	});
 });
+
+// ---------------------------------------------------------------------------
+// Site named forms
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – site forms", () => {
+	it("lists the site's forms, dropping the webhook credential", async () => {
+		vi.stubGlobal(
+			"fetch",
+			mockFetchOk({
+				items: [
+					{ id: "f1", slug: "main", has_token: true, token: "secret" },
+					{ id: "f2", slug: "demo", has_token: false },
+				],
+			}),
+		);
+		const forms = await makeClient().listSiteForms("proj-1", "s1");
+		const [url] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/sites/s1/forms");
+		expect(forms.map((form) => form.slug)).toEqual(["main", "demo"]);
+		// The fact survives, the secret does not.
+		expect(forms[0]).not.toHaveProperty("token");
+		expect(forms[0].has_token).toBe(true);
+	});
+
+	it("creates a form with the API's json tags", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "f1", slug: "demo" }));
+		await makeClient().createSiteForm("proj-1", "s1", {
+			slug: "demo",
+			name: "Demo request",
+			fields: [
+				{ key: "email", label: "Email", type: "email", required: true },
+				{ key: "budget", label: "Budget", type: "select", options: ["a", "b"] },
+			],
+			submitLabel: "Request",
+		});
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(options.method).toBe("POST");
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/sites/s1/forms");
+		expect(JSON.parse(options.body as string)).toEqual({
+			slug: "demo",
+			name: "Demo request",
+			fields: [
+				{ key: "email", label: "Email", type: "email", required: true },
+				{
+					key: "budget",
+					label: "Budget",
+					type: "select",
+					options: ["a", "b"],
+				},
+			],
+			submit_label: "Request",
+			success_text: "",
+		});
+	});
+
+	it("patches a form and keeps the slug the API checks", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "f1", slug: "demo" }));
+		await makeClient().updateSiteForm("proj-1", "s1", "f1", {
+			slug: "demo",
+			name: "Demo request",
+		});
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(options.method).toBe("PATCH");
+		expect(url).toBe(
+			"http://api.test/api/v1/projects/proj-1/sites/s1/forms/f1",
+		);
+		expect(JSON.parse(options.body as string).slug).toBe("demo");
+	});
+
+	it("sends only a lead_task's routing fields for that kind", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "f1", slug: "main" }));
+		await makeClient().setSiteFormDestination("proj-1", "s1", "f1", {
+			kind: "lead_task",
+			projectId: "p2",
+			tags: ["sales"],
+			assigneeId: "u1",
+		});
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(options.method).toBe("PUT");
+		expect(url).toBe(
+			"http://api.test/api/v1/projects/proj-1/sites/s1/forms/f1/destination",
+		);
+		expect(JSON.parse(options.body as string)).toEqual({
+			kind: "lead_task",
+			project_id: "p2",
+			tags: ["sales"],
+			assignee_id: "u1",
+		});
+	});
+
+	it("lets the service create the node when no automation node is named", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "f1", slug: "main" }));
+		await makeClient().setSiteFormDestination("proj-1", "s1", "f1", {
+			kind: "automation",
+			automationId: "a1",
+		});
+		const [, options] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(JSON.parse(options.body as string)).toEqual({
+			kind: "automation",
+			automation_id: "a1",
+			node_id: null,
+		});
+	});
+
+	it("lists the destination picker's automations", async () => {
+		vi.stubGlobal(
+			"fetch",
+			mockFetchOk({
+				items: [
+					{
+						automation_id: "a1",
+						name: "Onboarding",
+						status: "active",
+						webhook_nodes: [{ node_id: "n1" }],
+					},
+				],
+			}),
+		);
+		const options = await makeClient().listSiteFormDestinations("proj-1", "s1");
+		const [url] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(url).toBe(
+			"http://api.test/api/v1/projects/proj-1/sites/s1/forms/destinations",
+		);
+		expect(options[0].webhook_nodes[0].node_id).toBe("n1");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Site pages (slice 3)
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – site pages", () => {
+	it("lists the route inventory", async () => {
+		vi.stubGlobal(
+			"fetch",
+			mockFetchOk({
+				items: [
+					{
+						route: "/",
+						file: "src/pages/index.astro",
+						kind: "static",
+						locale: "",
+						title: "Home",
+					},
+				],
+			}),
+		);
+		const pages = await makeClient().listSitePages("proj-1", "s1");
+		const [url] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/sites/s1/pages");
+		expect(pages[0].route).toBe("/");
+	});
+
+	it("creates a page with the API's json tags and defaults", async () => {
+		vi.stubGlobal(
+			"fetch",
+			mockFetchOk({ route: "/about", file: "src/pages/about.astro" }),
+		);
+		const page = await makeClient().createSitePage("proj-1", "s1", {
+			route: "about",
+			title: "About us",
+			addToMenu: true,
+		});
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(options.method).toBe("POST");
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/sites/s1/pages");
+		expect(JSON.parse(options.body as string)).toEqual({
+			route: "about",
+			title: "About us",
+			description: "",
+			template: "page",
+			add_to_menu: true,
+		});
+		expect(page.file).toBe("src/pages/about.astro");
+	});
+});

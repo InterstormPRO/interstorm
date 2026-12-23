@@ -531,6 +531,41 @@ export const ApiErrorCode = {
 	// target project (slice H) — 422.
 	LeadAssigneeInvalid: "LEAD_ASSIGNEE_INVALID",
 
+	// Named forms (migration 000152) — see components/projects/sites/
+	// site-leads-panel.tsx and site-api.ts.
+	// A form's name, submit label or success text is past its ceiling — 400.
+	SiteFormInvalid: "SITE_FORM_INVALID",
+	// A slug that is not a bare lowercase word or a dashed pair of them — 400.
+	SiteFormSlugInvalid: "SITE_FORM_SLUG_INVALID",
+	// The site already holds a form under this slug — 409.
+	SiteFormSlugTaken: "SITE_FORM_SLUG_TAKEN",
+	// The requested form does not exist or belongs to another site — 404.
+	SiteFormNotFound: "SITE_FORM_NOT_FOUND",
+	// The site already holds the per-site maximum of forms — 409.
+	SiteFormLimitReached: "SITE_FORM_LIMIT_REACHED",
+	// A field the component could not render or the automation could not read —
+	// 422.
+	SiteFormFieldInvalid: "SITE_FORM_FIELD_INVALID",
+	// A destination the service cannot provision — 400.
+	SiteFormDestinationInvalid: "SITE_FORM_DESTINATION_INVALID",
+	// The chosen automation does not belong to the site's project — 403.
+	SiteFormAutomationForbidden: "SITE_FORM_AUTOMATION_FORBIDDEN",
+	// The chosen node is not an api_trigger of the chosen automation — 422.
+	SiteFormNodeInvalid: "SITE_FORM_NODE_INVALID",
+	// A read that needs an intake the form does not have yet — 409.
+	SiteFormNoDestination: "SITE_FORM_NO_DESTINATION",
+	// The site's primary form cannot be deleted — 409.
+	SiteFormMainProtected: "SITE_FORM_MAIN_PROTECTED",
+
+	// Pages (slice 3) — see components/projects/sites/site-pages-panel.tsx
+	// and site-api.ts.
+	// A route that is not a relative path of bare lowercase segments — 400.
+	SitePageRouteInvalid: "SITE_PAGE_ROUTE_INVALID",
+	// The workspace already answers the route — 409.
+	SitePageExists: "SITE_PAGE_EXISTS",
+	// A title, description or template the new page could not carry — 400.
+	SitePageInvalid: "SITE_PAGE_INVALID",
+
 	// Hosting and domain (slice F) — see components/projects/sites/
 	// site-hosting-panel.tsx and site-api.ts.
 	// The hosting mode is neither 'interstorm' nor 'external'.

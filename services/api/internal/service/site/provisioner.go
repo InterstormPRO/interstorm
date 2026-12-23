@@ -96,6 +96,10 @@ type Provisioner struct {
 	files        siteObjectStore
 	objectBucket string
 
+	// apiOrigin is the instance's public origin, carried into the kit pass so a
+	// scaffolded site's forms.json already points at this deployment's API.
+	apiOrigin string
+
 	envWaitTimeout  time.Duration
 	envPollInterval time.Duration
 }
@@ -141,6 +145,15 @@ func (p *Provisioner) WithEnvWait(timeout, poll time.Duration) *Provisioner {
 func (p *Provisioner) WithSiteFiles(store siteObjectStore, bucket string) *Provisioner {
 	p.files = store
 	p.objectBucket = bucket
+	return p
+}
+
+// WithSiteAPIOrigin wires the instance's public origin. The kit prefixes a
+// relative webhook path with it so a site served from its own server posts to
+// the right place. Optional: unset leaves forms.json on the same-origin
+// relative path, which is right for every site behind the instance gateway.
+func (p *Provisioner) WithSiteAPIOrigin(publicURL string) *Provisioner {
+	p.apiOrigin = normalizeAPIOrigin(publicURL)
 	return p
 }
 
@@ -214,6 +227,17 @@ func (p *Provisioner) Provision(ctx context.Context, site *sitedom.Site) error {
 		if _, err := runBrandingScript(ctx, p.envs, site, env, dir, favicon, fontPlan, fontBytes); err != nil {
 			p.log.Warn("site provisioning: branding not written", "site_id", site.ID, "slug", site.Slug, "error", err)
 		}
+	}
+	// The site kit — written for every new site, not only one that chose an
+	// identity: the header, footer, button and form components, the
+	// stylesheet, the 'site' collection and its wiring land in the workspace
+	// before the initial commit, so the first page the owner or the site's AI
+	// agent writes already has somewhere to live. Best effort like the passes
+	// above; the branding save and POST /kit/apply both retry it. No forms are
+	// passed: a site being scaffolded has none yet, and the Forms panel is where
+	// the first one gets a destination.
+	if _, err := runKitScript(ctx, p.envs, site, env, dir, buildKitInput(site, p.apiOrigin, nil, nil)); err != nil {
+		p.log.Warn("site provisioning: site kit not written", "site_id", site.ID, "slug", site.Slug, "error", err)
 	}
 	if site.RepositoryID != nil {
 		if err := p.commitAndPush(ctx, site, env, dir, message); err != nil {

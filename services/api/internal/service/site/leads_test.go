@@ -35,6 +35,8 @@ type fakeLeadAutomations struct {
 	deactivated  []uuid.UUID
 	tokenCalls   int
 	mintedToken  string
+	// autos is what ListAutomations answers — the destination picker's feed.
+	autos []*automationdom.Automation
 
 	createAutoErr    error
 	addNodeErr       error
@@ -43,6 +45,7 @@ type fakeLeadAutomations struct {
 	deactivateErr    error
 	tokenErr         error
 	listRunsErr      error
+	listAutosErr     error
 	getAutomationErr error
 }
 
@@ -115,6 +118,13 @@ func (f *fakeLeadAutomations) GenerateWebhookToken(_ context.Context, _, _, node
 	return &automationdom.WebhookToken{ID: uuid.New(), NodeID: nodeID}, f.mintedToken, nil
 }
 
+func (f *fakeLeadAutomations) ListAutomations(_ context.Context, _ uuid.UUID, _ *automationdom.Status, _ *string, _ *string, _ int) ([]*automationdom.Automation, bool, error) {
+	if f.listAutosErr != nil {
+		return nil, false, f.listAutosErr
+	}
+	return f.autos, false, nil
+}
+
 func (f *fakeLeadAutomations) ListRuns(_ context.Context, _ uuid.UUID, _ uuid.UUID, _ *string, limit int) ([]*automationdom.Run, bool, error) {
 	if f.listRunsErr != nil {
 		return nil, false, f.listRunsErr
@@ -173,6 +183,17 @@ func firstSiteID(repo *fakeSiteRepo) uuid.UUID {
 		return id
 	}
 	return uuid.Nil
+}
+
+// mainFormOf returns the site's 'main' form — the row the /leads wrappers have
+// served since migration 000152. Nil when nothing has provisioned it yet.
+func mainFormOf(repo *fakeSiteRepo, siteID uuid.UUID) *sitedom.SiteForm {
+	for _, id := range repo.formOrder[siteID] {
+		if form := repo.forms[id]; form.Slug == mainFormSlug {
+			return form
+		}
+	}
+	return nil
 }
 
 // newLeadsService returns a site service over fake repos with the lead
@@ -253,19 +274,27 @@ func TestLeadIntake_ProvisionsOnFirstCall(t *testing.T) {
 		t.Errorf("activations = %d, want 1", auto.activated)
 	}
 
-	// The intake pointers and the sealed token landed on the site row; the
-	// plaintext goes back to this caller only.
-	s := repo.sites[siteID]
-	if s.LeadAutomationID == nil || s.IngestNodeID == nil || s.LeadSealedToken == nil {
-		t.Fatalf("site intake pointers not persisted: %+v", s)
+	// The intake pointers and the sealed token landed on the site's 'main'
+	// form — the row the /leads wrappers read since migration 000152. The
+	// plaintext goes back to this caller only, and the legacy columns on the
+	// site row stay untouched: one source of truth.
+	form := mainFormOf(repo, siteID)
+	if form == nil {
+		t.Fatalf("the site's main form was never created")
 	}
-	if *s.LeadSealedToken != auto.mintedToken {
-		t.Errorf("sealed token = %q, want the raw plaintext (no encryptor = passthrough)", *s.LeadSealedToken)
+	if form.AutomationID == nil || form.NodeID == nil || form.SealedToken == nil {
+		t.Fatalf("form intake pointers not persisted: %+v", form)
 	}
-	if intake.AutomationID != *s.LeadAutomationID || intake.NodeID != *s.IngestNodeID {
+	if *form.SealedToken != auto.mintedToken {
+		t.Errorf("sealed token = %q, want the raw plaintext (no encryptor = passthrough)", *form.SealedToken)
+	}
+	if s := repo.sites[siteID]; s.LeadAutomationID != nil || s.IngestNodeID != nil || s.LeadSealedToken != nil {
+		t.Errorf("the legacy site columns were written: %+v", s)
+	}
+	if intake.AutomationID != *form.AutomationID || intake.NodeID != *form.NodeID {
 		t.Errorf("intake IDs do not match the persisted pointers")
 	}
-	if intake.WebhookPath != leadWebhookPathPrefix+s.IngestNodeID.String() {
+	if intake.WebhookPath != leadWebhookPathPrefix+form.NodeID.String() {
 		t.Errorf("webhook path = %q", intake.WebhookPath)
 	}
 	if intake.Token != auto.mintedToken || !intake.HasToken {
@@ -479,8 +508,12 @@ func TestRegenerateLeadToken_MintsAndPersists(t *testing.T) {
 	if auto.tokenCalls != 2 {
 		t.Errorf("token generations = %d, want 2", auto.tokenCalls)
 	}
-	if *repo.sites[siteID].LeadSealedToken != second {
-		t.Errorf("the sealed token does not match the latest plaintext")
+	form := mainFormOf(repo, siteID)
+	if form == nil || form.SealedToken == nil || *form.SealedToken != second {
+		t.Errorf("the sealed token on the main form does not match the latest plaintext")
+	}
+	if repo.sites[siteID].LeadSealedToken != nil {
+		t.Errorf("the legacy site column was written on regeneration")
 	}
 }
 
@@ -539,8 +572,15 @@ func TestUpdateLeadRouting_SameProjectCarriesTagsAndAssignee(t *testing.T) {
 	if intake.AssigneeID == nil || *intake.AssigneeID != assignee {
 		t.Errorf("intake assignee = %v, want %s", intake.AssigneeID, assignee)
 	}
+	form := mainFormOf(repo, siteID)
+	if form == nil {
+		t.Fatalf("the site's main form is missing")
+	}
+	if form.LeadProjectID != nil {
+		t.Errorf("stored routing project = %s, want nil (the default)", form.LeadProjectID)
+	}
 	if s.LeadProjectID != nil {
-		t.Errorf("stored routing project = %s, want nil (the default)", s.LeadProjectID)
+		t.Errorf("the legacy site routing column was written")
 	}
 	if len(auto.deactivated) != 0 {
 		t.Errorf("deactivations = %d, want none — no prior intake", len(auto.deactivated))
@@ -592,7 +632,7 @@ func TestUpdateLeadRouting_CrossProjectReprovisionsAndDeactivates(t *testing.T) 
 	if _, err := svc.LeadIntake(context.Background(), siteProject, siteID); err != nil {
 		t.Fatalf("first LeadIntake: %v", err)
 	}
-	oldAutomationID := *s.LeadAutomationID
+	oldAutomationID := *mainFormOf(repo, siteID).AutomationID
 
 	intake, err := svc.UpdateLeadRouting(context.Background(), siteProject, siteID, actor, sitedom.SiteLeadRoutingInput{
 		ProjectID: &target,
@@ -603,8 +643,9 @@ func TestUpdateLeadRouting_CrossProjectReprovisionsAndDeactivates(t *testing.T) 
 	if intake.TargetProjectID != target {
 		t.Errorf("target project = %s, want %s", intake.TargetProjectID, target)
 	}
-	if s.LeadProjectID == nil || *s.LeadProjectID != target {
-		t.Errorf("stored routing project = %v, want %s", s.LeadProjectID, target)
+	form := mainFormOf(repo, siteID)
+	if form.LeadProjectID == nil || *form.LeadProjectID != target {
+		t.Errorf("stored routing project = %v, want %s", form.LeadProjectID, target)
 	}
 	// The new automation and its inbox task live in the receiver project.
 	if len(auto.createdAutos) != 2 || auto.createdAutos[1].ProjectID != target {
@@ -618,9 +659,12 @@ func TestUpdateLeadRouting_CrossProjectReprovisionsAndDeactivates(t *testing.T) 
 	if len(auto.deactivated) != 1 || auto.deactivated[0] != oldAutomationID {
 		t.Errorf("deactivations = %v, want the old automation %s", auto.deactivated, oldAutomationID)
 	}
-	// The site row points at the new intake.
-	if s.LeadAutomationID == nil || *s.LeadAutomationID != intake.AutomationID {
-		t.Errorf("site lead automation = %v, want the new intake %s", s.LeadAutomationID, intake.AutomationID)
+	// The form row points at the new intake — the site row is not written.
+	if form.AutomationID == nil || *form.AutomationID != intake.AutomationID {
+		t.Errorf("main form automation = %v, want the new intake %s", form.AutomationID, intake.AutomationID)
+	}
+	if s.LeadAutomationID != nil {
+		t.Errorf("the legacy site column was written on re-routing")
 	}
 }
 
@@ -638,7 +682,7 @@ func TestUpdateLeadRouting_TargetForbidden(t *testing.T) {
 	if !errors.Is(err, sitedom.ErrLeadRoutingTargetForbidden) {
 		t.Fatalf("err = %v, want ErrLeadRoutingTargetForbidden", err)
 	}
-	if s.LeadProjectID != nil {
+	if form := mainFormOf(repo, siteID); form != nil && form.LeadProjectID != nil {
 		t.Errorf("routing was persisted despite the forbidden target")
 	}
 }
@@ -655,7 +699,7 @@ func TestUpdateLeadRouting_AssigneeInvalid(t *testing.T) {
 	if !errors.Is(err, sitedom.ErrLeadAssigneeInvalid) {
 		t.Fatalf("err = %v, want ErrLeadAssigneeInvalid", err)
 	}
-	if s.LeadAssigneeID != nil {
+	if form := mainFormOf(repo, siteID); form != nil && form.LeadAssigneeID != nil {
 		t.Errorf("routing was persisted despite the invalid assignee")
 	}
 }

@@ -1,10 +1,10 @@
 ---
 name: interstorm-sites
-description: Build and restyle an Astro site in Interstorm PRO's Sites section — find an existing site with list_sites, scaffold a starter, duplicate a ready site as a variant, edit its pages and content collections, design something that doesn't look like a template, draw its pictures, then land the change with commit_site. Use when asked to create a landing page, corporate site, blog or portfolio, to find out which sites a project has or what state one is in, to redesign or "make it prettier", to branch a site into a second version, to add a section, form or page to an existing site, to edit a site's CMS content, to serve the site in a second language, or to fix a site whose build broke.
+description: Build and restyle an Astro site in Interstorm PRO's Sites section — find an existing site with list_sites, scaffold a starter, duplicate a ready site as a variant, edit its pages and content collections, design something that doesn't look like a template, draw its pictures, then land the change with commit_site. Use when asked to create a landing page, corporate site, blog or portfolio, to find out which sites a project has or what state one is in, to redesign or "make it prettier", to branch a site into a second version, to add a section, a lead form or a page to an existing site, to edit a site's CMS content, to serve the site in a second language, or to fix a site whose build broke.
 compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are working on an Astro site hosted in Interstorm PRO. A site is an Astro project living in its own static environment, mirrored to a Git repository: **the repository is the source of truth, the workspace is a checkout of it**, and a published version is always a commit. Use Interstorm PRO MCP tools for the site's own actions (`list_sites`, `get_site`, `create_site`, `duplicate_site`, `generate_site_image`, `commit_site`, and the CMS content tools `list_site_collections`, `read_site_entry`, `write_site_entry`) and the environment's file/terminal tools for editing.
+You are working on an Astro site hosted in Interstorm PRO. A site is an Astro project living in its own static environment, mirrored to a Git repository: **the repository is the source of truth, the workspace is a checkout of it**, and a published version is always a commit. Use Interstorm PRO MCP tools for the site's own actions (`list_sites`, `get_site`, `create_site`, `duplicate_site`, `apply_site_kit`, `list_site_pages`, `create_site_page`, `generate_site_image`, `commit_site`, and the CMS content tools `list_site_collections`, `read_site_entry`, `write_site_entry`) and the environment's file/terminal tools for editing.
 
 **Never report a site as live from an edit alone.** An uncommitted workspace publishes as nothing; say which of the three states you left it in — edited, committed, or deployed.
 
@@ -18,6 +18,8 @@ You are working on an Astro site hosted in Interstorm PRO. A site is an Astro pr
 | Pages | `src/pages/` (`.astro` files; `index.astro` is the home page) |
 | Reusable UI | `src/components/` |
 | Layouts | `src/layouts/` |
+| The site kit — the shared chrome | `src/paca-kit/`: `SiteLayout`, `SiteHead`, `SiteHeader`, `SiteFooter`, `Button`, `LeadForm`, `site-kit.css`, `collections.mjs`, `forms.json`. Product-owned — every file opens with a `paca:site-kit` generated line and the next apply rewrites them |
+| The site's identity — name, menu, call to action, contacts, legal line | `src/content/site/site.json`, the single entry of the `site` collection. Yours: seeded once, never rewritten |
 | Content collections (the CMS-editable part) | `src/content/` with the schema in `src/content.config.ts` (or `src/content/config.ts` on older starters) |
 | Pictures | `public/images/` — served at `/images/<file>` |
 | Styles | the starter's global stylesheet imported from the base layout, plus per-component `<style>` blocks |
@@ -27,6 +29,17 @@ A site you did not create in this conversation still has an id you can look up: 
 When the ask is a variant of a site that already exists ("same site, different brand", "a second landing for the other segment"), use `duplicate_site` instead of scaffolding and rebuilding: it copies the workspace files into a new site with its own environment and leaves the original's domain, public address, auto-deploy and lead intake behind. The repository it can push to has to exist first — the user creates and links it, since the product cannot create repositories in the providers.
 
 Read before you write: `package.json` (what the Astro version and scripts actually are), the base layout, one existing page and the content schema. Matching the site's own conventions beats inventing new ones; if the starter already has a color or spacing scale, use it instead of hardcoding.
+
+## The site kit — one chrome, every page
+
+Every site carries a kit. `src/paca-kit/` holds the pieces a page is built from: `SiteLayout` (html, head, body, skip link, header, main, footer), `SiteHead` (title, description, OpenGraph, canonical), `SiteHeader` and `SiteFooter` (both read the `site` entry), `Button` (`variant`, `href`, `form`, `type`), `LeadForm` (`form="slug"`) and `site-kit.css`, which styles them from the brand variables the Branding panel writes. `collections.mjs` contributes the `site` collection, and the kit's wiring into `src/content.config.ts` is a marked block the product owns.
+
+Two rules follow from that, and they are the whole reason the kit exists:
+
+- **A new page starts from `SiteLayout`, never from a bare `<html>`.** Import it at the right depth, pass `title` and `description`, and put the page's sections in its default slot. The header, the footer, the meta and the stylesheet then come with it, so a site's pages stop looking like a bazaar of unrelated layouts.
+- **Do not hand-edit what the kit owns.** `src/paca-kit/*`, the `paca:site-kit` block and the `paca:head` block are rewritten on the next apply — a change there is lost, and a hand-written component also stops the tree from reading as installed. Colors, fonts, the theme switch and the favicon belong to the Branding panel; the menu, the call to action, the contacts, the socials and the legal line belong to `src/content/site/site.json`, which is the owner's file and is never rewritten.
+
+When a site's chrome is missing, stale or hand-modified, call `apply_site_kit`. It is idempotent and safe at any time: product-owned files are rewritten, `src/content/site/site.json` and the site's own pages are left alone, and the write is committed to the linked repository. Its answer says whether the kit is in the tree, how many files this pass changed (0 on a re-apply that found the kit in place) and how many lead forms `forms.json` holds. A site that is not `ready` answers `not-ready` — its provisioner installs the kit before the initial commit, so wait for `ready` instead of retrying.
 
 ## Step 2 — Fix the brief in one sentence
 
@@ -64,7 +77,29 @@ Anything the owner will want to change without you — page copy, plans, posts, 
 
 `list_site_collections` is that check, in the site's own words: the collections it has, the fields each one's real schema requires, and the entry files present. `read_site_entry` reads one entry's data, `write_site_entry` creates or updates one — the schema is validated inside the site's environment before anything is written, and with a repository linked the save is committed and pushed, which is what auto-deploy republishes from. Prefer them over hand-editing files under `src/content/`: a refused save quotes the field instead of leaving a file the build chokes on. One limit — these tools carry the entry's **data**, not a markdown file's body: a save leaves the prose exactly as the file has it, so write or rewrite an article's text with the workspace file tools and use the entry tools for its frontmatter. `CONTENT_ENTRY_INVALID` means the schema said no: fix the field, do not retry the same payload.
 
-A lead-capture form posts to the site's lead intake webhook (its URL and token come from the site's **Leads** panel — ask the user for them; a token cannot be read through the tools). Keep the form fields to the minimum the request needs and let the site's own honeypot/timing settings be as configured.
+A lead-capture form is a kit component, not markup you write: `<LeadForm form="slug" />` renders the fields, the honeypot, the timing check and the submit button from `src/paca-kit/forms.json`, and `<Button form="slug">` jumps to it and focuses its first input. The server writes that file, so the webhook url and its token never pass through your hands — **never print a token, never hardcode a `fetch` to the intake in a page, never copy the url out of `forms.json`**. Keep the fields to the minimum the request needs.
+
+## Forms — one form per ask, never one per page
+
+Check before you write: `list_site_forms` answers the site's forms with the slug each is rendered under, the fields it collects and where its submissions go. A slug that is not in that list has nothing behind it, so `<LeadForm form="…">` would render nothing — that is the whole reason to read it first. Every site carries a `main` form (the one the lead routes serve); the rest are the owner's.
+
+When the ask needs a form that does not exist, create it — do not describe one in prose and do not hand-write a `<form>`:
+
+1. `create_site_form` with a URL-safe `slug` (lowercase letters, digits, single dashes — it never changes, because pages and `forms.json` name it), a name, the fields the request needs (`text`, `email`, `tel`, `textarea`, `select` with its options, `checkbox`; at most 12, each keyed with a bare lowercase identifier — that key is both the input's name and the automation's `{{event.<key>}}`), plus the submit label and the success message. `update_site_form` changes the copy or the fields later; `fields` replaces the whole list, so send every field you want to keep.
+2. `set_site_form_destination` to say where submissions go: `lead_task` for a task routed to a project with tags and a default assignee (the intake automation and its inbox task are created for the form), or `automation` to feed one of the project's automations — read `list_site_form_destinations` for the ids and the webhook nodes they already expose, and leave `nodeId` unset to let the service create the node the form needs. A form with no destination collects nothing, so this step is not optional.
+
+Every write also rewrites `src/paca-kit/forms.json` and commits it, so the component finds the form on the site's next build — no file editing on your side, and no credential in the conversation. `slug` is immutable: renaming a form means creating another one and moving the page's `<LeadForm>`/`<Button>` to it.
+
+## Pages and internal linking
+
+Read the inventory before you add or link a page: `list_site_pages` answers every file under `src/pages` with the route it answers at, the title and description read from the file itself, its kind (`static`, `dynamic` behind a parameter segment, `collection`-driven) and its language when the route carries one. It is read live inside the environment, so a page written by hand or in an earlier run is there without a sync step.
+
+`create_site_page` lands one page at a time: a lowercase `route` (about, blog/post), a `title`, an optional meta `description`, and one of three templates — page for a plain body, landing with a call-to-action button, contacts with `<LeadForm form="main" />` inline. The file is written onto the kit's `SiteLayout`, so it carries the site's chrome from the first build. A route the workspace already answers is refused (`SITE_PAGE_EXISTS`) rather than overwritten — re-read the inventory instead of forcing it. `addToMenu` asks the product to append the page to the `site` collection's menu, so the chrome stays in one place.
+
+- A page you write yourself in the workspace starts from `SiteLayout` too — that is what makes it look like the rest of the site.
+- Link only to routes the inventory has. Step 7 fails a build review on exactly this: no page linking a route that isn't there.
+- The menu lives in the `site` collection — `addToMenu` or an edit of `src/content/site/site.json` — not in chrome a page hardcodes.
+- Across languages, link the way Step 6 says: locale-aware helpers (`getRelativeLocaleUrl`) rather than a raw `/about`.
 
 ## Step 6 — Several languages on one site
 
@@ -97,6 +132,8 @@ Report back: what the visitor now sees, which files/collections you touched, the
 
 ## Tool reference
 
-**Sites:** `list_sites` (find a site and its id; narrow it by the search text or by status) · `get_site` (one site's state: status, the error reason, repository, environment, domain, languages) · `create_site` (starter, slug, optional `repositoryId`) · `duplicate_site` (name, slug, optional `repositoryId`; copies a provisioned site's files, not its domain or lead intake) · `generate_site_image` (prompt, name, size → library url) · `commit_site` (message; pushes and triggers auto-deploy)
+**Sites:** `list_sites` (find a site and its id; narrow it by the search text or by status) · `get_site` (one site's state: status, the error reason, repository, environment, domain, languages, brand colors and typography) · `create_site` (starter, slug, optional `repositoryId`) · `duplicate_site` (name, slug, optional `repositoryId`; copies a provisioned site's files, not its domain or lead intake) · `apply_site_kit` (install or refresh the shared chrome in src/paca-kit; idempotent, answers whether it is installed, how many files this pass changed and how many lead forms it wrote) · `generate_site_image` (prompt, name, size → library url) · `commit_site` (message; pushes and triggers auto-deploy)
 **Site content (the CMS):** `list_site_collections` (collections, the schema each really enforces, the entries it holds) · `read_site_entry` (one entry's data) · `write_site_entry` (create or update an entry's data; schema-validated, auto-committed, a markdown body left untouched)
+**Site forms (the intake):** `list_site_forms` (the site's forms with the slug each renders under, its fields and its destination) · `create_site_form` (immutable slug, name, up to 12 fields, submit label, success message) · `update_site_form` (name, fields, copy — the slug stays and the field list is replaced whole) · `list_site_form_destinations` (the project's automations and their webhook nodes) · `set_site_form_destination` (a routed lead task with project, tags and assignee, or one of those automations, whose webhook node is created when the form needs one)
+**Site pages (the routes):** `list_site_pages` (every file under src/pages with the route it answers at, its title, kind and language — read live in the environment, so hand-written pages are there too) · `create_site_page` (lowercase route, title, optional description, templates page/landing/contacts, optional addToMenu that keeps the menu in the site collection; lands the file on the kit's SiteLayout and refuses a route that exists)
 **Around a site:** `list_repositories` · environment file and terminal tools (read, edit, `npm run build`)

@@ -905,6 +905,36 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusNotFound, apierr.CodeSiteAIDocumentNotFound
 	case errors.Is(err, sitedom.ErrSiteAIDocumentStoreUnavailable):
 		return http.StatusServiceUnavailable, apierr.CodeSiteAIDocumentStoreUnavailable
+	// --- Site named forms (migration 000152) -----------------------------------
+	case errors.Is(err, sitedom.ErrSiteFormNotFound):
+		return http.StatusNotFound, apierr.CodeSiteFormNotFound
+	case errors.Is(err, sitedom.ErrSiteFormSlugInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteFormSlugInvalid
+	case errors.Is(err, sitedom.ErrSiteFormInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteFormInvalid
+	case errors.Is(err, sitedom.ErrSiteFormFieldInvalid):
+		return http.StatusUnprocessableEntity, apierr.CodeSiteFormFieldInvalid
+	case errors.Is(err, sitedom.ErrSiteFormSlugTaken):
+		return http.StatusConflict, apierr.CodeSiteFormSlugTaken
+	case errors.Is(err, sitedom.ErrSiteFormLimitReached):
+		return http.StatusConflict, apierr.CodeSiteFormLimitReached
+	case errors.Is(err, sitedom.ErrSiteFormMainProtected):
+		return http.StatusConflict, apierr.CodeSiteFormMainProtected
+	case errors.Is(err, sitedom.ErrSiteFormNoDestination):
+		return http.StatusConflict, apierr.CodeSiteFormNoDestination
+	case errors.Is(err, sitedom.ErrSiteFormDestinationInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteFormDestinationInvalid
+	case errors.Is(err, sitedom.ErrSiteFormAutomationForbidden):
+		return http.StatusForbidden, apierr.CodeSiteFormAutomationForbidden
+	case errors.Is(err, sitedom.ErrSiteFormNodeInvalid):
+		return http.StatusUnprocessableEntity, apierr.CodeSiteFormNodeInvalid
+	// --- Site pages (slice 3) --------------------------------------------------
+	case errors.Is(err, sitedom.ErrSitePageRouteInvalid):
+		return http.StatusBadRequest, apierr.CodeSitePageRouteInvalid
+	case errors.Is(err, sitedom.ErrSitePageExists):
+		return http.StatusConflict, apierr.CodeSitePageExists
+	case errors.Is(err, sitedom.ErrSitePageInvalid):
+		return http.StatusBadRequest, apierr.CodeSitePageInvalid
 	// --- Automation errors -----------------------------------------------------
 	case errors.Is(err, automationdom.ErrNotFound):
 		return http.StatusNotFound, apierr.CodeAutomationNotFound

@@ -175,8 +175,20 @@ func (s *Service) applySiteBranding(ctx context.Context, projectID, siteID uuid.
 	if _, err := runBrandingScript(ctx, s.contentEnv, site, env, dir, favicon, plan, fontBytes); err != nil {
 		return err
 	}
+	// The kit follows the branding in the same call: its stylesheet reads the
+	// brand tokens this pass just wrote, and forms.json carries the site's forms,
+	// so an identity save is also the moment the shared chrome is refreshed. Its
+	// failure is reported like a branding failure — the row is already saved
+	// either way — and a re-apply is one POST away.
+	kitInput, err := s.kitInputFor(ctx, site)
+	if err != nil {
+		return err
+	}
+	if _, err := runKitScript(ctx, s.contentEnv, site, env, dir, kitInput); err != nil {
+		return err
+	}
 	if site.RepositoryID != nil {
-		if _, err := s.autoCommitContent(ctx, site, env, dir, "branding: apply site branding"); err != nil {
+		if _, err := s.autoCommitContent(ctx, site, env, dir, "branding: apply site branding and kit"); err != nil {
 			return err
 		}
 	}

@@ -181,14 +181,19 @@ func TestProvision_ScaffoldsAndPushes(t *testing.T) {
 	if site.Status != sitedom.StatusReady {
 		t.Fatalf("status = %q, want ready", site.Status)
 	}
-	if len(envs.execs) != 2 {
-		t.Fatalf("expected scaffold + push execs, got %d", len(envs.execs))
+	if len(envs.execs) != 3 {
+		t.Fatalf("expected scaffold + kit + push execs, got %d", len(envs.execs))
 	}
 	if !strings.Contains(envs.execs[0][2], "npm create astro@latest") || !strings.Contains(envs.execs[0][2], "minimal") {
 		t.Fatalf("scaffold command = %q", envs.execs[0][2])
 	}
-	if !strings.Contains(envs.execs[1][2], "git push") {
-		t.Fatalf("push command = %q", envs.execs[1][2])
+	// The site kit is written between the scaffold and the initial commit, so
+	// the workspace's first history entry already carries the shared layout.
+	if !strings.Contains(envs.execs[1][2], "node "+contentScriptsDir+"/kit.mjs") {
+		t.Fatalf("kit command = %q", envs.execs[1][2])
+	}
+	if !strings.Contains(envs.execs[2][2], "git push") {
+		t.Fatalf("push command = %q", envs.execs[2][2])
 	}
 	// The workspace is registered as the environment's folder so chat
 	// sessions ("Edit with AI") can attach to it.
@@ -200,11 +205,12 @@ func TestProvision_ScaffoldsAndPushes(t *testing.T) {
 	if minter.mints != 1 || minter.lastIn.Access != gitprovider.AccessWrite || minter.lastIn.ProjectID == nil || *minter.lastIn.ProjectID != site.ProjectID {
 		t.Fatalf("mint = %+v", minter.lastIn)
 	}
-	if !strings.Contains(envs.execs[1][2], "git remote set-url origin 'https://git.example/acme/landing'") {
-		t.Fatalf("credential not scrubbed from the remote: %q", envs.execs[1][2])
+	pushExec := envs.execs[2][2]
+	if !strings.Contains(pushExec, "git remote set-url origin 'https://git.example/acme/landing'") {
+		t.Fatalf("credential not scrubbed from the remote: %q", pushExec)
 	}
 	// The secret travels percent-encoded inside the auth URL, never raw.
-	if strings.Contains(envs.execs[1][2], "tok@/en") {
+	if strings.Contains(pushExec, "tok@/en") {
 		t.Fatal("raw secret leaked into the command")
 	}
 }
@@ -253,7 +259,9 @@ func TestProvision_WithoutRepository_SkipsPush(t *testing.T) {
 	if site.Status != sitedom.StatusReady {
 		t.Fatalf("status = %q, want ready", site.Status)
 	}
-	if len(envs.execs) != 1 || minter.mints != 0 {
+	// Scaffold + kit: a site with no repository still gets its kit, it just
+	// never travels anywhere.
+	if len(envs.execs) != 2 || minter.mints != 0 {
 		t.Fatalf("execs = %d, mints = %d — a site without a repository must not push", len(envs.execs), minter.mints)
 	}
 }
@@ -355,9 +363,11 @@ func TestProvision_Duplicate_CopiesWorkspaceInsteadOfScaffolding(t *testing.T) {
 	if site.Status != sitedom.StatusReady {
 		t.Fatalf("status = %q, want ready", site.Status)
 	}
-	// archive + unpack + npm install: the bytes themselves travel as one upload.
-	if len(envs.execs) != 3 {
-		t.Fatalf("expected 3 execs, got %d: %v", len(envs.execs), joinExecs(envs.execs))
+	// archive + unpack + npm install + kit: the bytes themselves travel as one
+	// upload. A duplicate carries the source's kit files, then gets the kit pass
+	// again so a source scaffolded before the kit existed is brought up to date.
+	if len(envs.execs) != 4 {
+		t.Fatalf("expected 4 execs, got %d: %v", len(envs.execs), joinExecs(envs.execs))
 	}
 	if len(envs.copies) != 1 {
 		t.Fatalf("uploads = %d, want 1", len(envs.copies))

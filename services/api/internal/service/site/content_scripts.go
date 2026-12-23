@@ -1476,8 +1476,13 @@ function walkFiles(root, out) {
   if (!fs.existsSync(root)) return out;
   for (const ent of fs.readdirSync(root, { withFileTypes: true })) {
     const full = path.join(root, ent.name);
-    if (ent.isDirectory()) walkFiles(full, out);
-    else if (ent.isFile() && (ent.name.endsWith('.astro') || ent.name.endsWith('.html'))) out.push(full);
+    if (ent.isDirectory()) {
+      // The kit's components dress their own head (SiteHead reads public/ at
+      // build time), so injecting here would duplicate the links and be wiped
+      // by the next kit re-apply.
+      if (path.relative(dir, full) === path.join('src', 'paca-kit')) continue;
+      walkFiles(full, out);
+    } else if (ent.isFile() && (ent.name.endsWith('.astro') || ent.name.endsWith('.html'))) out.push(full);
   }
   return out;
 }
@@ -1517,6 +1522,699 @@ for (const file of walkFiles(path.join(dir, 'src'), [])) {
 }
 
 console.log(JSON.stringify({ ok: true, css: cssState, theme: themeState, favicon: faviconState, fonts: fontState, patched, skipped }));
+`
+
+// -------------------------------------------------------------------------
+// The site kit — the chrome every site shares, so a site built by hand, by the
+// import pass or by the agent reads as one product instead of a bazaar:
+// src/paca-kit/ holds the layout, head, header, footer, button and lead-form
+// components, the `site` collection that feeds them (menu, CTA, contacts,
+// socials, legal line) and the generated forms.json the lead form reads at
+// build time. The script owns every file it writes, so a re-apply updates the
+// components and leaves the owner alone: src/content/site/site.json, the
+// content entries and the site's own pages are never rewritten.
+//
+// The wiring is the delicate half. The collection has to reach the site's own
+// content config — a file the starter, the owner or an agent wrote — so the
+// import travels in a marker block exactly like the i18n line does, and the
+// spread into `export const collections` is guarded by the spread itself: a
+// config that already carries it is left byte for byte alone. A site with no
+// config at all gets the bootstrap template the dump would have written
+// (passed in by the service, so the kit never costs a site its posts
+// collection), and the whole pass degrades to a report rather than a failure —
+// a site whose config the script cannot read still gets its components.
+// -------------------------------------------------------------------------
+
+const kitScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const FAIL = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+const dir = process.cwd();
+const MARK = 'paca:site-kit';
+const KIT = 'src/paca-kit';
+const SITE_BASE = 'src/content/site';
+const SPREAD = '...pacaCollections';
+const BEGIN = '/* ' + MARK + ' begin */';
+const END = '/* ' + MARK + ' end */';
+const CONFIG_CANDIDATES = [
+  'src/content.config.ts',
+  'src/content.config.mjs',
+  'src/content.config.js',
+  'content.config.ts',
+  'content.config.mjs',
+  'content.config.js',
+  'src/content/config.ts',
+  'src/content/config.js',
+];
+
+let input;
+try {
+  input = JSON.parse(Buffer.from(process.argv[2] || '', 'base64').toString('utf8'));
+} catch {
+  FAIL('bad-input');
+}
+if (!input || typeof input !== 'object') FAIL('bad-input');
+
+function text(v, fallback) {
+  return typeof v === 'string' && v.trim() ? v.trim() : fallback;
+}
+
+const siteName = text(input.siteName, 'Site');
+const locale = typeof input.defaultLocale === 'string' ? input.defaultLocale.toLowerCase() : '';
+const apiOrigin = typeof input.apiOrigin === 'string' ? input.apiOrigin.replace(/\/+$/, '') : '';
+const bootstrap = typeof input.bootstrapConfig === 'string' ? input.bootstrapConfig : '';
+
+// The chrome's own words. They only ever show where the owner left the setting
+// empty — a form carries its submit label and success text of its own.
+const L = locale.indexOf('ru') === 0
+  ? { skip: 'Перейти к содержимому', home: 'Главная', send: 'Отправить', sending: 'Отправляем…',
+      success: 'Спасибо! Мы свяжемся с вами.', error: 'Не получилось отправить. Попробуйте ещё раз.' }
+  : { skip: 'Skip to content', home: 'Home', send: 'Send', sending: 'Sending…',
+      success: 'Thank you! We will get back to you.', error: 'Could not send that. Please try again.' };
+
+// --- the form definitions <LeadForm> renders ---
+// Every shape is re-checked here: forms.json lands in the site build, and a
+// malformed entry would surface as an Astro error the owner cannot read.
+const FIELD_TYPES = { text: 1, email: 1, tel: 1, url: 1, number: 1, date: 1, textarea: 1, select: 1, checkbox: 1 };
+const KEY_RE = /^[a-zA-Z][a-zA-Z0-9_-]{0,40}$/;
+const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
+function cleanField(f) {
+  if (!f || typeof f !== 'object' || typeof f.key !== 'string' || !KEY_RE.test(f.key)) return null;
+  const type = FIELD_TYPES[f.type] ? f.type : 'text';
+  const out = { key: f.key, label: text(f.label, f.key), type: type, required: f.required === true };
+  const ph = text(f.placeholder, '');
+  if (ph) out.placeholder = ph;
+  if (type === 'select') {
+    const opts = (Array.isArray(f.options) ? f.options : [])
+      .filter(function (o) { return typeof o === 'string' && o.trim(); })
+      .map(function (o) { return o.trim(); });
+    if (opts.length) out.options = opts;
+  }
+  return out;
+}
+
+function cleanForm(f) {
+  if (!f || typeof f !== 'object') return null;
+  if (typeof f.slug !== 'string' || !SLUG_RE.test(f.slug)) return null;
+  let webhook = text(f.webhook, '');
+  if (!webhook) return null;
+  if (webhook.charAt(0) === '/') {
+    // A relative path is the same-origin shape (the site behind the instance
+    // gateway). The API origin turns it absolute for a site served from its own
+    // server, where the page origin is not the API origin.
+    if (apiOrigin) webhook = apiOrigin + webhook;
+  } else if (!/^https?:\/\//.test(webhook)) {
+    return null;
+  }
+  const fields = (Array.isArray(f.fields) ? f.fields : []).map(cleanField).filter(Boolean);
+  if (!fields.length) return null;
+  return {
+    slug: f.slug,
+    name: text(f.name, f.slug),
+    webhook: webhook,
+    token: text(f.token, ''),
+    submitLabel: text(f.submitLabel, ''),
+    successText: text(f.successText, ''),
+    fields: fields,
+  };
+}
+const forms = (Array.isArray(input.forms) ? input.forms : []).map(cleanForm).filter(Boolean);
+
+// --- 1. the components, the collection and the stylesheet ---
+const GEN = '// ' + MARK + ' - generated by Interstorm PRO, do not edit by hand.';
+const GEN_CSS = '/* ' + MARK + ' - generated by Interstorm PRO, do not edit by hand. */';
+
+// What a product-owned file starts with — one of the two generated lines,
+// behind the frontmatter fence where the file is a component. Reading them
+// back is how the kit knows the chrome is already in this tree: a component
+// the owner or the agent rewrote by hand is not counted as installed, while a
+// re-apply that changed no byte still answers that the kit is in place.
+const OWNED = [GEN, GEN_CSS, '---\n' + GEN];
+const isOwned = (text) => OWNED.some((head) => text.startsWith(head));
+
+const collectionsMjs = [
+  GEN,
+  '// The site settings the chrome reads live in src/content/site/site.json,',
+  '// which the CMS edits and the owner owns; this file only describes them.',
+  "import { defineCollection, z } from 'astro:content';",
+  "import { glob } from 'astro/loaders';",
+  '',
+  'const menuItem = z.object({',
+  "  label: z.string().describe('Menu item text'),",
+  "  href: z.string().describe('Relative path, e.g. /pricing'),",
+  '});',
+  '',
+  'const siteCollection = defineCollection({',
+  "  loader: glob({ pattern: '**/*.json', base: './src/content/site' }),",
+  '  schema: z.object({',
+  "    name: z.string().describe('Site name: the header brand and the title suffix'),",
+  "    description: z.string().optional().describe('Default meta description'),",
+  "    logo: z.string().optional().describe('Logo image url, e.g. /images/logo.svg'),",
+  "    home: z.string().optional().describe('Where the brand link points (default /)'),",
+  "    menu: z.array(menuItem).optional().describe('Header navigation items, in order'),",
+  '    cta: z.object({',
+  "      label: z.string().describe('Button text'),",
+  "      href: z.string().optional().describe('Link target'),",
+  "      form: z.string().optional().describe('Lead form slug the button scrolls to'),",
+  "    }).optional().describe('Header call-to-action button'),",
+  '    contacts: z.object({',
+  "      email: z.string().optional().describe('Email shown in the footer'),",
+  "      phone: z.string().optional().describe('Phone shown in the footer'),",
+  "      address: z.string().optional().describe('Postal address shown in the footer'),",
+  "    }).optional().describe('Footer contacts'),",
+  '    socials: z.array(z.object({',
+  "      label: z.string().describe('Network name, e.g. Telegram'),",
+  "      href: z.string().describe('Profile url'),",
+  "    })).optional().describe('Footer social links'),",
+  "    legal: z.string().optional().describe('Legal line: company name, VAT id, terms'),",
+  "    ogImage: z.string().optional().describe('Default Open Graph image url'),",
+  '  }),',
+  '});',
+  '',
+  'export const pacaCollections = { site: siteCollection };',
+  '',
+].join('\n');
+
+// The kit module is plain JS; this declaration is what lets a TypeScript
+// content config import it without astro check hunting for types that are not
+// there.
+const collectionsDts = [
+  GEN,
+  'export declare const pacaCollections: Record<string, unknown>;',
+  '',
+].join('\n');
+
+// Every rule reads the brand tokens the Branding panel writes into
+// public/paca-brand.css; nothing here hardcodes a color or a font, and the
+// fallbacks only matter on a site with no branding saved yet.
+const kitCss = [
+  GEN_CSS,
+  ':root { --paca-kit-w: 1120px; --paca-kit-line: rgba(128, 128, 128, 0.22); }',
+  'body.paca-shell {',
+  '  margin: 0; min-height: 100vh; display: flex; flex-direction: column;',
+  '  background: var(--paca-bg, #ffffff); color: var(--paca-text, #18181b);',
+  "  font-family: var(--paca-font-body, system-ui, -apple-system, 'Segoe UI', sans-serif);",
+  '  line-height: 1.6; -webkit-text-size-adjust: 100%;',
+  '}',
+  'body.paca-shell h1, body.paca-shell h2, body.paca-shell h3, body.paca-shell h4, body.paca-shell h5 {',
+  '  font-family: var(--paca-font-headings, inherit); line-height: 1.2; margin: 0 0 0.5em;',
+  '}',
+  'body.paca-shell a { color: var(--paca-brand, #2563eb); }',
+  'body.paca-shell code, body.paca-shell pre { font-family: var(--paca-font-mono, monospace); }',
+  '.paca-skip {',
+  '  position: absolute; left: -9999px; top: 0; z-index: 20;',
+  '  padding: 10px 14px; border-radius: 8px; text-decoration: none;',
+  '  background: var(--paca-surface, #f5f5f7); color: var(--paca-text, #18181b);',
+  '}',
+  '.paca-skip:focus { left: 12px; top: 12px; }',
+  '.paca-header { border-bottom: 1px solid var(--paca-kit-line); background: var(--paca-bg, #ffffff); }',
+  '.paca-header__inner, .paca-footer__inner, .paca-main {',
+  '  width: 100%; max-width: var(--paca-kit-w); margin: 0 auto; padding: 0 20px; box-sizing: border-box;',
+  '}',
+  '.paca-header__inner { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; min-height: 68px; }',
+  '.paca-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; color: inherit; text-decoration: none; }',
+  '.paca-brand__logo { width: 34px; height: 34px; object-fit: contain; }',
+  '.paca-nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-left: auto; }',
+  '.paca-nav a { color: inherit; text-decoration: none; font-size: 15px; padding: 6px 0; border-bottom: 2px solid transparent; }',
+  '.paca-nav a:hover { border-bottom-color: var(--paca-brand, #2563eb); }',
+  '.paca-main { flex: 1 0 auto; padding: 40px 20px 72px; }',
+  '.paca-footer { border-top: 1px solid var(--paca-kit-line); background: var(--paca-surface, #f5f5f7); padding: 32px 0; margin-top: 48px; }',
+  '.paca-footer__inner { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: space-between; }',
+  '.paca-footer__contacts { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }',
+  '.paca-footer__contacts a { color: inherit; text-decoration: none; }',
+  '.paca-footer__contacts a:hover { text-decoration: underline; }',
+  '.paca-footer__socials { display: flex; flex-wrap: wrap; gap: 14px; font-size: 15px; }',
+  '.paca-footer__socials a { color: inherit; text-decoration: none; }',
+  '.paca-footer__socials a:hover { text-decoration: underline; }',
+  '.paca-footer__legal { width: 100%; font-size: 13px; opacity: 0.72; }',
+  '.paca-btn {',
+  '  display: inline-flex; align-items: center; justify-content: center; gap: 8px;',
+  '  border-radius: 10px; border: 1px solid transparent; cursor: pointer;',
+  '  font-weight: 600; font-size: 15px; line-height: 1.2; padding: 11px 18px;',
+  '  text-decoration: none; font-family: inherit;',
+  '  transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;',
+  '}',
+  '.paca-btn--sm { padding: 8px 13px; font-size: 14px; border-radius: 8px; }',
+  '.paca-btn--lg { padding: 14px 24px; font-size: 16px; border-radius: 12px; }',
+  '.paca-btn--primary { background: var(--paca-brand, #2563eb); color: var(--paca-bg, #ffffff); }',
+  '.paca-btn--secondary { background: transparent; color: var(--paca-brand, #2563eb); border-color: var(--paca-brand, #2563eb); }',
+  '.paca-btn--ghost { background: transparent; color: var(--paca-text, #18181b); }',
+  '.paca-btn:hover { transform: translateY(-1px); }',
+  '.paca-btn:disabled { opacity: 0.6; cursor: progress; transform: none; }',
+  '.paca-btn:focus-visible, .paca-nav a:focus-visible, .paca-form input:focus-visible,',
+  '.paca-form select:focus-visible, .paca-form textarea:focus-visible {',
+  '  outline: 2px solid var(--paca-brand, #2563eb); outline-offset: 2px;',
+  '}',
+  '.paca-form__title { margin: 0 0 14px; }',
+  '.paca-form { display: grid; gap: 14px; max-width: 560px; }',
+  '.paca-field { display: flex; flex-direction: column; gap: 6px; }',
+  '.paca-field > label { font-size: 14px; font-weight: 600; }',
+  '.paca-req { color: var(--paca-brand, #2563eb); }',
+  '.paca-field input, .paca-field select, .paca-field textarea {',
+  '  font: inherit; color: inherit; padding: 11px 13px; border-radius: 10px;',
+  '  border: 1px solid var(--paca-kit-line); background: var(--paca-bg, #ffffff);',
+  '  width: 100%; box-sizing: border-box;',
+  '}',
+  '.paca-check { display: inline-flex; align-items: flex-start; gap: 9px; font-size: 15px; }',
+  '.paca-check input { width: auto; margin: 4px 0 0; padding: 0; }',
+  '.paca-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }',
+  '.paca-form__actions { display: flex; align-items: center; gap: 12px; }',
+  '.paca-form__status { margin: 0; font-size: 15px; }',
+  '@media (max-width: 640px) {',
+  '  .paca-header__inner { padding: 12px 16px; }',
+  '  .paca-nav { margin-left: 0; width: 100%; gap: 14px; }',
+  '  .paca-main { padding: 24px 16px 56px; }',
+  '}',
+  '',
+].join('\n');
+
+// The meta half of the head. The brand stylesheet, the theme script and the
+// favicon are injected by the branding pass into the same head (the paca:head
+// block), so this component never repeats them.
+const headAstro = [
+  '---',
+  GEN,
+  '// The branding pass writes these three into the site public directory.',
+  '// Reading them at build time is what lets a page built on SiteLayout carry',
+  '// the site identity on its own: no dependence on a head injection the next',
+  '// kit re-apply would wipe, and no link left pointing at a removed file.',
+  "import { existsSync, readdirSync } from 'node:fs';",
+  '',
+  "const PUBLIC = process.cwd() + '/public';",
+  "function publicFile(prefix) {",
+  "  try {",
+  "    const hit = readdirSync(PUBLIC).find(function (n) { return n.indexOf(prefix) === 0; });",
+  "    return hit ? '/' + hit : '';",
+  "  } catch (e) { return ''; }",
+  "}",
+  '',
+  "const brandCss = existsSync(PUBLIC + '/paca-brand.css') ? '/paca-brand.css' : '';",
+  "const themeJs = existsSync(PUBLIC + '/paca-theme.js') ? '/paca-theme.js' : '';",
+  "const iconHref = publicFile('paca-favicon');",
+  '',
+  "const { title = '', description = '', ogImage = '', siteName = '', canonical = '' } = Astro.props;",
+  "const full = title ? (siteName && title !== siteName ? title + ' — ' + siteName : title) : siteName;",
+  "const pageUrl = canonical || (Astro.url ? Astro.url.href : '');",
+  '---',
+  '<title>{full}</title>',
+  '{description && <meta name="description" content={description} />}',
+  '{pageUrl && <link rel="canonical" href={pageUrl} />}',
+  '<meta property="og:title" content={full} />',
+  '{description && <meta property="og:description" content={description} />}',
+  '{pageUrl && <meta property="og:url" content={pageUrl} />}',
+  '<meta property="og:type" content="website" />',
+  '{ogImage && <meta property="og:image" content={ogImage} />}',
+  '<meta name="twitter:card" content="summary_large_image" />',
+  '{ogImage && <meta name="twitter:image" content={ogImage} />}',
+  '{iconHref && <link rel="icon" href={iconHref} />}',
+  '{brandCss && <link rel="stylesheet" href={brandCss} />}',
+  '{themeJs && <script src={themeJs} defer></script>}',
+  '',
+].join('\n');
+
+const layoutAstro = [
+  '---',
+  GEN,
+  '// The shared chrome: <Layout title="..."> renders the header, the page and',
+  '// the footer from the site settings collection, and the head carries the',
+  '// brand tokens the Branding panel writes. New pages start here; existing',
+  '// pages keep their own layout.',
+  "import { getCollection } from 'astro:content';",
+  "import SiteHead from './SiteHead.astro';",
+  "import SiteHeader from './SiteHeader.astro';",
+  "import SiteFooter from './SiteFooter.astro';",
+  "import './site-kit.css';",
+  '',
+  "// Written with the site's default language known; a page rendered in",
+  '// another locale still passes lang={...}.',
+  'const DEFAULT_LOCALE = ' + JSON.stringify(locale || 'en') + ';',
+  '',
+  "// The settings collection belongs to the kit, but a site whose content",
+  '// config predates the wiring has none — read it defensively and let the',
+  '// defaults carry the page.',
+  'let site = {};',
+  'try {',
+  "  const entries = await getCollection('site');",
+  '  if (entries && entries.length) site = entries[0].data || {};',
+  '} catch {}',
+  '',
+  'const {',
+  "  title = '',",
+  '  description = site.description ?? "",',
+  '  ogImage = site.ogImage ?? "",',
+  '  canonical = "",',
+  '  lang = DEFAULT_LOCALE,',
+  "  bodyClass = '',",
+  '} = Astro.props;',
+  "const shellClass = ('paca-shell ' + bodyClass).trim();",
+  "const skipText = " + JSON.stringify(L.skip) + ';',
+  '---',
+  '<!doctype html>',
+  '<html lang={lang}>',
+  '  <head>',
+  '    <meta charset="utf-8" />',
+  '    <meta name="viewport" content="width=device-width, initial-scale=1" />',
+  '    <SiteHead title={title} description={description} ogImage={ogImage} canonical={canonical} siteName={site.name ?? ""} />',
+  '  </head>',
+  '  <body class={shellClass}>',
+  '    <a class="paca-skip" href="#paca-main">{skipText}</a>',
+  '    <SiteHeader site={site} />',
+  '    <main id="paca-main" class="paca-main">',
+  '      <slot />',
+  '    </main>',
+  '    <SiteFooter site={site} />',
+  '  </body>',
+  '</html>',
+  '',
+].join('\n');
+
+const headerAstro = [
+  '---',
+  GEN,
+  '// Brand, navigation and the call to action — all from the site settings.',
+  "import Button from './Button.astro';",
+  '',
+  'const { site = {} } = Astro.props;',
+  'const menu = Array.isArray(site.menu) ? site.menu : [];',
+  'const cta = site.cta && site.cta.label ? site.cta : null;',
+  "const brand = site.name || '';",
+  '---',
+  '<header class="paca-header">',
+  '  <div class="paca-header__inner">',
+  '    <a class="paca-brand" href={site.home || "/"}>',
+  '      {site.logo ? <img class="paca-brand__logo" src={site.logo} alt={brand} /> : null}',
+  '      {brand ? <span>{brand}</span> : null}',
+  '    </a>',
+  '    {menu.length ? (',
+  '      <nav class="paca-nav" aria-label="Main">',
+  '        {menu.map((item) => <a href={item.href}>{item.label}</a>)}',
+  '      </nav>',
+  '    ) : null}',
+  '    {cta ? (',
+  '      <Button href={cta.form ? "" : (cta.href || "")} form={cta.form || ""}>{cta.label}</Button>',
+  '    ) : null}',
+  '  </div>',
+  '</header>',
+  '',
+].join('\n');
+
+const footerAstro = [
+  '---',
+  GEN,
+  '// Contacts, social links and the legal line, from the site settings.',
+  'const { site = {} } = Astro.props;',
+  'const socials = Array.isArray(site.socials) ? site.socials : [];',
+  'const contacts = site.contacts || {};',
+  'const year = new Date().getFullYear();',
+  "const legal = site.legal || (site.name ? site.name + ' © ' + year : '');",
+  '---',
+  '<footer class="paca-footer">',
+  '  <div class="paca-footer__inner">',
+  '    {contacts.email || contacts.phone || contacts.address ? (',
+  '      <div class="paca-footer__contacts">',
+  '        {contacts.email ? <a href={"mailto:" + contacts.email}>{contacts.email}</a> : null}',
+  '        {contacts.phone ? <a href={"tel:" + contacts.phone}>{contacts.phone}</a> : null}',
+  '        {contacts.address ? <span>{contacts.address}</span> : null}',
+  '      </div>',
+  '    ) : null}',
+  '    {socials.length ? (',
+  '      <nav class="paca-footer__socials" aria-label="Social links">',
+  '        {socials.map((item) => <a href={item.href} rel="noopener noreferrer" target="_blank">{item.label}</a>)}',
+  '      </nav>',
+  '    ) : null}',
+  '    {legal ? <div class="paca-footer__legal">{legal}</div> : null}',
+  '  </div>',
+  '</footer>',
+  '',
+].join('\n');
+
+// One button, three variants, two behaviours: a link when href is set, a
+// button otherwise. form="slug" turns it into a jump to that named lead form.
+const buttonAstro = [
+  '---',
+  GEN,
+  "const {",
+  "  variant = 'primary',",
+  "  size = 'md',",
+  "  href = '',",
+  "  form = '',",
+  "  type = 'button',",
+  "  className = '',",
+  '} = Astro.props;',
+  "const classes = ['paca-btn', 'paca-btn--' + variant, 'paca-btn--' + size, className].filter(Boolean).join(' ').trim();",
+  'const openForm = form || undefined;',
+  '---',
+  '{href ? (',
+  '  <a class={classes} href={href} data-open-form={openForm}><slot /></a>',
+  ') : (',
+  '  <button class={classes} type={type === "submit" ? "submit" : "button"} data-open-form={openForm}><slot /></button>',
+  ')}',
+  '<script>',
+  GEN,
+  '(function () {',
+  '  function onClick(ev) {',
+  '    var node = ev.target && ev.target.closest ? ev.target.closest("[data-open-form]") : null;',
+  '    if (!node) return;',
+  "    var slug = node.getAttribute('data-open-form');",
+  "    var target = slug ? document.getElementById('paca-form-' + slug) : null;",
+  '    if (!target) return;',
+  '    ev.preventDefault();',
+  "    target.scrollIntoView({ behavior: 'smooth', block: 'start' });",
+  "    var first = target.querySelector('input:not([type=hidden]):not(.paca-hp), select, textarea');",
+  '    if (first) window.setTimeout(function () {',
+  '      try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); }',
+  '    }, 450);',
+  '  }',
+  "  document.addEventListener('click', onClick);",
+  '})();',
+  '</script>',
+  '',
+].join('\n');
+
+// The form is rendered from forms.json, which the Sites section writes: the
+// webhook url and its token live there and nowhere in a page, so an agent or a
+// owner placing <LeadForm form="main" /> never handles a credential.
+const leadFormAstro = [
+  '---',
+  GEN,
+  "import formData from './forms.json';",
+  '',
+  "const { form = '',",
+  "  title = '',",
+  "  id = '',",
+  '} = Astro.props;',
+  'const LABELS = ' + JSON.stringify({ send: L.send, success: L.success, error: L.error }) + ';',
+  'const def = (formData.forms || []).find(function (item) { return item.slug === form; });',
+  "if (!def) console.warn('[paca-kit] no lead form named: ' + form);",
+  "const anchor = id || (def ? 'paca-form-' + def.slug : '');",
+  'function autocompleteFor(key) {',
+  "  if (key === 'email') return 'email';",
+  "  if (key === 'name') return 'name';",
+  "  if (key === 'phone' || key === 'tel') return 'tel';",
+  '  return undefined;',
+  '}',
+  '---',
+  '{def ? (',
+  '  <section class="paca-form-wrap" id={anchor}>',
+  '    {title ? <h2 class="paca-form__title">{title}</h2> : null}',
+  '    <form class="paca-form" data-paca-lead-form={def.slug} data-webhook={def.webhook} data-token={def.token}',
+  '      data-success={def.successText || LABELS.success} novalidate>',
+  '      {def.fields.map(function (field) {',
+  "        const fid = 'paca-' + def.slug + '-' + field.key;",
+  "        if (field.type === 'checkbox') {",
+  '          return (',
+  '            <div class="paca-field">',
+  '              <label class="paca-check">',
+  '                <input id={fid} name={field.key} type="checkbox" required={field.required || undefined} />',
+  '                <span>{field.label}</span>',
+  '              </label>',
+  '            </div>',
+  '          );',
+  '        }',
+  '        return (',
+  '          <div class="paca-field">',
+  '            <label for={fid}>{field.label}{field.required ? <span class="paca-req" aria-hidden="true"> *</span> : null}</label>',
+  "            {field.type === 'textarea' ? (",
+  '              <textarea id={fid} name={field.key} rows="4" placeholder={field.placeholder || undefined}',
+  '                required={field.required || undefined}></textarea>',
+  "              ) : field.type === 'select' ? (",
+  '              <select id={fid} name={field.key} required={field.required || undefined}>',
+  '                {(field.options || []).map(function (option) { return <option value={option}>{option}</option>; })}',
+  '              </select>',
+  '            ) : (',
+  '              <input id={fid} name={field.key} type={field.type} placeholder={field.placeholder || undefined}',
+  '                required={field.required || undefined} autocomplete={autocompleteFor(field.key)} />',
+  '            )}',
+  '          </div>',
+  '        );',
+  '      })}',
+  '      <input type="text" name="honeypot" class="paca-hp" tabindex="-1" autocomplete="off" aria-hidden="true" />',
+  '      <div class="paca-form__actions">',
+  '        <button class="paca-btn paca-btn--primary" type="submit">{def.submitLabel || LABELS.send}</button>',
+  '      </div>',
+  '      <p class="paca-form__status" role="status" aria-live="polite" hidden></p>',
+  '    </form>',
+  '  </section>',
+  ') : null}',
+  '<script>',
+  GEN,
+  'var PACA_LEAD_LABELS = ' + JSON.stringify({ sending: L.sending, success: L.success, error: L.error }) + ';',
+  'function pacaBindLeadForm(form) {',
+  '  var started = Date.now();',
+  "  var status = form.querySelector('.paca-form__status');",
+  "  var button = form.querySelector('button[type=submit]');",
+  "  var originalLabel = button ? button.textContent : '';",
+  "  form.addEventListener('submit', function (ev) {",
+  '    ev.preventDefault();',
+  '    if (typeof form.reportValidity === \'function\' && !form.reportValidity()) return;',
+  '    var payload = {};',
+  '    new FormData(form).forEach(function (value, key) {',
+  "      payload[key] = typeof value === 'string' ? value : String(value);",
+  '    });',
+  '    // The intake graph reads these two: an empty honeypot and a real fill time.',
+  '    payload.lead_seconds = String(Math.max(0, Math.round((Date.now() - started) / 1000)));',
+  '    if (button) { button.disabled = true; button.textContent = PACA_LEAD_LABELS.sending; }',
+  '    if (status) status.hidden = true;',
+  "    fetch(form.getAttribute('data-webhook'), {",
+  '      method: \'POST\',',
+  '      headers: {',
+  "        'Content-Type': 'application/json',",
+  "        'X-Webhook-Token': form.getAttribute('data-token') || '',",
+  '      },',
+  '      body: JSON.stringify(payload),',
+  '    }).then(function () {',
+  '      form.reset();',
+  "      if (status) { status.textContent = form.getAttribute('data-success') || PACA_LEAD_LABELS.success; status.hidden = false; }",
+  '    }).catch(function () {',
+  "      if (status) { status.textContent = PACA_LEAD_LABELS.error; status.hidden = false; }",
+  '    }).then(function () {',
+  "      if (button) { button.disabled = false; button.textContent = originalLabel; }",
+  '    });',
+  '  });',
+  '}',
+  "  document.querySelectorAll('form[data-paca-lead-form]').forEach(pacaBindLeadForm);",
+  '</script>',
+  '',
+].join('\n');
+
+const kitDir = path.join(dir, KIT);
+fs.mkdirSync(kitDir, { recursive: true });
+const kitFiles = {
+  'collections.mjs': collectionsMjs,
+  'collections.d.mts': collectionsDts,
+  'site-kit.css': kitCss,
+  'SiteHead.astro': headAstro,
+  'SiteLayout.astro': layoutAstro,
+  'SiteHeader.astro': headerAstro,
+  'SiteFooter.astro': footerAstro,
+  'Button.astro': buttonAstro,
+  'LeadForm.astro': leadFormAstro,
+};
+// 'written' counts what this pass actually changed, so an idempotent
+// re-apply answers 0 and leaves the tree byte-identical — which is
+// also what keeps the auto-commit from making an empty one. 'installed'
+// is read off the files before they go out: it answers whether the chrome
+// was already in this tree, which is what an agent needs to know before it
+// decides to restyle anything.
+let written = 0;
+let installed = true;
+for (const name of Object.keys(kitFiles)) {
+  const full = path.join(kitDir, name);
+  const want = kitFiles[name];
+  const have = fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null;
+  if (have === null || !isOwned(have)) {
+    installed = false;
+  }
+  if (have !== want) {
+    fs.writeFileSync(full, want);
+    written++;
+  }
+}
+// Same rule for the forms: rewriting identical bytes would only make the
+// workspace look dirty.
+const formsBody = JSON.stringify({ forms: forms }, null, 2) + '\n';
+const formsPath = path.join(kitDir, 'forms.json');
+if (!fs.existsSync(formsPath) || fs.readFileSync(formsPath, 'utf8') !== formsBody) {
+  fs.writeFileSync(formsPath, formsBody);
+}
+
+// --- 2. the settings entry: created once, then the owner owns it ---
+let siteJsonState = 'kept';
+const siteEntry = path.join(dir, SITE_BASE, 'site.json');
+if (!fs.existsSync(siteEntry)) {
+  fs.mkdirSync(path.dirname(siteEntry), { recursive: true });
+  const seed = {
+    name: siteName,
+    menu: [{ label: L.home, href: '/' }],
+    contacts: {},
+    socials: [],
+  };
+  fs.writeFileSync(siteEntry, JSON.stringify(seed, null, 2) + '\n');
+  siteJsonState = 'seeded';
+}
+
+// --- 3. wiring the collection into the site's own content config ---
+function findConfig() {
+  for (const rel of CONFIG_CANDIDATES) {
+    if (fs.existsSync(path.join(dir, rel))) return rel;
+  }
+  return null;
+}
+
+// The import specifier is relative to the config file, which sits either in the
+// project root, in src/ or (on the older starters) in src/content/.
+function kitImportSpec(configRel) {
+  let rel = path.relative(path.dirname(configRel), KIT).split(path.sep).join('/');
+  if (rel.charAt(0) !== '.') rel = './' + rel;
+  return rel + '/collections.mjs';
+}
+
+let configRel = findConfig();
+if (!configRel && bootstrap) {
+  fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'src/content.config.ts'), bootstrap);
+  configRel = 'src/content.config.ts';
+}
+
+let wired = 'skipped:no-config';
+if (configRel) {
+  const full = path.join(dir, configRel);
+  const original = fs.readFileSync(full, 'utf8');
+  const block = BEGIN + " import { pacaCollections } from '" + kitImportSpec(configRel) + "'; " + END;
+  let next = original;
+  const b = next.indexOf(BEGIN);
+  const e = next.indexOf(END);
+  if (b >= 0 && e > b) {
+    next = next.slice(0, b) + block + next.slice(e + END.length);
+  } else {
+    next = block + '\n' + next;
+  }
+  if (next.indexOf(SPREAD) < 0) {
+    const m = next.match(/export\s+const\s+collections\s*[:=][^\n{]*\{/);
+    if (m) {
+      const at = m.index + m[0].length;
+      next = next.slice(0, at) + '\n  ' + SPREAD + ',' + next.slice(at);
+    }
+  }
+  if (next !== original) fs.writeFileSync(full, next);
+  if (next.indexOf(SPREAD) < 0) wired = 'skipped:no-export';
+  else wired = next === original ? 'already' : 'wired';
+}
+
+console.log(JSON.stringify({
+  ok: true,
+  installed,
+  files: written,
+  forms: forms.length,
+  siteJson: siteJsonState,
+  siteCollection: wired,
+  config: configRel || '',
+}));
 `
 
 // -------------------------------------------------------------------------
@@ -1752,6 +2450,288 @@ try { fs.unlinkSync(staging); } catch {}
 console.log(JSON.stringify({ ok: true, htmlPath, assets: written, replaced }));
 `
 
+// -------------------------------------------------------------------------
+// Pages (slice 3) — the route inventory and one new page's write. Both take
+// their input as base64 JSON argv, the shape kit.mjs already carries.
+// -------------------------------------------------------------------------
+
+// pagesScript inventories the site's routes: it walks src/pages, maps every
+// file to its route (index collapses into its folder, [param] becomes
+// :param, [...rest] becomes *), classifies it — dynamic when the route
+// carries a parameter, collection when the file pulls astro:content or
+// getStaticPaths, static otherwise — and pulls a title and description from
+// the frontmatter or, failing that, from a literal <title> or title="..." in
+// the markup. The locales arrive in the input and mark the first route
+// segment that belongs to one. Read-only, like images-list: nothing here
+// writes, and a missing src/pages answers with an empty list.
+const pagesScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const FAIL = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+let input = {};
+try {
+  input = JSON.parse(Buffer.from(process.argv[2] || '', 'base64').toString('utf8')) || {};
+} catch {}
+if (!input || typeof input !== 'object') input = {};
+const locales = (Array.isArray(input.locales) ? input.locales : [])
+  .filter((l) => typeof l === 'string' && l.trim())
+  .map((l) => l.trim().toLowerCase());
+
+const dir = process.cwd();
+const PAGES = path.join(dir, 'src', 'pages');
+const EXTS = ['.astro', '.md', '.mdx', '.html'];
+
+function walk(current, found) {
+  let entries;
+  try {
+    entries = fs.readdirSync(current, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const ent of entries) {
+    if (ent.name.startsWith('.')) continue;
+    const full = path.join(current, ent.name);
+    if (ent.isDirectory()) {
+      walk(full, found);
+    } else if (ent.isFile() && EXTS.includes(path.extname(ent.name).toLowerCase())) {
+      found.push(full);
+    }
+  }
+}
+
+function routeOf(relNoExt) {
+  if (!relNoExt) return '/';
+  let segs = relNoExt.split('/');
+  if (segs[segs.length - 1] === 'index') segs.pop();
+  const mapped = segs
+    .filter((s) => s !== '')
+    .map((s) => {
+      if (/^\[\.\.\..+\]$/.test(s)) return '*';
+      if (/^\[.+\]$/.test(s)) return ':' + s.slice(1, -1);
+      return s;
+    });
+  return '/' + mapped.join('/');
+}
+
+function localeOf(relNoExt) {
+  const first = (relNoExt.split('/')[0] || '').toLowerCase();
+  return locales.includes(first) ? first : '';
+}
+
+function stripQuotes(v) {
+  const t = v.trim();
+  if (t.length > 1 && ((t.charAt(0) === '"' && t.charAt(t.length - 1) === '"') || (t.charAt(0) === "'" && t.charAt(t.length - 1) === "'"))) {
+    return t.slice(1, -1);
+  }
+  return t;
+}
+
+// The title and the description, in the order a site is most likely to
+// declare them: the frontmatter first (astro's exported consts, markdown's
+// yaml keys), then a literal <title> or a title="..." attribute — the
+// attribute's leading [\s<] keeps data-title="..." from reading as one.
+function metaFromBody(body) {
+  let title = '';
+  let description = '';
+  const fmMatch = body.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  const fm = fmMatch ? fmMatch[1] : '';
+  if (fm) {
+    let m = fm.match(/(?:export\s+)?const\s+title\s*=\s*(["'])([\s\S]*?)\1/);
+    if (m) title = m[2].trim();
+    m = fm.match(/(?:export\s+)?const\s+description\s*=\s*(["'])([\s\S]*?)\1/);
+    if (m) description = m[2].trim();
+    if (!title) {
+      m = fm.match(/^title:\s*(.+)$/m);
+      if (m) title = stripQuotes(m[1]);
+    }
+    if (!description) {
+      m = fm.match(/^description:\s*(.+)$/m);
+      if (m) description = stripQuotes(m[1]);
+    }
+  }
+  if (!title) {
+    const t = body.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (t) title = t[1].trim();
+  }
+  if (!title) {
+    const a = body.match(/[\s<]title\s*=\s*"([^"]*)"/);
+    if (a) title = a[1].trim();
+  }
+  if (!description) {
+    const tag = body.match(/<meta[^>]*name\s*=\s*["']description["'][^>]*>/i);
+    if (tag) {
+      const c = tag[0].match(/content\s*=\s*["']([^"']*)["']/);
+      if (c) description = c[1].trim();
+    }
+  }
+  return { title, description };
+}
+
+function kindOf(rel, body) {
+  if (rel.includes('[')) return 'dynamic';
+  if (/astro:content|getCollection|getStaticPaths/.test(body)) return 'collection';
+  return 'static';
+}
+
+const found = [];
+walk(PAGES, found);
+const pages = [];
+for (const full of found) {
+  const rel = path.relative(PAGES, full).split(path.sep).join('/');
+  const relNoExt = rel.slice(0, rel.length - path.extname(rel).length);
+  let body = '';
+  try {
+    body = fs.readFileSync(full, 'utf8');
+  } catch {}
+  const st = fs.statSync(full);
+  const meta = metaFromBody(body);
+  pages.push({
+    route: routeOf(relNoExt),
+    file: 'src/pages/' + rel,
+    kind: kindOf(rel, body),
+    locale: localeOf(relNoExt),
+    title: meta.title,
+    description: meta.description,
+    updatedAt: st.mtime.toISOString(),
+    size: st.size,
+  });
+}
+pages.sort((a, b) => a.route.localeCompare(b.route) || a.file.localeCompare(b.file));
+console.log(JSON.stringify({ ok: true, pages }));
+`
+
+// pagesWriteScript lands one new page: the service validated the route and
+// the caps, this script refuses a file that is already there ('exists'),
+// writes the chosen template over the kit's SiteLayout — the import depth
+// follows the route's nesting — and optionally appends the page to the site
+// settings' menu, deduplicated by href. The primary form ('main') decides
+// whether the landing's CTA jumps to the form or the contacts page carries
+// one; without it both fall back to a plain link.
+const pagesWriteScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const FAIL = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+let input;
+try {
+  input = JSON.parse(Buffer.from(process.argv[2] || '', 'base64').toString('utf8'));
+} catch {
+  FAIL('bad-input');
+}
+if (!input || typeof input !== 'object') FAIL('bad-input');
+
+const title = typeof input.title === 'string' ? input.title.trim() : '';
+const description = typeof input.description === 'string' ? input.description.trim() : '';
+const template = input.template === 'landing' || input.template === 'contacts' ? input.template : 'page';
+const addToMenu = input.addToMenu === true;
+if (!title) FAIL('bad-title');
+
+const SEG_RE = /^[a-z0-9][a-z0-9_-]*$/;
+let route = typeof input.route === 'string' ? input.route.trim() : '';
+if (route.startsWith('/')) route = route.slice(1);
+route = route.replace(/\/+$/, '');
+if (!route || route.includes('..') || route.includes('//')) FAIL('bad-route');
+const segs = route.split('/');
+for (const s of segs) {
+  if (!SEG_RE.test(s)) FAIL('bad-route');
+}
+
+const dir = process.cwd();
+const fileRel = 'src/pages/' + route + '.astro';
+const fileFull = path.join(dir, fileRel);
+if (fs.existsSync(fileFull)) FAIL('exists');
+
+let hasMainForm = false;
+try {
+  const parsed = JSON.parse(fs.readFileSync(path.join(dir, 'src', 'paca-kit', 'forms.json'), 'utf8'));
+  hasMainForm = (parsed && Array.isArray(parsed.forms) ? parsed.forms : []).some((f) => f && f.slug === 'main');
+} catch {}
+
+const depth = '../'.repeat(segs.length);
+const lines = [
+  '---',
+  "import SiteLayout from '" + depth + "paca-kit/SiteLayout.astro';",
+  "import Button from '" + depth + "paca-kit/Button.astro';",
+];
+if (template === 'contacts' && hasMainForm) {
+  lines.push("import LeadForm from '" + depth + "paca-kit/LeadForm.astro';");
+}
+lines.push(
+  '',
+  'const title = ' + JSON.stringify(title) + ';',
+  'const description = ' + JSON.stringify(description) + ';',
+  '---',
+  '',
+);
+if (template === 'landing') {
+  lines.push(
+    '<SiteLayout title={title} description={description}>',
+    '  <h1>{title}</h1>',
+    '  {description ? <p>{description}</p> : null}',
+    hasMainForm
+      ? '  <Button form="main">Get in touch</Button>'
+      : '  <Button href="/">Get in touch</Button>',
+    '</SiteLayout>',
+    '',
+  );
+} else if (template === 'contacts') {
+  lines.push(
+    '<SiteLayout title={title} description={description}>',
+    '  <h1>{title}</h1>',
+    '  <p>' + (hasMainForm ? 'Reach us through the form below.' : 'Ask the site agent to fill this page in.') + '</p>',
+  );
+  if (hasMainForm) lines.push('  <LeadForm form="main" />');
+  lines.push('  <Button href="/">Home</Button>', '</SiteLayout>', '');
+} else {
+  lines.push(
+    '<SiteLayout title={title} description={description}>',
+    '  <h1>{title}</h1>',
+    '  <p>Edit this page, or ask the site agent to rewrite it for you.</p>',
+    '  <Button href="/">Home</Button>',
+    '</SiteLayout>',
+    '',
+  );
+}
+fs.mkdirSync(path.dirname(fileFull), { recursive: true });
+fs.writeFileSync(fileFull, lines.join('\n'));
+
+// The menu lives in the site settings, never in a hardcoded header: adding
+// the page is one entry in site.json, and an href already there is left be.
+let menu = 'off';
+if (addToMenu) {
+  const siteEntry = path.join(dir, 'src', 'content', 'site', 'site.json');
+  if (!fs.existsSync(siteEntry)) {
+    menu = 'skipped:no-settings';
+  } else {
+    try {
+      const settings = JSON.parse(fs.readFileSync(siteEntry, 'utf8'));
+      const href = '/' + route;
+      const items = Array.isArray(settings.menu) ? settings.menu : [];
+      if (items.some((item) => item && item.href === href)) {
+        menu = 'skipped:exists';
+      } else {
+        items.push({ label: title, href });
+        settings.menu = items;
+        fs.writeFileSync(siteEntry, JSON.stringify(settings, null, 2) + '\n');
+        menu = 'added';
+      }
+    } catch {
+      menu = 'skipped:broken-settings';
+    }
+  }
+}
+
+const st = fs.statSync(fileFull);
+console.log(JSON.stringify({ ok: true, file: fileRel, size: st.size, updatedAt: st.mtime.toISOString(), menu }));
+`
+
 // contentScriptFiles maps every script filename to its contents — the
 // base64 writer below iterates it, so adding a script is one entry here.
 func contentScriptFiles() map[string]string {
@@ -1766,6 +2746,7 @@ func contentScriptFiles() map[string]string {
 		"preview-inject.mjs": previewInjectScript,
 		"languages.mjs":      languagesScript,
 		"brand.mjs":          brandScript,
+		"kit.mjs":            kitScript,
 		"render.mjs":         renderScript,
 		"import-html.mjs":    importHtmlScript,
 		"images-list.mjs":    imagesListScript,
@@ -1773,5 +2754,7 @@ func contentScriptFiles() map[string]string {
 		"images-meta.mjs":    imagesMetaScript,
 		"images-delete.mjs":  imagesDeleteScript,
 		"images-content.mjs": imagesContentScript,
+		"pages.mjs":          pagesScript,
+		"pages-write.mjs":    pagesWriteScript,
 	}
 }

@@ -866,6 +866,59 @@ const (
 	// (migration 000146).
 	CodeSiteAIDocumentStoreUnavailable Code = "SITE_AI_DOCUMENT_STORE_UNAVAILABLE"
 
+	// --- Site named forms (migration 000152) ----------------------------------
+
+	// CodeSiteFormInvalid indicates a form's name, submit label or success text
+	// is past its ceiling.
+	CodeSiteFormInvalid Code = "SITE_FORM_INVALID"
+	// CodeSiteFormSlugInvalid indicates a slug that is not a bare lowercase word
+	// or a dashed pair of them — it names a page anchor and a forms.json key.
+	CodeSiteFormSlugInvalid Code = "SITE_FORM_SLUG_INVALID"
+	// CodeSiteFormSlugTaken indicates the site already holds a form under this
+	// slug.
+	CodeSiteFormSlugTaken Code = "SITE_FORM_SLUG_TAKEN"
+	// CodeSiteFormNotFound indicates the requested form does not exist or
+	// belongs to another site.
+	CodeSiteFormNotFound Code = "SITE_FORM_NOT_FOUND"
+	// CodeSiteFormLimitReached indicates the site already holds the per-site
+	// maximum of forms.
+	CodeSiteFormLimitReached Code = "SITE_FORM_LIMIT_REACHED"
+	// CodeSiteFormFieldInvalid indicates a field the component could not render
+	// or the automation could not read: an unknown type, a key that is not a bare
+	// identifier, a duplicate or reserved key, a select without options.
+	CodeSiteFormFieldInvalid Code = "SITE_FORM_FIELD_INVALID"
+	// CodeSiteFormDestinationInvalid indicates a destination the service cannot
+	// provision: an unknown kind, or an automation destination with no
+	// automation named.
+	CodeSiteFormDestinationInvalid Code = "SITE_FORM_DESTINATION_INVALID"
+	// CodeSiteFormAutomationForbidden indicates the chosen automation does not
+	// belong to the site's project — the form would post somewhere the site's
+	// owner may not see.
+	CodeSiteFormAutomationForbidden Code = "SITE_FORM_AUTOMATION_FORBIDDEN"
+	// CodeSiteFormNodeInvalid indicates the chosen node is not an api_trigger of
+	// the chosen automation, or the engine will not activate the graph around it.
+	CodeSiteFormNodeInvalid Code = "SITE_FORM_NODE_INVALID"
+	// CodeSiteFormNoDestination indicates a read that needs an intake the form
+	// does not have yet: its runs, or a regenerated token.
+	CodeSiteFormNoDestination Code = "SITE_FORM_NO_DESTINATION"
+	// CodeSiteFormMainProtected indicates the site's primary form cannot be
+	// deleted — the /leads endpoints are served from it, so it is re-pointed
+	// instead.
+	CodeSiteFormMainProtected Code = "SITE_FORM_MAIN_PROTECTED"
+
+	// --- Site pages (slice 3) --------------------------------------------------
+
+	// CodeSitePageRouteInvalid indicates a route that is not a relative path
+	// of bare lowercase segments: traversal, doubled slashes, spaces, or
+	// anything a URL or the file system would misread.
+	CodeSitePageRouteInvalid Code = "SITE_PAGE_ROUTE_INVALID"
+	// CodeSitePageExists indicates the workspace already answers the route —
+	// a new page is refused rather than overwriting an existing one.
+	CodeSitePageExists Code = "SITE_PAGE_EXISTS"
+	// CodeSitePageInvalid indicates a title, description or template the new
+	// page could not carry.
+	CodeSitePageInvalid Code = "SITE_PAGE_INVALID"
+
 	// --- Project export errors -------------------------------------------------
 
 	// CodeProjectExportNotFound indicates the requested project export does not exist.

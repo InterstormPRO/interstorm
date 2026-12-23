@@ -24,6 +24,7 @@ import { SiteImagesPanel } from "@/components/projects/sites/site-images-panel";
 import { SiteImportPanel } from "@/components/projects/sites/site-import-panel";
 import { SiteLanguagesPanel } from "@/components/projects/sites/site-languages-panel";
 import { SiteLeadsPanel } from "@/components/projects/sites/site-leads-panel";
+import { SitePagesPanel } from "@/components/projects/sites/site-pages-panel";
 import { SitePreviewPanel } from "@/components/projects/sites/site-preview-panel";
 import { SiteRepoLinkDialog } from "@/components/projects/sites/site-repo-link-dialog";
 import {
@@ -528,6 +529,27 @@ function SiteDetailPage() {
 					</div>
 				)}
 
+				{/* Pages — the site's route inventory (slice 3 of the sites
+				    plan): every file under src/pages with the route it answers
+				    at, and one new page's write over the kit's layout. The
+				    walk runs inside the workspace, so the section lives on the
+				    ready site; «Preview» needs the environment, which the
+				    panel hides the action for when there is none. */}
+				{site.status === "ready" && (
+					<div className="space-y-2">
+						<h2 className="text-sm font-medium">
+							{t("sites.detail.pages.title")}
+						</h2>
+						<SitePagesPanel
+							projectId={projectId}
+							siteId={siteId}
+							environmentId={site.environment_id ?? ""}
+							canWrite={canWrite}
+							onEditWithAi={handOffToAgent}
+						/>
+					</div>
+				)}
+
 				{/* Import — an existing site moved in by URL (growth-plan slice
 				    L, decision 13): discovery reads the source's robots.txt and
 				    sitemaps, the ticked tree becomes entries in one collection,
@@ -579,16 +601,22 @@ function SiteDetailPage() {
 					</div>
 				)}
 
-				{/* Leads — the form intake (slice D): a lead is a task. The
-				    first read provisions the site's webhook node and its
-				    automation, so the section lives on the ready site too —
-				    an intake posts to the public webhook, not the workspace. */}
+				{/* Forms and leads — the site's named forms (slice 2 of the
+				    sites plan): each one owns its fields and its destination, a
+				    lead task or a webhook node of a project automation. The
+				    first read provisions the primary form's intake, so the
+				    section lives on the ready site too — an intake posts to the
+				    public webhook, not the workspace. */}
 				{site.status === "ready" && (
 					<div className="space-y-2">
 						<h2 className="text-sm font-medium">
 							{t("sites.detail.leads.title")}
 						</h2>
-						<SiteLeadsPanel projectId={projectId} siteId={siteId} />
+						<SiteLeadsPanel
+							projectId={projectId}
+							siteId={siteId}
+							canWrite={canWrite}
+						/>
 					</div>
 				)}
 

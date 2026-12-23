@@ -117,11 +117,83 @@ export interface Site {
 	locales?: string[];
 	/** The locale served without a URL prefix; '' until languages are chosen. */
 	default_locale?: string;
+	/** The site's brand colors and typography. An unset color is absent, so
+	 *  an empty set means the starter's own palette is in play. */
+	branding?: SiteBranding;
+	/** When true, the site offers the auto/light/dark theme switch. */
+	themes_enabled?: boolean;
+	/** The API path serving the stored favicon's bytes, null until one is set. */
+	favicon_url?: string | null;
 	ingest_node_id?: string | null;
 	error_message?: string | null;
 	created_by?: string | null;
 	created_at: string;
 	updated_at: string;
+}
+
+/** One face file of a collected font family (domain/site/branding.go). */
+export interface SiteFontFile {
+	key: string;
+	name: string;
+	mime?: string;
+	size?: number;
+	weight?: number;
+	style?: string;
+	/** The @font-face unicode-range passthrough; empty covers everything. */
+	ranges?: string;
+}
+
+/** A font family the site collected — an upload or a Google import. */
+export interface SiteFontFamily {
+	id: string;
+	name: string;
+	source: string;
+	files?: SiteFontFile[];
+}
+
+/** The site's typography: three slot choices plus the collected families. */
+export interface SiteFonts {
+	body?: string;
+	headings?: string;
+	mono?: string;
+	families?: SiteFontFamily[];
+}
+
+/**
+ * The site's brand colors, "#rrggbb" hex. A color the owner never chose is
+ * absent, which is a real state: the starter's own palette stays in play.
+ * Mirrors domain/site/branding.go's SiteBranding.
+ */
+export interface SiteBranding {
+	background?: string;
+	surface?: string;
+	text?: string;
+	brand?: string;
+	brand_secondary?: string;
+	fonts?: SiteFonts;
+}
+
+/**
+ * POST /sites/{siteId}/kit/apply's answer (dto.SiteKitResponse).
+ *
+ * `applied` says the workspace could carry the kit; `installed` is the kit's
+ * own read of the tree — true when every product-owned component is there,
+ * which a re-apply answers even though it rewrote no byte (`files` is 0).
+ * `reason`/`detail` explain an `applied: false`: 'not-ready' while the site
+ * still provisions, 'no-workspace' when this deployment wired no environment
+ * access, 'workspace-failed' when the workspace refused the write.
+ */
+export interface SiteKitResult {
+	site: Site;
+	applied: boolean;
+	installed: boolean;
+	reason: string;
+	detail: string;
+	/** Component files this pass changed; 0 on a no-op re-apply. */
+	files: number;
+	forms: number;
+	/** 'wired' | 'already' | 'skipped:no-export' | 'skipped:no-config'. */
+	site_collection: string;
 }
 
 /**
@@ -172,6 +244,139 @@ export interface SiteImage {
 	url: string;
 	size: number;
 	alt?: string | null;
+}
+
+/**
+ * The input types a named form's field can take (domain/site's FormField*
+ * constants). `select` is the only one that carries options.
+ */
+export type SiteFormFieldType =
+	| "text"
+	| "email"
+	| "tel"
+	| "textarea"
+	| "select"
+	| "checkbox";
+
+/** One input of a named form (dto.SiteFormFieldResponse). `key` is both the
+ *  HTML input's name and the automation event field ({{event.<key>}}). */
+export interface SiteFormField {
+	key: string;
+	label: string;
+	type: SiteFormFieldType;
+	required?: boolean;
+	placeholder?: string;
+	options?: string[];
+}
+
+/** Where a form's submissions go: a lead task in Paca, or one of the
+ *  project's automations through its webhook node. */
+export type SiteFormDestinationKind = "lead_task" | "automation";
+
+/**
+ * One named lead form: the stored row plus the intake derived from it
+ * (dto.SiteFormResponse). `slug` names the form on the page and in
+ * forms.json and never changes after creation.
+ *
+ * The webhook token is deliberately NOT mirrored: the API carries it for the
+ * panel, and an agent-facing view leaves it out (the kit's LeadForm holds it
+ * at build time), so nothing here can print or hardcode it.
+ */
+export interface SiteForm {
+	id: string;
+	site_id: string;
+	slug: string;
+	name: string;
+	fields: SiteFormField[];
+	submit_label: string;
+	success_text: string;
+	destination_kind: SiteFormDestinationKind;
+	/** lead_task only: the project the task lands in, null is the site's own. */
+	lead_project_id?: string | null;
+	lead_tags?: string[] | null;
+	lead_assignee_id?: string | null;
+	/** The intake pointers, for either kind: the automation owning the webhook
+	 *  node and the node itself. Both stay null until a destination exists. */
+	automation_id?: string | null;
+	node_id?: string | null;
+	has_token?: boolean;
+	/** The API path the form posts to, empty until a webhook node exists. */
+	webhook_path?: string;
+	inbox_task_id?: string | null;
+	target_project_id?: string;
+	created_at: string;
+	updated_at: string;
+}
+
+/** One webhook node a form could be pointed at (dto.SiteFormWebhookNodeResponse). */
+export interface SiteFormWebhookNode {
+	node_id: string;
+}
+
+/**
+ * One automation the destination offers, with the webhook nodes it already
+ * has — the answer to "which automation may this form feed". Nodes are read
+ * here, never created: a form's own node is made by the destination write.
+ */
+export interface SiteFormDestinationOption {
+	automation_id: string;
+	name: string;
+	status: string;
+	webhook_nodes: SiteFormWebhookNode[];
+}
+
+/**
+ * The form's own fields, as create_site_form/update_site_form take them
+ * (dto.SiteFormRequest). `slug` is required on both because the API checks
+ * it on an update too — it never changes one.
+ */
+export interface SiteFormInput {
+	slug: string;
+	name: string;
+	fields?: SiteFormField[];
+	submitLabel?: string;
+	successText?: string;
+}
+
+// ==================== Site pages ====================
+// The route inventory of a site's src/pages (slice 3 of the sites plan).
+// Mirrors services/api/internal/domain/site/pages.go and the dto block.
+
+/** How the inventory classifies a page: a parameter segment makes it
+ *  'dynamic', a file reading content collections is 'collection'. */
+export type SitePageKind = "dynamic" | "collection" | "static";
+
+/** The templates create_site_page can start a page from. */
+export type SitePageTemplate = "page" | "landing" | "contacts";
+
+/**
+ * One inventoried page (dto.SitePageResponse): the route it answers at, the
+ * file behind it and what the file says about itself. The dump is live — a
+ * page an agent wrote into the workspace appears without a sync step.
+ */
+export interface SitePage {
+	route: string;
+	file: string;
+	kind: SitePageKind;
+	/** The route's first segment when it names one of the site's languages. */
+	locale: string;
+	title: string;
+	description: string;
+	updated_at: string;
+	size: number;
+}
+
+/**
+ * Body of the page-create call (dto.SitePageRequest). `route` is relative
+ * ("about", "blog/post"), lands as src/pages/<route>.astro over the site
+ * kit's layout, and an existing route is refused rather than overwritten.
+ */
+export interface SitePageInput {
+	route: string;
+	title: string;
+	description?: string;
+	template?: SitePageTemplate;
+	addToMenu?: boolean;
 }
 
 // ==================== Task ====================

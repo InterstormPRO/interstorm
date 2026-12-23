@@ -3,7 +3,6 @@ package sitesvc
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -28,6 +27,11 @@ import (
 // provision two automations — the window is one user click on a fresh site
 // and the loser is a draft the builder can delete, so no lock is taken for
 // an MVP.
+//
+// Since migration 000152 the intake is one of the site's named forms — its
+// 'main' row — and the graph builder below is shared with every other form.
+// The methods here are therefore the legacy /leads shape over that row: what
+// they answer and the endpoints they serve have not changed.
 //
 // Routing (slice H, decision 8): the intake lives in the site's own project
 // by default; routing a site's leads into another project re-provisions the
@@ -85,6 +89,7 @@ type leadAutomations interface {
 	Deactivate(ctx context.Context, projectID, automationID uuid.UUID) (*automationdom.Automation, error)
 	GetAutomation(ctx context.Context, projectID, automationID uuid.UUID) (*automationdom.Graph, error)
 	GenerateWebhookToken(ctx context.Context, projectID, automationID, nodeID uuid.UUID, actor automationdom.WebhookTokenActor) (*automationdom.WebhookToken, string, error)
+	ListAutomations(ctx context.Context, projectID uuid.UUID, status *automationdom.Status, search *string, cursor *string, limit int) ([]*automationdom.Automation, bool, error)
 	ListRuns(ctx context.Context, projectID, automationID uuid.UUID, cursorAfter *string, limit int) ([]*automationdom.Run, bool, error)
 }
 
@@ -119,18 +124,43 @@ func (s *Service) WithLeads(automations leadAutomations, tasks leadTasks, member
 	return s
 }
 
-// leadTargetProject is the project the site's leads land in — the routing
-// target when set, the site's own project otherwise (slice H's default).
-func leadTargetProject(site *sitedom.Site) uuid.UUID {
-	if site.LeadProjectID != nil {
-		return *site.LeadProjectID
+// leadRouting is where one graph sends its leads: the project the task lands
+// in, the extra tags the task carries and the default assignee. The legacy
+// site-level intake reads all three off the site row; a named form reads them
+// off its own row (migration 000152), so the graph builder takes them as a
+// value rather than reaching into a site.
+type leadRouting struct {
+	// Target is the project the intake lives in: the receiver when routing
+	// points elsewhere, the site's own project otherwise (slice H's default).
+	Target uuid.UUID
+	Tags   []string
+	// Assignee is the account the lead task is assigned to by default; nil
+	// leaves it unassigned.
+	Assignee *uuid.UUID
+	// Label names the graph inside the builder: empty for the site-level
+	// intake, the form's display name for a named one, so two forms of one
+	// site stay distinguishable in the automation list.
+	Label string
+}
+
+// leadRoutingForForm is the routing a named form carries: its own target when
+// the form routes elsewhere, the site's own project otherwise.
+func leadRoutingForForm(site *sitedom.Site, form *sitedom.SiteForm) leadRouting {
+	target := site.ProjectID
+	if form.LeadProjectID != nil {
+		target = *form.LeadProjectID
 	}
-	return site.ProjectID
+	return leadRouting{
+		Target:   target,
+		Tags:     form.LeadTags,
+		Assignee: form.LeadAssigneeID,
+		Label:    formDisplayName(form),
+	}
 }
 
 // leadTagsOrEmpty keeps the intake's tag list a JSON array even when the
-// site routes no extra tags: the web client joins intake.tags
-// unconditionally, so a null there crashes the site detail page.
+// routing adds no tags: the web client joins intake.tags unconditionally, so a
+// null there crashes the site detail page.
 func leadTagsOrEmpty(tags []string) []string {
 	if tags == nil {
 		return []string{}
@@ -139,64 +169,101 @@ func leadTagsOrEmpty(tags []string) []string {
 }
 
 // leadTaskTags is the tag set every lead task carries: the site-lead marker
-// plus whatever the site's routing adds.
-func leadTaskTags(site *sitedom.Site) []string {
-	tags := make([]string, 0, len(site.LeadTags)+1)
-	tags = append(tags, leadTaskTag)
-	tags = append(tags, site.LeadTags...)
-	return tags
+// plus whatever the routing adds.
+func leadTaskTags(tags []string) []string {
+	out := make([]string, 0, len(tags)+1)
+	out = append(out, leadTaskTag)
+	return append(out, tags...)
+}
+
+// leadInboxTitle and leadAutomationName name one graph after the site, with the
+// form's label appended once a site carries named forms. The site-level intake
+// keeps the names it has always had.
+func leadInboxTitle(site *sitedom.Site, r leadRouting) string {
+	if r.Label == "" {
+		return fmt.Sprintf("Leads — %s", site.Name)
+	}
+	return fmt.Sprintf("Leads — %s · %s", site.Name, r.Label)
+}
+
+func leadAutomationName(site *sitedom.Site, r leadRouting) string {
+	if r.Label == "" {
+		return fmt.Sprintf("Site leads — %s", site.Name)
+	}
+	return fmt.Sprintf("Site leads — %s · %s", site.Name, r.Label)
 }
 
 // LeadIntake returns the site's lead intake, provisioning it on first call.
+// Since migration 000152 the intake lives on the site's 'main' form, so this is
+// that form's answer in the shape the /leads endpoints have always returned.
 func (s *Service) LeadIntake(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteLeadIntake, error) {
-	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	site, form, err := s.mainForm(ctx, projectID, siteID)
 	if err != nil {
 		return nil, err
 	}
-	if site.LeadAutomationID != nil && site.IngestNodeID != nil {
-		target := leadTargetProject(site)
-		intake := &sitedom.SiteLeadIntake{
-			AutomationID:    *site.LeadAutomationID,
-			NodeID:          *site.IngestNodeID,
-			WebhookPath:     leadWebhookPathPrefix + site.IngestNodeID.String(),
-			TargetProjectID: target,
-			Tags:            leadTagsOrEmpty(site.LeadTags),
-			AssigneeID:      site.LeadAssigneeID,
+	if form.AutomationID == nil || form.NodeID == nil {
+		res, err := s.provisionFormGraph(ctx, site, form, leadRoutingForForm(site, form), form.LeadProjectID)
+		if err != nil {
+			return nil, err
 		}
-		if site.LeadSealedToken != nil && *site.LeadSealedToken != "" {
-			plain, err := s.decryptSecret(*site.LeadSealedToken)
-			if err != nil {
-				return nil, err
-			}
-			intake.Token = plain
-			intake.HasToken = true
+		s.syncFormsFile(ctx, site)
+		return s.leadIntakeOf(ctx, site, form, res)
+	}
+	return s.leadIntakeOf(ctx, site, form, nil)
+}
+
+// leadIntakeOf assembles the legacy answer from a form's row. res is the graph
+// this call just built — nil on a read, where the credential comes from the
+// row's sealed copy and the inbox task has to be dug out of the trigger's
+// config.
+func (s *Service) leadIntakeOf(ctx context.Context, site *sitedom.Site, form *sitedom.SiteForm, res *leadGraphResult) (*sitedom.SiteLeadIntake, error) {
+	if form.AutomationID == nil || form.NodeID == nil {
+		return nil, sitedom.ErrLeadIntakeUnavailable
+	}
+	token := ""
+	if res != nil {
+		token = res.Token
+	}
+	intake := &sitedom.SiteLeadIntake{
+		AutomationID:    *form.AutomationID,
+		NodeID:          *form.NodeID,
+		WebhookPath:     leadWebhookPathPrefix + form.NodeID.String(),
+		Token:           token,
+		HasToken:        token != "",
+		TargetProjectID: formLeadTarget(site, form),
+		Tags:            leadTagsOrEmpty(form.LeadTags),
+		AssigneeID:      form.LeadAssigneeID,
+	}
+	if token == "" && form.SealedToken != nil && *form.SealedToken != "" {
+		plain, err := s.decryptSecret(*form.SealedToken)
+		if err != nil {
+			return nil, err
 		}
-		// Best effort: the inbox task lives in the trigger node's config, so
-		// a graph the engine cannot read back costs the UI its link, never
-		// the intake itself.
-		intake.InboxTaskID = s.inboxTaskIDFor(ctx, target, intake.AutomationID)
+		intake.Token = plain
+		intake.HasToken = true
+	}
+	if res != nil {
+		// A graph built here knows the task it posts under; no read-back.
+		inboxID := res.InboxTaskID
+		intake.InboxTaskID = &inboxID
 		return intake, nil
 	}
-	return s.provisionLeadIntake(ctx, site)
+	// Best effort: the inbox task lives in the trigger node's config, so
+	// a graph the engine cannot read back costs the UI its link, never
+	// the intake itself.
+	intake.InboxTaskID = s.inboxTaskIDFor(ctx, intake.TargetProjectID, intake.AutomationID)
+	return intake, nil
 }
 
 // RegenerateLeadToken revokes the site's current webhook token and mints a
-// new one, returning its plaintext — the only time it is available. The
-// intake is provisioned first when it does not exist yet; provisioning
-// already mints the first token, so this call only adds one more.
+// new one on its 'main' form, returning the plaintext — the only time it
+// is available. The intake is provisioned first when it does not exist yet.
 func (s *Service) RegenerateLeadToken(ctx context.Context, projectID, siteID uuid.UUID) (string, error) {
-	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	site, form, err := s.mainForm(ctx, projectID, siteID)
 	if err != nil {
 		return "", err
 	}
-	if site.LeadAutomationID == nil || site.IngestNodeID == nil {
-		intake, err := s.provisionLeadIntake(ctx, site)
-		if err != nil {
-			return "", err
-		}
-		return intake.Token, nil
-	}
-	return s.mintLeadToken(ctx, site, leadTargetProject(site), *site.LeadAutomationID, *site.IngestNodeID)
+	return s.mintFormToken(ctx, site, form)
 }
 
 // ListLeadRuns returns the newest page of the intake automation's runs.
@@ -213,88 +280,55 @@ func (s *Service) ListLeadRuns(ctx context.Context, projectID, siteID uuid.UUID,
 }
 
 // UpdateLeadRouting reconfigures where the site's leads land (slice H,
-// decision 8). The routing is baked into the provisioned graph (tags and
-// assignee are create_task fields, the receiver project owns the whole
-// automation), so any routing change re-provisions the intake: the new
-// graph goes live first, the previous automation is deactivated afterwards —
-// a deactivation failure can never leave a dead form. The returned intake
-// carries the fresh plaintext token.
+// decision 8). The routing is baked into the provisioned graph, so any change
+// re-provisions the intake: the new graph goes live first and the previous
+// automation is deactivated afterwards — a deactivation failure can never
+// leave a dead form. The returned intake carries the fresh plaintext token.
 func (s *Service) UpdateLeadRouting(ctx context.Context, projectID, siteID, actorID uuid.UUID, in sitedom.SiteLeadRoutingInput) (*sitedom.SiteLeadIntake, error) {
-	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	site, form, err := s.mainForm(ctx, projectID, siteID)
 	if err != nil {
 		return nil, err
 	}
-	target := leadTargetProject(site)
-	if in.ProjectID != nil {
-		target = *in.ProjectID
-	}
-
-	// Cross-project routing: the caller must be a member of the receiver —
-	// leads from this site would otherwise land in a project they cannot see.
-	if target != site.ProjectID {
-		if s.leadsMembers == nil {
-			return nil, sitedom.ErrLeadIntakeUnavailable
-		}
-		if _, err := s.leadsMembers.FindMember(ctx, target, actorID); err != nil {
-			if errors.Is(err, projectdom.ErrMemberNotFound) {
-				return nil, sitedom.ErrLeadRoutingTargetForbidden
-			}
-			return nil, err
-		}
-	}
-	// The assignee must exist in the receiver too, or the lead task could
-	// never be assigned there.
-	if in.AssigneeID != nil {
-		if s.leadsMembers == nil {
-			return nil, sitedom.ErrLeadIntakeUnavailable
-		}
-		if _, err := s.leadsMembers.FindMember(ctx, target, *in.AssigneeID); err != nil {
-			if errors.Is(err, projectdom.ErrMemberNotFound) {
-				return nil, sitedom.ErrLeadAssigneeInvalid
-			}
-			return nil, err
-		}
-	}
-
-	oldProject := leadTargetProject(site)
-	oldAutomation := site.LeadAutomationID
-
-	// Normalize: routing back into the site's own project stores nil — the
-	// default routing — rather than a redundant copy of the project id.
-	var storedProject *uuid.UUID
-	if in.ProjectID != nil && *in.ProjectID != site.ProjectID {
-		storedProject = in.ProjectID
-	}
-	if err := s.repo.SetSiteLeadRouting(ctx, site.ID, storedProject, in.Tags, in.AssigneeID); err != nil {
-		return nil, err
-	}
-	site.LeadProjectID = storedProject
-	site.LeadTags = in.Tags
-	site.LeadAssigneeID = in.AssigneeID
-
-	intake, err := s.provisionLeadIntake(ctx, site)
+	read, res, err := s.setFormDestination(ctx, site, form, actorID, sitedom.SiteFormDestinationInput{
+		Kind:       sitedom.DestinationLeadTask,
+		ProjectID:  in.ProjectID,
+		Tags:       in.Tags,
+		AssigneeID: in.AssigneeID,
+	})
 	if err != nil {
 		return nil, err
 	}
-	// The old intake is superseded — best effort. The new graph already
-	// carries the routing, so a failed deactivation only leaves a draft the
-	// builder can delete.
-	if oldAutomation != nil {
-		_, _ = s.leadsAutomations.Deactivate(ctx, oldProject, *oldAutomation)
-	}
-	return intake, nil
+	return s.leadIntakeOf(ctx, site, read.Form, res)
 }
 
-// provisionLeadIntake builds the site's lead intake from scratch: the inbox
-// task, the api_trigger → honeypot → timing → create_task → notify
-// automation, its activation and the first webhook token — all inside the
-// site's current routing target. Every step goes through the owning services
-// so the graph stays valid by construction (activation re-validates it).
-func (s *Service) provisionLeadIntake(ctx context.Context, site *sitedom.Site) (*sitedom.SiteLeadIntake, error) {
+// leadGraphResult is what one built graph leaves behind: the pointers the
+// caller records, the project it lives in and the plaintext credential.
+type leadGraphResult struct {
+	AutomationID uuid.UUID
+	NodeID       uuid.UUID
+	// InboxTaskID is the task every lead becomes a child of.
+	InboxTaskID uuid.UUID
+	Target      uuid.UUID
+	// Token is the plaintext webhook credential.
+	Token string
+}
+
+// provisionGraph builds one lead graph from scratch: the inbox task, the
+// api_trigger -> honeypot -> timing -> create_task -> notify automation, its
+// activation and the webhook token minted for its trigger node. persist runs
+// once the graph is live, with the automation and node it must record and the
+// sealed token; the plaintext goes back to the caller.
+//
+// Every step goes through the owning services so the graph stays valid by
+// construction (activation re-validates it). Two concurrent builds of one form
+// could produce two automations — the window is a single click on a form
+// that has none yet and the loser is a draft the builder can delete, so no lock
+// is taken for an MVP.
+func (s *Service) provisionGraph(ctx context.Context, site *sitedom.Site, r leadRouting, persist func(context.Context, uuid.UUID, uuid.UUID, string) error) (*leadGraphResult, error) {
 	if s.leadsAutomations == nil || s.leadsTasks == nil {
 		return nil, sitedom.ErrLeadIntakeUnavailable
 	}
-	target := leadTargetProject(site)
+	target := r.Target
 
 	// 1. The inbox task every lead becomes a child of. The api_trigger's
 	// fixed target task is what lets the walk reach a create_task block at
@@ -302,7 +336,7 @@ func (s *Service) provisionLeadIntake(ctx context.Context, site *sitedom.Site) (
 	// (validateTaskReachability).
 	inbox, err := s.leadsTasks.CreateTask(ctx, taskdom.CreateTaskInput{
 		ProjectID: target,
-		Title:     fmt.Sprintf("Leads — %s", site.Name),
+		Title:     leadInboxTitle(site, r),
 	})
 	if err != nil {
 		return nil, err
@@ -312,7 +346,7 @@ func (s *Service) provisionLeadIntake(ctx context.Context, site *sitedom.Site) (
 	// moment the first form submission arrives.
 	auto, err := s.leadsAutomations.CreateAutomation(ctx, automationdom.CreateAutomationInput{
 		ProjectID: target,
-		Name:      fmt.Sprintf("Site leads — %s", site.Name),
+		Name:      leadAutomationName(site, r),
 		Description: fmt.Sprintf(
 			"Submissions from the %s site's form become tasks under the site's Leads inbox, behind honeypot and fill-time anti-spam checks. Provisioned automatically by the Sites section.",
 			site.Name,
@@ -407,11 +441,11 @@ func (s *Service) provisionLeadIntake(ctx context.Context, site *sitedom.Site) (
 	// 4. The lead task itself: routed tags and, when the routing names an
 	// assignee who is a member of the target, that member as the task's
 	// assignee (project_members ids — applyCreateTask never re-resolves).
-	assigneeMemberIDs := s.resolveLeadAssignee(ctx, target, site)
+	assigneeMemberIDs := s.resolveLeadAssigneeMember(ctx, target, r.Assignee)
 	actionCfg, err := json.Marshal(automationdom.ActionConfig{
 		Create: &automationdom.TaskCreate{
 			Title:       leadTaskTitle,
-			Tags:        leadTaskTags(site),
+			Tags:        leadTaskTags(r.Tags),
 			AssigneeIDs: assigneeMemberIDs,
 		},
 	})
@@ -461,7 +495,7 @@ func (s *Service) provisionLeadIntake(ctx context.Context, site *sitedom.Site) (
 	// notify them by membership id. The message is static text: template
 	// placeholders over the run's vars would render at run time, but the
 	// site name is already baked in at provisioning.
-	notifyMemberIDs := s.resolveLeadNotifyMembers(ctx, target, site)
+	notifyMemberIDs := s.resolveLeadNotifyMembersFor(ctx, target, r.Assignee, site.CreatedBy)
 	if len(notifyMemberIDs) > 0 {
 		notifyCfg, err := json.Marshal(automationdom.ActionConfig{
 			Notify: &automationdom.NotifyAction{
@@ -492,55 +526,55 @@ func (s *Service) provisionLeadIntake(ctx context.Context, site *sitedom.Site) (
 		return nil, err
 	}
 
-	// 6. The webhook token — sealed and persisted like a publish target's
-	// secret; the plaintext is returned to this caller only.
-	token, err := s.mintLeadToken(ctx, site, target, auto.ID, trigger.ID)
+	// 6. The webhook token, sealed like a publish target's secret. The
+	// plaintext goes back to this caller only; persist records the sealed copy
+	// beside the pointers the graph lives under.
+	raw, sealed, err := s.mintWebhookToken(ctx, target, auto.ID, trigger.ID, site.CreatedBy)
 	if err != nil {
 		return nil, err
 	}
-	return &sitedom.SiteLeadIntake{
-		AutomationID:    auto.ID,
-		NodeID:          trigger.ID,
-		WebhookPath:     leadWebhookPathPrefix + trigger.ID.String(),
-		Token:           token,
-		HasToken:        token != "",
-		InboxTaskID:     &inbox.ID,
-		TargetProjectID: target,
-		Tags:            leadTagsOrEmpty(site.LeadTags),
-		AssigneeID:      site.LeadAssigneeID,
+	if err := persist(ctx, auto.ID, trigger.ID, sealed); err != nil {
+		return nil, err
+	}
+	return &leadGraphResult{
+		AutomationID: auto.ID,
+		NodeID:       trigger.ID,
+		InboxTaskID:  inbox.ID,
+		Target:       target,
+		Token:        raw,
 	}, nil
 }
 
-// resolveLeadAssignee maps the routing's assignee account onto the target
+// resolveLeadAssigneeMember maps the routing's assignee account onto the target
 // project's membership — the id TaskCreate.AssigneeIDs carries. Nil when
-// the routing names no assignee or the account is not a member there (the
-// routing write validates this up front; provisioning stays lenient so a
-// removed member never breaks the graph).
-func (s *Service) resolveLeadAssignee(ctx context.Context, target uuid.UUID, site *sitedom.Site) []uuid.UUID {
-	if s.leadsMembers == nil || site.LeadAssigneeID == nil {
+// the routing names no assignee or the account is not a member there: the
+// destination write validates this up front, while provisioning stays lenient
+// so a removed member never breaks the graph.
+func (s *Service) resolveLeadAssigneeMember(ctx context.Context, target uuid.UUID, account *uuid.UUID) []uuid.UUID {
+	if s.leadsMembers == nil || account == nil {
 		return nil
 	}
-	member, err := s.leadsMembers.FindMember(ctx, target, *site.LeadAssigneeID)
+	member, err := s.leadsMembers.FindMember(ctx, target, *account)
 	if err != nil || member == nil {
 		return nil
 	}
 	return []uuid.UUID{member.ID}
 }
 
-// resolveLeadNotifyMembers builds the notification recipient list: the
-// routing assignee's membership when present, otherwise the site's author's
+// resolveLeadNotifyMembersFor builds the notification recipient list: the
+// routing assignee's membership when present, otherwise the site author's
 // membership — decision 10's fallback. Empty when nobody resolves, which
 // simply skips the notify node.
-func (s *Service) resolveLeadNotifyMembers(ctx context.Context, target uuid.UUID, site *sitedom.Site) []uuid.UUID {
+func (s *Service) resolveLeadNotifyMembersFor(ctx context.Context, target uuid.UUID, assignee, author *uuid.UUID) []uuid.UUID {
 	if s.leadsMembers == nil {
 		return nil
 	}
 	var accounts []uuid.UUID
-	if site.LeadAssigneeID != nil {
-		accounts = append(accounts, *site.LeadAssigneeID)
+	if assignee != nil {
+		accounts = append(accounts, *assignee)
 	}
-	if site.CreatedBy != nil {
-		accounts = append(accounts, *site.CreatedBy)
+	if author != nil {
+		accounts = append(accounts, *author)
 	}
 	var out []uuid.UUID
 	for _, accountID := range accounts {
@@ -585,22 +619,20 @@ func (s *Service) inboxTaskIDFor(ctx context.Context, projectID, automationID uu
 	return nil
 }
 
-// mintLeadToken generates a webhook token for the site's ingest node in the
-// intake's target project, seals it and persists the whole intake pointer
-// set in one write. GenerateWebhookToken revokes whichever token preceded
-// it, so a regeneration invalidates the old credential centrally.
-func (s *Service) mintLeadToken(ctx context.Context, site *sitedom.Site, projectID, automationID, nodeID uuid.UUID) (string, error) {
+// mintWebhookToken generates a webhook token for one node and seals it.
+// GenerateWebhookToken revokes whichever token preceded it, so a regeneration
+// invalidates the old credential centrally. Persisting the sealed copy is the
+// caller's business: a form row keeps its own, and nothing writes the legacy
+// columns on the site row any more.
+func (s *Service) mintWebhookToken(ctx context.Context, projectID, automationID, nodeID uuid.UUID, actor *uuid.UUID) (string, string, error) {
 	_, raw, err := s.leadsAutomations.GenerateWebhookToken(ctx, projectID, automationID, nodeID,
-		automationdom.WebhookTokenActor{UserID: site.CreatedBy})
+		automationdom.WebhookTokenActor{UserID: actor})
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	sealed, err := s.encryptSecret(raw)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	if err := s.repo.SetSiteLeadIntake(ctx, site.ID, &automationID, &nodeID, &sealed); err != nil {
-		return "", err
-	}
-	return raw, nil
+	return raw, sealed, nil
 }

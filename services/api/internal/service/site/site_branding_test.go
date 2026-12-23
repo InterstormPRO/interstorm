@@ -81,12 +81,21 @@ func (f *fakeImportHTTP) Do(*http.Request) (*http.Response, error) {
 	}, nil
 }
 
-// brandingEnvs answers the one exec the branding pass makes.
+// kitAnswer reports a successful kit pass, so the branding tests stay about
+// branding: saving the identity re-applies the kit in the same call and an
+// unanswered exec would fail that pass.
+func kitAnswer(string) (string, int, error) {
+	return kitJSON, 0, nil
+}
+
+// brandingEnvs answers the two execs the branding pass makes: brand.mjs, whose
+// report the test asserts on, and the kit pass that follows it.
 func brandingEnvs(answer func(script string) (string, int, error)) *fakeContentEnvs {
 	return &fakeContentEnvs{
 		env: runningEnv(),
 		responses: map[string]func(script string) (string, int, error){
 			"node " + contentScriptsDir + "/brand.mjs": answer,
+			"node " + contentScriptsDir + "/kit.mjs":   kitAnswer,
 		},
 	}
 }

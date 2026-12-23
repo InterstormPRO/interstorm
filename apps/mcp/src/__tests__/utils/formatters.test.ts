@@ -15,6 +15,7 @@ import type {
 	Project,
 	ProjectMember,
 	Site,
+	SiteForm,
 	Sprint,
 	Task,
 	TaskActivity,
@@ -26,6 +27,8 @@ import {
 	formatList,
 	formatProject,
 	formatSite,
+	formatSiteForm,
+	formatSiteFormList,
 	formatSiteListItem,
 	formatSprint,
 	formatTask,
@@ -747,6 +750,36 @@ describe("formatSite", () => {
 		expect(formatted).toContain("Status: error");
 		expect(formatted).toContain("Error: starter scaffold failed");
 	});
+
+	// A kit apply is judged by what the site looks like afterwards, so the
+	// palette has to survive the trip through formatSite — and a color nobody
+	// chose stays out of the line rather than printing as an empty hex.
+	it("prints the brand colors, typography and theme switch it was given", () => {
+		const formatted = formatSite({
+			...baseSite,
+			branding: {
+				brand: "#1d4ed8",
+				brand_secondary: "#93c5fd",
+				fonts: { body: "Inter", headings: "Fraunces" },
+			},
+			themes_enabled: true,
+			favicon_url: "/api/v1/sites/site-1/favicon",
+		});
+		expect(formatted).toContain(
+			"Brand: brand #1d4ed8, brand2 #93c5fd | fonts: body Inter, headings Fraunces | theme switch: on | favicon: /api/v1/sites/site-1/favicon",
+		);
+	});
+
+	it("says the starter's palette is still in play when nothing was chosen", () => {
+		const formatted = formatSite(baseSite);
+		expect(formatted).toContain(
+			"Brand: no colors chosen (the starter's own palette) | fonts: not set | theme switch: off | favicon: none",
+		);
+		// The kit is derived state, so the view can only say where the chrome
+		// lives and how an agent proves it is there.
+		expect(formatted).toContain("Site kit: src/paca-kit");
+		expect(formatted).toContain("call apply_site_kit");
+	});
 });
 
 describe("formatSiteListItem", () => {
@@ -775,5 +808,107 @@ describe("formatSiteListItem", () => {
 				error_message: "no node answered",
 			}),
 		).toContain("error: no node answered");
+	});
+});
+
+describe("formatSiteForm", () => {
+	const baseForm: SiteForm = {
+		id: "f1",
+		site_id: "s1",
+		slug: "main",
+		name: "Main form",
+		fields: [
+			{ key: "email", label: "Email", type: "email", required: true },
+			{
+				key: "budget",
+				label: "Budget",
+				type: "select",
+				options: ["small", "large"],
+			},
+		],
+		submit_label: "Send",
+		success_text: "Thanks!",
+		destination_kind: "lead_task",
+		has_token: true,
+		webhook_path: "/api/v1/webhooks/automations/n1",
+		created_at: "2026-12-14T00:00:00Z",
+		updated_at: "2026-12-14T00:00:00Z",
+	};
+
+	it("states the slug a page renders the form under and its fields", () => {
+		const text = formatSiteForm(baseForm);
+		expect(text).toContain("Slug: main");
+		expect(text).toContain("email (Email), type: email, required");
+		// A select's choices are the only values it can ever carry.
+		expect(text).toContain("options: small | large");
+		expect(text).toContain("Posted to: /api/v1/webhooks/automations/n1");
+	});
+
+	it("says what the destination is for a lead task", () => {
+		const text = formatSiteForm({
+			...baseForm,
+			lead_project_id: "p2",
+			lead_tags: ["sales"],
+		});
+		expect(text).toContain("lead task in project p2");
+		expect(text).toContain("tagged sales");
+	});
+
+	it("names the automation and its node for an automation destination", () => {
+		const text = formatSiteForm({
+			...baseForm,
+			destination_kind: "automation",
+			automation_id: "a1",
+			node_id: "n9",
+		});
+		expect(text).toContain("automation a1 (webhook node n9)");
+	});
+
+	it("points at the destination write when the intake is missing", () => {
+		const text = formatSiteForm({
+			...baseForm,
+			has_token: false,
+			webhook_path: "",
+		});
+		expect(text).toContain("not provisioned yet");
+		expect(text).toContain("set_site_form_destination");
+		expect(text).toContain("Posted to: nothing yet");
+	});
+});
+
+describe("formatSiteFormList", () => {
+	const main: SiteForm = {
+		id: "f1",
+		site_id: "s1",
+		slug: "main",
+		name: "Main form",
+		fields: [],
+		submit_label: "",
+		success_text: "",
+		destination_kind: "lead_task",
+		has_token: true,
+		created_at: "2026-12-14T00:00:00Z",
+		updated_at: "2026-12-14T00:00:00Z",
+	};
+
+	it("marks the primary form and the slugs a page can render", () => {
+		const text = formatSiteFormList([
+			main,
+			{ ...main, id: "f2", slug: "demo", name: "Demo", has_token: false },
+		]);
+		expect(text).toContain("- main ·");
+		expect(text).toContain("primary (what /leads serves)");
+		expect(text).toContain("- demo ·");
+		// One line per form, so a long list stays readable.
+		expect(text.split("\n")[0].startsWith("- ")).toBe(true);
+	});
+
+	it("counts the forms that still owe a destination", () => {
+		const text = formatSiteFormList([main]);
+		expect(text).toContain('<LeadForm form="slug" />');
+		expect(text).toContain('<Button form="slug" />');
+		expect(formatSiteFormList([{ ...main, has_token: false }])).toContain(
+			"1 of them have no intake yet",
+		);
 	});
 });

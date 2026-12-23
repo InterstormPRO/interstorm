@@ -146,17 +146,25 @@ A project's team mailboxes and the customer requests that arrive in them. Everyt
 
 A request is a customer's letter, not a task: `task_id` says whether one was made from it. Letters kept as `headers_only` are reported as "not stored" rather than empty - their contents must not be guessed. Automatic replies (out of office, bounces) are labelled.
 
-### 18. Sites (9 tools)
+### 18. Sites (17 tools)
 The project's Astro sites - the Sites section in the web UI. The two read tools are what makes a site findable without a human pasting a UUID: every other site tool addresses one by id. Creation is the agent entry over the same `POST /api/v1/projects/:projectId/sites` the wizard posts to, so both funnels share one service path; the project's `sites:write` action decides who may write, `sites:read` who may read.
 - `list_sites` - One page of the project's sites - name, id, slug, status, starter, where it serves, hosting, languages, repository and environment - optionally narrowed by `search` (name/slug) or `statuses`. This is where a site id comes from
-- `get_site` - One site's full state: status, provisioning error, linked repository and environment, hosting mode, custom domain, public address, languages, auto-deploy. The way to check a create/duplicate finished before telling anyone a site is live
+- `get_site` - One site's full state: status, provisioning error, linked repository and environment, hosting mode, custom domain, public address, languages, auto-deploy, plus the brand colors, typography slots, theme switch and favicon the owner chose, and the slugs of the lead forms its pages can render. The way to check a create/duplicate finished before telling anyone a site is live. The kit itself is derived state, so this view cannot say whether it is installed — `apply_site_kit` answers that
 - `create_site` - Scaffold a site from an official Astro starter (`minimal`, `blog`, `portfolio`, `marks`), optionally linked to a repository from `list_repositories`; provisioning runs asynchronously and the reply carries the site's status (`creating`/`provisioning` - in progress, `ready` - live, `error` - the failure and where to retry it)
 - `duplicate_site` - Copy a ready site's project files into a new site with its own environment; the copy keeps the starter and gets none of the original's domain, public address, auto-deploy switch or lead intake, and its repository has to be one the user created beforehand (`SITE_NOT_READY` when the source is still provisioning, `SITE_SLUG_TAKEN` on a slug the project already uses)
 - `commit_site` - Commit the site workspace and push it to the linked repository, the landing step of an editing turn; unlike `git_push` it targets the default branch because the push is the release, and auto-deploy republishes from it (`committed: false` when the tree was already clean, `SITE_NO_REPOSITORY` when no repository is linked)
+- `apply_site_kit` - Install or refresh the site kit — the shared chrome every page builds on: `src/paca-kit` with `SiteLayout`, `SiteHead`, `SiteHeader`, `SiteFooter`, `Button`, `LeadForm`, the `site` settings collection and `forms.json`. Idempotent and safe to call at any time: product-owned files are rewritten, while the owner's content, `src/content/site/site.json` and the site's own pages are never touched, and the write is committed to the linked repository. The answer says whether the kit reached the tree (`installed`), how many files this pass changed (`files`, 0 on a re-apply that found the kit in place) and how many lead forms `forms.json` holds. Needs a site in status `ready`; one still provisioning gets its kit from the provisioner
 - `generate_site_image` - Draw a picture with the instance's image provider into the site's `public/images` library and return its url for content to reference; `IMAGE_PROVIDER_NOT_CONFIGURED` means the admin has to configure a provider first
 - `list_site_collections` - The site's Astro content collections with the fields each one expects (its real Zod schema, dumped to JSON-Schema) and the entry files it holds - the CMS editor's own view, and the starting point for any content edit
 - `read_site_entry` - One entry's data: the JSON payload of a `.json` file or the frontmatter fields of a markdown one (`src/content/<collection>/...` paths from `list_site_collections` are accepted as they are)
 - `write_site_entry` - Create or update one entry's data. The site's own schema validates it inside the environment before anything is written, and a linked repository gets a commit and push, so auto-deploy republishes (`CONTENT_ENTRY_INVALID` quotes the field the schema refused). A markdown file's body is left untouched - write prose as a workspace file
+- `list_site_forms` - The site's named lead forms - each one with its own slug, fields, webhook node, credential and destination. The slug is what a page renders it under (`<LeadForm form="slug" />`), so this is how an agent knows a form exists before putting one on a page; the site's `main` form is the primary one the legacy `/leads` routes serve. Every site has at least one. The webhook credential is deliberately absent from the answer
+- `create_site_form` - Add a named form: an immutable URL-safe `slug`, a name, up to 12 fields (`text`, `email`, `tel`, `textarea`, `select` with options, `checkbox`), an optional submit label and success message. The write rewrites `src/paca-kit/forms.json` and commits it, so `<LeadForm form="slug" />` finds the form on the site's next build. A site carries at most 10 forms, and a new one has no intake until `set_site_form_destination` says where submissions go
+- `update_site_form` - Change a form's name, fields, submit label or success text. The slug is required and must be the one the form already has (it is immutable; a different one is refused, because a page already renders it). `fields` REPLACES the whole field list, so read the form first and send every field to keep
+- `list_site_form_destinations` - The automations a form's submissions can feed, each with its status and the webhook nodes it already exposes - the candidates `set_site_form_destination` draws from. Only the site's own project's automations are offered
+- `set_site_form_destination` - Point a form at where its submissions go. `lead_task` turns a submission into a routed task (project, tags, default assignee) and provisions the form's own intake; `automation` posts it to an automation's webhook node, and `nodeId: null` lets the service create the node. The write revokes the previous credential and rewrites `forms.json`. Never post to `webhook_path` yourself and never echo a token - a page renders the form with `<LeadForm form="slug" />`
+- `list_site_pages` - The site's route inventory: every file under `src/pages` with the route it answers at, its title and description read from the file, its kind (`static`, `dynamic` behind a parameter segment, `collection`-driven) and its language when the route is prefixed with one of the site's locales. The walk runs live inside the site's environment, so hand-written and agent-written pages appear alike. Read it before adding a page and before linking to one - internal links should only point at routes that exist
+- `create_site_page` - Land one page on the site kit's `SiteLayout`: a lowercase `route` (`about`, `blog/post`), a `title`, an optional meta `description`, a `template` (`page` - the default plain body, `landing` - a hero whose call-to-action button opens the site's `main` form when it exists, `contacts` - the body with `<LeadForm form="main" />` inline) and `addToMenu` to append the page to the site collection's menu. An existing route is refused (`SITE_PAGE_EXISTS`), never overwritten; with a repository linked the write is committed and auto-deploy republishes
 
 ### 19. Meetings (3 tools)
 A project's video meetings - the Meetings page and the calendar's meeting chips in the web UI. The tools post the same `/api/v1/projects/:projectId/meetings` routes the page uses, so the project's `meetings:write` action decides what an agent may do and a workspace with meetings switched off refuses every call.
@@ -168,8 +176,8 @@ Booking and reading is the whole surface here: joining a room, recording, the tr
 
 ## Statistics
 
-- **Total Tools**: 152 MCP tools
-- **Categories**: 19 different categories
+- **Total Tools**: 160 MCP tools
+- **Categories**: 20 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
 ## API Endpoints by Category
@@ -294,6 +302,7 @@ Booking and reading is the whole surface here: joining a room, recording, the tr
 - GET /api/v1/projects/:projectId/sites/:siteId
 - POST /api/v1/projects/:projectId/sites/:siteId/duplicate
 - POST /api/v1/projects/:projectId/sites/:siteId/commit
+- POST /api/v1/projects/:projectId/sites/:siteId/kit/apply
 - POST /api/v1/projects/:projectId/sites/:siteId/images/generate
 - GET /api/v1/projects/:projectId/sites/:siteId/content/collections
 - GET /api/v1/projects/:projectId/sites/:siteId/content/:collection/entry?path=

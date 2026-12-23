@@ -312,6 +312,144 @@ The second wave of ports from upstream Paca (v0.23.0).
   calendar could list past-due tasks from a deleted project — and the people
   lookup for those rows failed the whole page (fork-local).
 
+The third wave of ports from upstream Paca (v0.23.0): eight security merges,
+each named with the advisory it answers, and nine ordinary fixes.
+
+- **`GET /agents` no longer answers with a global agent's configuration.** It
+  mounted the same handler as `GET /admin/agents`, so every signed-in caller
+  could read each global agent's model, base URL, API-key presence, system
+  prompt, git committer identity, MCP servers, skills, environment variable
+  names and role summary — exactly the reconnaissance one needs before driving
+  an agent through the chat surface. The listing has its own view and handler,
+  and `ChattableAgentResponse` names the fields a chat may use and nothing else
+  (upstream security merge 6f54686cc, GHSA-98xv-pw56-x8xj).
+- **Configuring a global agent is a workspace right, not a project one.** Every
+  route that edits an agent's settings, deletion, model credentials, bridge and
+  MCP keys, avatar, MCP servers, skills, environment variables or git identity
+  was gated with `agents:write` on `project/<P>/agent/<A>`. A global agent is a
+  single shared row and credential set invited into many projects, so a role
+  scoped to one project could rewrite it, mint its keys or delete it for
+  everyone. Configuration routes now resolve the agent before authorizing:
+  `agent/<A>` for a global one and `project/<P>/agent/<A>` for one the project
+  owns, while `AgentUse` stays for reads, chat sessions and memories (upstream
+  security merge afbdd47fd, GHSA-4g24-wfv6-mqg9 and GHSA-xxc8-ggm7-vmxp).
+- **A plugin request that matches no declared route is refused by the host.**
+  `PluginHandler.ProxyRequest` forwarded the request even when nothing matched,
+  and the declared route is where a plugin's auth policy lives — middlewares,
+  requireActions, project scope. The SDK normalises the path there and matches
+  again, which let a project-prefixed variant of a gated global route run with
+  no host-side policy while the host reported the plugin's own 404. An
+  undeclared path now answers `PLUGIN_NOT_FOUND` and never reaches the runtime
+  (upstream security merge 1d9499be4, GHSA-rpcg-5h3x-p743).
+- **The task-link listing is scoped to the tasks the caller may read.** `GET
+  /projects/{p}/tasks/{t}/links` answered from an unscoped query, so the page
+  named every task linked to the requested one — id, number, title, status and
+  type — including tasks the caller's IAM data scope exists to hide, and the
+  total counted them too. Its two siblings in that repository already ran under
+  `scopeSQL`; this one was missed, and the route gate cannot help because it
+  authorizes the task named in the path, never the far side of its links
+  (upstream security merge 5ab67ad8).
+- **A global agent's credential is bound to role assignment.** The two key
+  routes and their project twins asked for `agents:write` alone. A key
+  authenticates its holder with the agent's platform roles, so an ADMIN — which
+  holds `agents:write` on every global agent and no `roles:assign` — could mint
+  a credential for a SUPER_ADMIN agent and act with authority it could not
+  grant itself; nothing bound the mint to a session either, so a leaked agent
+  key could mint more of them. They now require a JWT session and
+  `HoldGlobalAgentRoles`, which asks for `roles:assign` on every platform role
+  the agent holds (upstream security merge 8a73c1d4, GHSA-h3wf-x2v5-x7xf).
+- **A project agent's credential is bound to project role assignment.** The
+  credential of a project agent carries its roles inside that project, and the
+  built-in Editor role holds `agents:write` on the project's agents with no
+  `roles:assign`, so a project Editor could mint a credential for an agent
+  holding project Admin and act with that authority — including adding a member
+  as Admin, which the same routes were meant to make impossible.
+  `HoldProjectAgentRoles` now guards both project routes (upstream security
+  merge 5c28aef7, GHSA-ff88-f94w-7fqc).
+- **An uploaded page that is really a script is served as a download.** Project
+  files come from `/storage` on the app's own origin and the presigned URL
+  carried a `Content-Disposition` only when the caller asked for a download,
+  while the declared content type comes from the uploader: an uploaded
+  `report.html`, or a `notes.txt` that is HTML under a different name, opened
+  inline and ran script with the app's cookies. `storage.DownloadDisposition`
+  is the shared answer — active content is always `attachment`, checked by type
+  and by name because the type lies — and all three presigns use it (upstream
+  security merge 784434d0, GHSA-6cw3-9qj7-7ch6).
+- **A task cannot point at another project's sprint, task type or member.** The
+  write took `sprint_id`, `task_type_id` and `assignee_ids` as opaque ids and
+  stored whatever it was given, and an answer that distinguishes "belongs to
+  another project" from "does not exist" turns the endpoint into a probe for
+  objects behind other people's project boundaries. A missing id and a foreign
+  id now give the same `TASK_REFERENCE_NOT_IN_PROJECT`, answered as 400, and
+  the check runs before the row is written (upstream security merge 6fffdd84,
+  GHSA-5v29-jg4g-whmm).
+- **A transient git failure keeps the provider's own words.** A wasm git
+  provider that dies inside a trap answers with a transient code and an
+  explanation of which plugin broke and why; `providerError` flattened that
+  into a bare 503 `GIT_PROVIDER_UNAVAILABLE` with a fixed sentence, leaving a
+  status the platform returns for a hundred other reasons as the only trace.
+  The handler already had `withProviderMessage`, which attaches
+  `details.provider_message`, redacted and capped, but only the settings-page
+  path used it, so every agent-facing operation lost the text (upstream #936).
+- **A member who cannot edit the project is told that they cannot.**
+  `GeneralSettings` sends `PATCH /projects/:id`, and a person who can open the
+  page but holds no `project:update` right got a 403 that fell through to
+  "Failed to update project. Please try again." — an invitation to retry an
+  action that can never succeed, with no hint that the problem is their role.
+  The missing `Forbidden` branch now answers with the no-permission message
+  (upstream #907).
+- **The project settings page is judged by a project-scoped permission.** The
+  route decided its flags with `hasPermission(X) || hasProjectPermission(X)`,
+  and the left side reads the workspace query, which answers actions on their
+  platform roots: it does contain `projects:write`, `projects:delete` and
+  `roles:write` for anyone allowed to create projects. Such a person, holding
+  no role in this project, got an editable General form and a live "Delete
+  project" button while the server answered 403 (upstream #908).
+- **Avatar initials stay inside the box they are drawn in.** `EntityAvatar`
+  sets its box and its font together, but that text size reached the initials
+  only through inheritance while `AvatarFallback` declares its own `text-sm`,
+  so a 20px avatar drew 14px glyphs that spilled past the circle — and a
+  fallback is where every human without an uploaded picture ends up. The size
+  is repeated on the fallback through a `FALLBACK_TEXT` map, with
+  `leading-none` so the line box cannot push the glyph out vertically either
+  (upstream #826).
+- **A wide mermaid diagram scrolls instead of being clipped.** BlockNote
+  renders a custom block's view as a flex item of `.bn-block-content`, a row
+  flex container whose `min-width` resolves to `auto`, so the block grew to the
+  SVG's natural width instead of stopping at the editor column and the clipping
+  happened above the element meant to scroll. `w-full min-w-0` on the block's
+  own box makes it shrinkable again, so the scrollbar lands inside the diagram
+  where it belongs (upstream #842).
+- **The gantt task column handle can be dragged along the chart.** It lived
+  inside the sticky task-column header cell, which is `h-11`, so the grip was a
+  44px strip at the top of a chart that can be thousands of pixels tall and the
+  edge it was meant to drag was visible only above the header row. It is now
+  rendered in a `pointer-events-none` overlay spanning the whole chart body,
+  with a sticky full-height box inside it whose width follows the column; only
+  the handle re-enables pointer events, so the overlay cannot eat clicks on the
+  rows (upstream #922).
+- **A new LLM agent starts on the presets' default model.** The create dialog
+  seeded its model field with `claude-sonnet-4-5-20250929`, which Anthropic
+  retires on 2026-11-30, while every Anthropic preset already named
+  `claude-sonnet-4-6`. The literal became an exported `DEFAULT_LLM_MODEL` that
+  the five presets, the dialog's initial value and its reset all read (upstream
+  #822).
+- **An over-long list column header is clipped, not overlapped.** The list
+  view's column-header row gives every visible field a fixed-width cell, and a
+  label longer than its column — normal for inflected languages — ran over the
+  header beside it. Each dynamic cell now carries `truncate` plus a `title`
+  with the full label, so the text is cut with an ellipsis and the whole label
+  stays reachable on hover (upstream #896).
+- **The board keeps its scroll position when a task modal opens and closes.**
+  Opening a task rewrote `?taskId=` with `history.pushState({}, "", url)`: the
+  empty state object dropped TanStack Router's `__TSR_key`, so scroll
+  restoration cached the board under the bare href at whatever position the
+  modal had left it — usually top-left — and snapped it back there on every
+  close. The URL write now goes through one helper that keeps
+  `window.history.state` and silences router subscribers while it runs, and a
+  column that starts fetching after the view has loaded no longer unmounts the
+  board (upstream #855).
+
 ### Changed
 
 - **The bundled RustFS moved to 1.0.7.** Object storage is no longer pinned to

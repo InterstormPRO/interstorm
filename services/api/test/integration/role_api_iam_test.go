@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -19,8 +20,10 @@ import (
 	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
 	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
 	apikeysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/apikey"
+	projectsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/project"
 	rolesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/role"
 	serviceaccountsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/serviceaccount"
+	usersvc "github.com/InterstormPRO/interstorm/services/api/internal/service/user"
 	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
@@ -37,6 +40,24 @@ type roleAPIEnv struct {
 	authz  *iam.Authorizer
 	server http.Handler
 	tokens *jwttoken.Manager
+}
+
+// iamActionsReader resolves an account's platform-level actions the way
+// bootstrap's platformActionsReader does: EffectiveActions with no project.
+// The user service takes it as its global-permission source, so
+// /users/me/global-permissions reports what the authorizer really allows.
+type iamActionsReader struct{ a *iam.Authorizer }
+
+func (r iamActionsReader) ListGlobalPermissions(ctx context.Context, userID uuid.UUID) ([]iam.Action, error) {
+	acts, err := r.a.EffectiveActions(ctx, iam.User(userID.String()), "")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]iam.Action, len(acts))
+	for i, a := range acts {
+		out[i] = iam.Action(a)
+	}
+	return out, nil
 }
 
 func newRoleAPIEnv(t *testing.T) *roleAPIEnv {
@@ -59,7 +80,11 @@ func newRoleAPIEnv(t *testing.T) *roleAPIEnv {
 		Role:            handler.NewRoleHandler(svc),
 		RoleAttachments: httpmw.NewRoleServiceAttachments(svc),
 		ServiceAccount:  handler.NewServiceAccountHandler(serviceaccountsvc.New(pgRepo.NewServiceAccountRepository(db)), apiKeys),
-		Log:             slog.New(slog.NewTextHandler(io.Discard, nil)),
+		// The me/permissions endpoints live on these two handlers, so leaving
+		// them out would route the requests at a nil receiver.
+		User:    handler.NewUserHandler(usersvc.New(pgRepo.NewUserRepository(db), iamActionsReader{authz})),
+		Project: handler.NewProjectHandler(projectsvc.New(pgRepo.NewProjectRepository(db), pgRepo.NewTaskRepository(db), nil), authz),
+		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	env := &roleAPIEnv{t: t, db: db, authz: authz, server: srv, tokens: tokens}
 	return env
@@ -125,6 +150,24 @@ func (r apiResult) data(t *testing.T, into any) {
 	}
 	if err := json.Unmarshal(env.Data, into); err != nil {
 		t.Fatalf("decode data %s: %v", env.Data, err)
+	}
+}
+
+// items decodes a cursor-paginated list body. The list endpoints answer with
+// {"data":{"items":[…],"page_size":n,"next_cursor":…,"total_count":n}}, so the
+// payload is a page rather than the bare array it used to be.
+func (r apiResult) items(t *testing.T, into any) {
+	t.Helper()
+	var env struct {
+		Data struct {
+			Items json.RawMessage `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(r.body, &env); err != nil {
+		t.Fatalf("decode %s: %v", r.body, err)
+	}
+	if err := json.Unmarshal(env.Data.Items, into); err != nil {
+		t.Fatalf("decode items %s: %v", env.Data.Items, err)
 	}
 }
 
@@ -340,7 +383,7 @@ func TestRolesAPI_EndToEnd(t *testing.T) {
 			ID   string `json:"id"`
 			Name string `json:"name"`
 		}
-		e.call(admin, http.MethodGet, projectRoles+"/", nil).data(t, &list)
+		e.call(admin, http.MethodGet, projectRoles+"/", nil).items(t, &list)
 		for _, r := range list {
 			if r.Name == "Task editor" {
 				editor.ID = r.ID
@@ -691,9 +734,11 @@ func TestRolesAPI_EndToEnd(t *testing.T) {
 			`]}`, &p)
 		e.attach(leadRole, lead, &p)
 
-		// GET /projects/:id/members/me/permissions should include roles:assign
+		// GET /projects/:id/members/me/permissions should include roles:assign.
+		// The endpoint reports the caller's effective actions, not a
+		// permissions list, so that is the field to read.
 		var projectPerms struct {
-			Permissions []string `json:"permissions"`
+			Actions []string `json:"actions"`
 		}
 		res := e.call(lead, http.MethodGet, "/projects/"+pj+"/members/me/permissions", nil)
 		if res.code != http.StatusOK {
@@ -701,14 +746,14 @@ func TestRolesAPI_EndToEnd(t *testing.T) {
 		}
 		res.data(t, &projectPerms)
 		found := false
-		for _, perm := range projectPerms.Permissions {
+		for _, perm := range projectPerms.Actions {
 			if perm == "roles:assign" {
 				found = true
 				break
 			}
 		}
 		if !found {
-			t.Errorf("roles:assign not in project permissions (got %v), but lead can assign those specific roles", projectPerms.Permissions)
+			t.Errorf("roles:assign not in project permissions (got %v), but lead can assign those specific roles", projectPerms.Actions)
 		}
 
 		// For platform-level roles:assign on specific role IDs
@@ -721,7 +766,7 @@ func TestRolesAPI_EndToEnd(t *testing.T) {
 		e.attach(platformLeadRole, platformLead, nil)
 
 		var globalPerms struct {
-			Permissions []string `json:"permissions"`
+			Actions []string `json:"actions"`
 		}
 		res = e.call(platformLead, http.MethodGet, "/users/me/global-permissions", nil)
 		if res.code != http.StatusOK {
@@ -729,14 +774,14 @@ func TestRolesAPI_EndToEnd(t *testing.T) {
 		}
 		res.data(t, &globalPerms)
 		found = false
-		for _, perm := range globalPerms.Permissions {
+		for _, perm := range globalPerms.Actions {
 			if perm == "roles:assign" {
 				found = true
 				break
 			}
 		}
 		if !found {
-			t.Errorf("roles:assign not in global permissions (got %v), but platform lead can assign that specific role", globalPerms.Permissions)
+			t.Errorf("roles:assign not in global permissions (got %v), but platform lead can assign that specific role", globalPerms.Actions)
 		}
 	})
 }

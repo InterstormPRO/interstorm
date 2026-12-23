@@ -67,7 +67,7 @@ func TestServiceAccountsAPI_EndToEnd(t *testing.T) {
 			Roles    []struct{ Name string }
 		}
 		res := e.call(manager, http.MethodGet, "/admin/service-accounts", nil)
-		res.data(t, &list)
+		res.items(t, &list)
 		if res.code != http.StatusOK || len(list) != 1 || list[0].ID != created.ID {
 			t.Fatalf("list: %d %+v", res.code, list)
 		}
@@ -107,7 +107,7 @@ func TestServiceAccountsAPI_EndToEnd(t *testing.T) {
 		}
 		var list []map[string]any
 		res = e.call(manager, http.MethodGet, "/admin/service-accounts/"+created.ID+"/api-keys", nil)
-		res.data(t, &list)
+		res.items(t, &list)
 		if len(list) != 1 {
 			t.Fatalf("keys listed: %d", len(list))
 		}
@@ -149,7 +149,7 @@ func TestServiceAccountsAPI_EndToEnd(t *testing.T) {
 		if res.code != http.StatusOK {
 			t.Fatalf("the account's read role must apply, got %d %s", res.code, res.body)
 		}
-		res.data(t, &listed)
+		res.items(t, &listed)
 		if len(listed) != 1 || len(listed[0].Roles) != 1 || listed[0].Roles[0].Name != "SA reader" {
 			t.Fatalf("the list must show the account's role: %+v", listed)
 		}
@@ -219,7 +219,14 @@ func TestServiceAccountsAPI_EndToEnd(t *testing.T) {
 	})
 
 	t.Run("deleting the account stops everything", func(t *testing.T) {
-		res := e.call(manager, http.MethodPost, "/admin/service-accounts/"+created.ID+"/api-keys", map[string]any{"name": "again"})
+		// Minting a key lets its holder act as the account, so the route also
+		// requires the caller to hold every role the account has. By now it
+		// carries roles the manager cannot assign, so the platform
+		// administrator mints instead — the guard is not what this checks.
+		res := e.call(root, http.MethodPost, "/admin/service-accounts/"+created.ID+"/api-keys", map[string]any{"name": "again"})
+		if res.code != http.StatusCreated {
+			t.Fatalf("second mint: %d %s", res.code, res.body)
+		}
 		var k2 struct{ Key string }
 		res.data(t, &k2)
 		if res := e.callKey(k2.Key, http.MethodGet, "/admin/service-accounts", nil); res.code != http.StatusOK {

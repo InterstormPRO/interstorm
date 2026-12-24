@@ -23,6 +23,17 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [1.1.1] — 2026-12-24
+
+### Fixed
+
+- **The named-forms migration applies on upgrade.** The 000152
+  backfill cast bound to the last string literal of the concatenated
+  JSON, so Postgres rejected it with "invalid input syntax for type
+  json" and every upgrade to 1.1.0 stopped at the migration step. The
+  cast now wraps the whole concatenation; the CI upgrade rehearsal
+  that caught this is green again.
+
 ## [1.1.0] — 2026-12-23
 
 ### Added

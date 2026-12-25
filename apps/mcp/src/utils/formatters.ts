@@ -565,9 +565,10 @@ export function formatSiteFormList(forms: SiteForm[]): string {
 
 /**
  * Formats the page inventory: one line per route — what answers there, which
- * file it comes from, its kind and language when the walk could tell. An
- * agent links only to routes listed here, so the count and the routes are the
- * actionable part; titles come from each file's own meta.
+ * file or collection entry it comes from, and whether the studio can edit it
+ * inline. An agent links only to routes listed here, so the count and the routes
+ * are the actionable part; a template page's words are content (edit them with
+ * write_site_entry), a custom page's are code (edit the file).
  * @param pages - The site's inventoried pages
  * @returns One block of page lines
  */
@@ -577,9 +578,10 @@ export function formatSitePageList(pages: SitePage[]): string {
 			const parts = [
 				page.route,
 				page.title || "(no title)",
-				`file: ${page.file}`,
 				`kind: ${page.kind}`,
+				page.entry ? `entry: pages/${page.entry}` : `file: ${page.file}`,
 			];
+			if (page.in_menu) parts.push("in menu");
 			if (page.locale) parts.push(`locale: ${page.locale}`);
 			if (page.description) parts.push(`"${page.description}"`);
 			return `- ${parts.join(" · ")}`;

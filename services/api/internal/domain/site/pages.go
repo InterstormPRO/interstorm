@@ -1,11 +1,14 @@
 package sitedom
 
-// Pages (slice 3): the site's route inventory and one new page's write. Unlike
-// the named forms there is nothing to persist — the inventory is a live dump of
-// src/pages run inside the site's environment, so a page created by hand, by an
-// agent or by the panel all appear without a row to keep in sync. The only
-// write is a new file, and the route is its address: the same URL-safe
-// alphabet the site's slug follows, one segment per folder.
+// Pages (slice 3, studio stage 3): the site's route inventory and one new
+// page's write. Unlike the named forms there is nothing to persist — the
+// inventory is a live dump of the workspace, so a route an owner added by hand,
+// an agent generated or the studio created appears without a row to keep in
+// sync. The dump reads two halves: the kit's 'pages' collection under
+// src/content/pages, whose entries are inline-editable template pages, and the
+// .astro files under src/pages that the kit does not own, which are listed as
+// custom. The only write is a new entry, and the route is its address: the same
+// URL-safe alphabet the site's slug follows, one segment per folder.
 
 import (
 	"errors"
@@ -24,13 +27,14 @@ const (
 	PageTemplateContacts = "contacts"
 )
 
-// The kinds the inventory reports: a route with a parameter segment is
-// dynamic, a file that pulls the content collections is collection, the rest
-// are static.
+// The kinds the inventory reports, and the only distinction the studio cares
+// about: 'template' is a page the kit renders from a 'pages' collection entry,
+// so every text and picture on it is a field the editor can click; 'custom' is
+// a file someone wrote by hand or an agent generated, which the studio lists
+// and previews but never edits inline.
 const (
-	PageKindDynamic    = "dynamic"
-	PageKindCollection = "collection"
-	PageKindStatic     = "static"
+	PageKindTemplate = "template"
+	PageKindCustom   = "custom"
 )
 
 // Caps. A page's route is a path the owner or an agent chose, its title a
@@ -55,17 +59,27 @@ var sitePageRouteSegmentPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 // dump decodes straight into it.
 type SitePage struct {
 	// Route is the site-relative path the page answers at ('/', '/about',
-	// '/blog/:slug', '/*' for a catch-all).
+	// '/pricing').
 	Route string `json:"route"`
-	// File is the workspace path (src/pages/about.astro).
+	// File is the workspace path — a collection entry for a template page
+	// (src/content/pages/about.json), an .astro file for a custom one.
 	File string `json:"file"`
 	// Kind is one of the PageKind* constants.
 	Kind string `json:"kind"`
+	// Entry is the 'pages' collection entry's id ('home', 'about'), empty for
+	// a custom page. It is the address the inline editor saves to.
+	Entry string `json:"entry"`
+	// Editable tells whether the studio may click into the page's fields: a
+	// template page's text and pictures are content, a custom page's are code.
+	Editable bool `json:"editable"`
+	// InMenu reports whether the site settings' menu already links here, so
+	// the page strip can offer to add it without reading the settings.
+	InMenu bool `json:"inMenu"`
 	// Locale is the route's first segment when it names one of the site's
 	// languages, empty otherwise.
 	Locale string `json:"locale"`
 	// Title and Description are what the page declares about itself — from
-	// the frontmatter or a literal tag, empty when it declares none.
+	// its entry or a literal tag, empty when it declares none.
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	// UpdatedAt is the file's last change, ISO 8601; Size is its bytes.

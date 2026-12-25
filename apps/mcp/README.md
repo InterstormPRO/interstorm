@@ -405,23 +405,25 @@ A project's team mailboxes and the customer requests sitting in them, through th
 - `mail_get_thread` - Read one request with its letters; a body kept only as headers is reported as not stored
 - `mail_send_reply` - Queue an answer on the mailbox the request arrived at, under a required `idempotencyKey`
 
-### 🌐 Sites (15 tools)
-The project's Astro sites — the Sites section in the web UI. `list_sites`/`get_site` are how an agent finds a site on its own — every other tool here addresses one by id — and the writes run over the same endpoints the wizard and the CMS editor use, gated on the project's `sites:read` / `sites:write` actions.
+### 🌐 Sites (17 tools)
+The project's Astro sites — the Sites section in the web UI, where a site is opened as a studio: a preview you click into, a chat beside it and an auto-publish to its own subdomain. `list_sites`/`get_site` are how an agent finds a site on its own — every other tool here addresses one by id — and the writes run over the same endpoints the wizard, the studio and the CMS editor use, gated on the project's `sites:read` / `sites:write` actions. The workspace's own git is the site's version store, so `commit_site` publishes without a linked repository.
 - `list_sites` - One page of the project's sites with their ids, status, starter, address, hosting, languages and links; narrow it with `search` or `statuses`
 - `get_site` - One site's full state, including a provisioning error's reason — the check before calling a site live, and the brand colors, typography, theme switch and favicon the owner chose
 - `create_site` - Scaffold an Astro site from an official starter (`minimal`, `blog`, `portfolio`, `marks`), optionally linked to a project repository; provisioning runs asynchronously and the reply carries the site's status
 - `duplicate_site` - Copy a ready site's files into a new site with its own environment, leaving the original's domain and lead intake behind; the repository it pushes to is one the user created first
-- `commit_site` - Commit the site workspace and push it to the linked repository so the edits land and auto-deploy republishes; reports a clean tree instead of inventing a commit
-- `apply_site_kit` - Install or refresh the site kit (`src/paca-kit`: layout, head, header, footer, button, lead form) together with the `site` settings collection and `forms.json`; idempotent, it never touches the owner's content or pages, and it commits the result. Reports whether the kit is in the tree and what this pass changed
+- `commit_site` - Commit the site workspace, which IS the site's version: no repository needed, a linked one only mirrors the commit and a refused push never undoes it. On a platform-hosted site the commit schedules the republish of its subdomain; reports a clean tree instead of inventing a commit
+- `apply_site_kit` - Install or refresh the site kit (`src/paca-kit`: layout, head, header, footer, `SitePage` with its hero and section blocks, button, lead form, `kit.manifest.json`) together with the `site` and `pages` collections and `forms.json`; idempotent, it never touches the owner's content, pages entries or pages, and it commits the result. Reports whether the kit is in the tree and what this pass changed. `src/paca-kit/README.md` states the marker contract the studio's inline editor depends on
 - `generate_site_image` - Generate a picture into the site's `public/images` library through the instance's image provider and return the url content should reference
 - `list_site_collections` - The site's CMS content collections with the schema each expects and the entries it holds
 - `read_site_entry` - One entry's data — a JSON file's payload or a markdown file's frontmatter
-- `write_site_entry` - Create or update one entry's data; the site's own schema validates it before the write and a linked repository gets the commit, while an existing markdown body stays untouched
+- `write_site_entry` - Create or update one entry's data; the site's own schema validates it before the write and the workspace gets the commit, while an existing markdown body stays untouched. A `pages` entry is saved whole, so read it first — it is the same data the owner clicks in the studio
 - `list_site_forms` - The site's named lead forms with the slug each one is rendered under, its fields and where its submissions go; the credential is left out of the answer
 - `create_site_form` - Add a named form (immutable slug, name, up to 12 fields, submit label, success text); `forms.json` is rewritten and committed with it
 - `update_site_form` - Change a form's name, fields or copy; the slug stays and `fields` replaces the whole list
 - `list_site_form_destinations` - The project's automations and the webhook nodes they expose, the candidates a form can be pointed at
 - `set_site_form_destination` - Route a form's submissions to a lead task (project, tags, assignee) or to one of the project's automations, whose webhook node is created when the form needs one
+- `list_site_pages` - The site's routes split by what they are made of: `template` (a `pages` collection entry the kit renders, named by its `entry` — the fields the studio edits inline) or `custom` (an `src/pages/*.astro` file whose text is code), with each route's title, description and whether the menu links there
+- `create_site_page` - Add a page as data, not markup: a `pages` collection entry rendered through `SitePage` from a lowercase `route`, a `title`, an optional meta `description`, one of three templates and an optional menu entry, so the owner can still click every word afterwards
 
 For a complete list of all tools with detailed descriptions, see [ALL_TOOLS.md](./ALL_TOOLS.md).
 

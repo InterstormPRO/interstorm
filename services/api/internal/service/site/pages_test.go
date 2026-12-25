@@ -65,7 +65,7 @@ func TestListSitePagesCarriesTheLanguagesAndDecodes(t *testing.T) {
 	var seen string
 	envs := pagesEnvs(func(script string) (string, int, error) {
 		seen = script
-		return `{"ok":true,"pages":[{"route":"/","file":"src/pages/index.astro","kind":"static","title":"","description":"","updatedAt":"2026-01-01T00:00:00Z","size":10},{"route":"/about","file":"src/pages/about.astro","kind":"static","title":"About","description":"","updatedAt":"2026-01-02T00:00:00Z","size":20}]}`, 0, nil
+		return `{"ok":true,"pages":[{"route":"/","file":"src/content/pages/home.json","kind":"template","entry":"home","editable":true,"inMenu":true,"locale":"","title":"Home","description":"","updatedAt":"2026-01-01T00:00:00Z","size":10},{"route":"/old","file":"src/pages/old.astro","kind":"custom","entry":"","editable":false,"inMenu":false,"locale":"","title":"Old","description":"","updatedAt":"2026-01-02T00:00:00Z","size":20}]}`, 0, nil
 	}, nil)
 	svc, _, site := contentReadySite(t, envs)
 	site.Locales = []string{"en", "ru"}
@@ -74,8 +74,16 @@ func TestListSitePagesCarriesTheLanguagesAndDecodes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListSitePages: %v", err)
 	}
-	if len(pages) != 2 || pages[0].Route != "/" || pages[1].Title != "About" {
+	if len(pages) != 2 || pages[0].Route != "/" || pages[1].Title != "Old" {
 		t.Fatalf("pages = %+v, want the dump's two routes", pages)
+	}
+	// The two halves of the inventory keep their difference: the collection
+	// entry is addressable and editable, the owner's file is neither.
+	if pages[0].Kind != sitedom.PageKindTemplate || pages[0].Entry != "home" || !pages[0].Editable || !pages[0].InMenu {
+		t.Errorf("template page = %+v, want the entry the editor saves to", pages[0])
+	}
+	if pages[1].Kind != sitedom.PageKindCustom || pages[1].Editable || pages[1].Entry != "" {
+		t.Errorf("custom page = %+v, want a route the studio only previews", pages[1])
 	}
 	// The site's languages travel with the dump so the script can mark the
 	// routes that belong to one.
@@ -102,9 +110,10 @@ func TestCreateSitePageWritesThePayload(t *testing.T) {
 	var seen string
 	envs := pagesEnvs(nil, func(script string) (string, int, error) {
 		seen = script
-		return `{"ok":true,"file":"src/pages/about.astro","size":42,"updatedAt":"2026-01-03T00:00:00Z","menu":"added"}`, 0, nil
+		return `{"ok":true,"file":"src/content/pages/about.json","entry":"about","route":"/about","size":42,"updatedAt":"2026-01-03T00:00:00Z","menu":"added","routeFile":"ok"}`, 0, nil
 	})
 	svc, _, site := contentReadySite(t, envs)
+	site.DefaultLocale = "ru"
 
 	page, err := svc.CreateSitePage(context.Background(), site.ProjectID, site.ID, uuid.New(), sitedom.SitePageInput{
 		Route:       "/about",
@@ -116,8 +125,13 @@ func TestCreateSitePageWritesThePayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateSitePage: %v", err)
 	}
-	if page.Route != "/about" || page.File != "src/pages/about.astro" || page.Kind != sitedom.PageKindStatic {
-		t.Errorf("page = %+v, want the written file at its route", page)
+	// The answer is a template page: the route and the entry the script wrote,
+	// and the editability the studio needs to let the owner click into it.
+	if page.Route != "/about" || page.File != "src/content/pages/about.json" || page.Kind != sitedom.PageKindTemplate {
+		t.Errorf("page = %+v, want the written entry at its route", page)
+	}
+	if page.Entry != "about" || !page.Editable || !page.InMenu {
+		t.Errorf("page = %+v, want the entry, editability and the menu state", page)
 	}
 	if page.Title != "About" || page.Size != 42 || page.UpdatedAt != "2026-01-03T00:00:00Z" {
 		t.Errorf("page = %+v, want the report's identity", page)
@@ -125,6 +139,11 @@ func TestCreateSitePageWritesThePayload(t *testing.T) {
 	payload := pagesPayload(t, seen, "pages-write.mjs")
 	if payload["route"] != "about" || payload["title"] != "About" || payload["template"] != "page" || payload["addToMenu"] != true {
 		t.Errorf("payload = %v, want the trimmed route and the flags", payload)
+	}
+	// The page is written in the site's own language, so a Russian site gets a
+	// Russian heading instead of the English fallback.
+	if payload["locale"] != "ru" {
+		t.Errorf("payload locale = %v, want the site's default language", payload["locale"])
 	}
 }
 
@@ -134,6 +153,9 @@ func TestCreateSitePageMapsTheScriptRefusals(t *testing.T) {
 		want   error
 	}{
 		{"exists", sitedom.ErrSitePageExists},
+		// A route an owner's .astro file answers is the same conflict for the
+		// owner: the studio cannot land a page where one is already served.
+		{"hidden", sitedom.ErrSitePageExists},
 		{"bad-route", sitedom.ErrSitePageRouteInvalid},
 		{"bad-title", sitedom.ErrSitePageInvalid},
 	}
@@ -170,5 +192,91 @@ func TestCreateSitePageRefusesBeforeTheEnvironment(t *testing.T) {
 	}
 	if envs.execTotal() != 0 {
 		t.Errorf("the refused payloads reached the environment: %d execs", envs.execTotal())
+	}
+}
+
+// manifestEnvs answers only the manifest read — the command is a plain shell
+// test and cat, not one of the pipeline scripts, so it is matched on the path
+// the kit writes its manifest to.
+func manifestEnvs(answer func(script string) (string, int, error)) *fakeContentEnvs {
+	return &fakeContentEnvs{
+		env:       runningEnv(),
+		responses: map[string]func(script string) (string, int, error){"kit.manifest.json": answer},
+	}
+}
+
+func TestGetKitManifestReadsTheWorkspaceFile(t *testing.T) {
+	var seen string
+	envs := manifestEnvs(func(script string) (string, int, error) {
+		seen = script
+		// The real file is pretty-printed; the service flattens it inside the
+		// environment, and a shell banner ahead of it must not break the read.
+		return "Welcome to the workspace\n{\"version\":1,\"fields\":{" +
+			"\"pages/home/hero.title\":{\"kind\":\"text\",\"label\":{\"ru\":\"Заголовок\",\"en\":\"Title\"},\"required\":true}," +
+			"\"site/site/logo\":{\"kind\":\"image\",\"label\":{\"en\":\"Logo\"}}}}", 0, nil
+	})
+	svc, _, site := contentReadySite(t, envs)
+
+	manifest, err := svc.GetKitManifest(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
+		t.Fatalf("GetKitManifest: %v", err)
+	}
+	if manifest.Version != 1 || len(manifest.Fields) != 2 {
+		t.Fatalf("manifest = %+v, want the workspace's two fields", manifest)
+	}
+	field, ok := manifest.Field("pages/home/hero.title")
+	if !ok || field.Kind != sitedom.KitFieldText || !field.Required || field.LabelFor("ru") != "Заголовок" {
+		t.Errorf("hero.title = %+v %v, want the required text field", field, ok)
+	}
+	if logo, ok := manifest.Field("site/site/logo"); !ok || logo.Kind != sitedom.KitFieldImage || logo.Required {
+		t.Errorf("logo = %+v %v, want the optional image field", logo, ok)
+	}
+	// The read is addressed inside the site's project directory, where every
+	// other content step runs.
+	if !strings.Contains(seen, "cd '") || !strings.Contains(seen, sitedom.KitManifestRelPath) {
+		t.Errorf("command = %q, want the workspace-relative manifest path", seen)
+	}
+}
+
+// A workspace with no manifest is the normal state for a site scaffolded before
+// stage 3, not a failure: the studio labels fields by their path instead.
+func TestGetKitManifestIsLenientWhenTheKitWroteNone(t *testing.T) {
+	for _, out := range []string{`{"absent":true}`, "", "   "} {
+		envs := manifestEnvs(func(string) (string, int, error) { return out, 0, nil })
+		svc, _, site := contentReadySite(t, envs)
+
+		manifest, err := svc.GetKitManifest(context.Background(), site.ProjectID, site.ID)
+		if err != nil {
+			t.Fatalf("GetKitManifest(%q): %v", out, err)
+		}
+		if !manifest.Empty() {
+			t.Errorf("output %q: manifest = %+v, want an empty one", out, manifest)
+		}
+	}
+}
+
+// A manifest someone edited into invalid JSON says nothing about the fields the
+// preview marks, so the studio is handed the empty contract rather than an
+// error it cannot show the owner anything about.
+func TestGetKitManifestSurvivesABrokenFile(t *testing.T) {
+	envs := manifestEnvs(func(string) (string, int, error) { return `{"version":1,"fields":{`, 0, nil })
+	svc, _, site := contentReadySite(t, envs)
+
+	manifest, err := svc.GetKitManifest(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
+		t.Fatalf("GetKitManifest: %v", err)
+	}
+	if !manifest.Empty() {
+		t.Errorf("manifest = %+v, want an empty one for a file that will not parse", manifest)
+	}
+}
+
+func TestGetKitManifestReportsAnUnreachableWorkspace(t *testing.T) {
+	envs := manifestEnvs(func(string) (string, int, error) { return "boom", 1, nil })
+	svc, _, site := contentReadySite(t, envs)
+
+	_, err := svc.GetKitManifest(context.Background(), site.ProjectID, site.ID)
+	if !errors.Is(err, sitedom.ErrContentExecFailed) {
+		t.Fatalf("err = %v, want ErrContentExecFailed", err)
 	}
 }

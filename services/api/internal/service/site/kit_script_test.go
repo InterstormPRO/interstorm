@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -454,4 +455,207 @@ func TestKitScriptHeadStaysIndependentOfBranding(t *testing.T) {
 	if !strings.Contains(brand, "join('src', 'paca-kit')") {
 		t.Error("brand.mjs no longer skips src/paca-kit")
 	}
+}
+
+// -------------------------------------------------------------------------
+// Forms in the preview (stage 4)
+// -------------------------------------------------------------------------
+
+// TestKitScriptMarksTheLeadFormForTheStudio: the studio opens a form's panel from
+// a click on the preview, and the click only means anything if the generated
+// component carries the slug the panel has to look up. The submit handler binds
+// to its own attribute, so both names must survive on the same node.
+func TestKitScriptMarksTheLeadFormForTheStudio(t *testing.T) {
+	node := nodeBin(t)
+	script := kitScriptFile(t, node)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/content.config.ts", "export const collections = {\n};\n")
+	execKit(t, node, script, dir, kitScriptInput{SiteName: "Landing"})
+
+	form := readFileString(t, dir, "src/paca-kit/LeadForm.astro")
+	for _, needle := range []string{
+		`data-paca-form={def.slug}`,      // the studio's marker
+		`data-paca-lead-form={def.slug}`, // what the submit handler binds to
+	} {
+		if !strings.Contains(form, needle) {
+			t.Errorf("LeadForm.astro lost %s", needle)
+		}
+	}
+	// The page's form section reaches the marker through the component, so a page
+	// made of sections needs no markup of its own to be clickable.
+	section := readFileString(t, dir, "src/paca-kit/PageSection.astro")
+	if !strings.Contains(section, "<LeadForm form={section.form} />") {
+		t.Error("PageSection.astro no longer renders a section's form through LeadForm")
+	}
+}
+
+// TestPreviewRuntimeReportsFormsBeforeFields pins the protocol the studio reads:
+// a form is reported as a form (never as the input that was hit), it wins over a
+// field marker, its box keeps travelling to the popover while the page scrolls,
+// and a click inside it never reaches the page's own submit handler.
+func TestPreviewRuntimeReportsFormsBeforeFields(t *testing.T) {
+	needle := func(name string) {
+		t.Helper()
+		if !strings.Contains(previewInjectScript, name) {
+			t.Errorf("preview runtime lost %s", name)
+		}
+	}
+	for _, s := range []string{
+		`closest("[data-paca-form]")`,
+		`type: "formFocus"`,
+		`type: "formRect"`,
+		`[data-paca-form]{cursor:pointer}`,
+		`[data-paca-form]:hover`,
+	} {
+		needle(s)
+	}
+	// Priority, not coincidence: the form branch has to be the one that answers a
+	// click that lands on an input, which both selectors match.
+	formAt := strings.Index(previewInjectScript, `closest("[data-paca-form]")`)
+	fieldAt := strings.Index(previewInjectScript, `closest("[data-paca-field]")`)
+	if formAt < 0 || fieldAt < 0 || formAt > fieldAt {
+		t.Fatalf("form branch must be checked before the field branch: form=%d field=%d", formAt, fieldAt)
+	}
+	// The form branch stops the click: the preview is not a place to file a real
+	// lead, and typing into the field would leave the panel behind.
+	branch := previewInjectScript[formAt:min(formAt+400, len(previewInjectScript))]
+	if !strings.Contains(branch, "event.preventDefault();") {
+		t.Error("the form branch does not prevent the page's own handling")
+	}
+	// A form reports the slug, not a field address: the panel is keyed by slug.
+	if strings.Contains(branch, `"field:"`) || !strings.Contains(branch, `form.getAttribute("data-paca-form")`) {
+		t.Error("the form branch does not report the form's slug")
+	}
+}
+
+// -------------------------------------------------------------------------
+// The generated components are valid Astro
+// -------------------------------------------------------------------------
+
+// frontmatterTagPattern is the shape Astro's template parser owns: an opening
+// tag, a closing tag or a self-closing element.
+var frontmatterTagPattern = regexp.MustCompile(`</?[A-Za-z]`)
+
+// TestKitScriptKeepsJsxOutOfFrontmatter is the guard the site build needs: a
+// component's frontmatter fence is plain TypeScript, so an element written there
+// is not a compile warning but a broken site — astro build stops with
+// "Expected `>` but found `Identifier`" and every publish fails. The inline
+// editor's markers made helpers tempting, so the rule is checked on the files the
+// kit actually writes.
+func TestKitScriptKeepsJsxOutOfFrontmatter(t *testing.T) {
+	node := nodeBin(t)
+	script := kitScriptFile(t, node)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/content.config.ts", "export const collections = {\n};\n")
+	execKit(t, node, script, dir, kitScriptInput{SiteName: "Landing"})
+
+	matches, err := filepath.Glob(filepath.Join(dir, "src", "paca-kit", "*.astro"))
+	if err != nil || len(matches) == 0 {
+		t.Fatalf("no kit components to inspect (matches=%d): %v", len(matches), err)
+	}
+	for _, path := range matches {
+		body := readFileString(t, dir, filepath.Join("src", "paca-kit", filepath.Base(path)))
+		fence := frontmatterOf(t, filepath.Base(path), body)
+		for i, line := range strings.Split(fence, "\n") {
+			trimmed := strings.TrimSpace(line)
+			// A comment may describe a tag; only code is parsed.
+			if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "*") ||
+				strings.HasPrefix(trimmed, "/*") {
+				continue
+			}
+			if frontmatterTagPattern.MatchString(trimmed) {
+				t.Errorf("%s frontmatter line %d writes JSX where Astro parses TypeScript: %s",
+					filepath.Base(path), i+1, trimmed)
+			}
+		}
+	}
+}
+
+// frontmatterOf returns the text between the first and the second '---' fence.
+func frontmatterOf(t *testing.T, name, body string) string {
+	t.Helper()
+	if !strings.HasPrefix(body, "---") {
+		t.Fatalf("%s does not open with a frontmatter fence", name)
+	}
+	rest := body[3:]
+	end := strings.Index(rest, "\n---")
+	if end < 0 {
+		t.Fatalf("%s has no closing frontmatter fence", name)
+	}
+	return rest[:end]
+}
+
+// TestKitRouteStaticPathsIsSelfContained is the second half of the same rule:
+// Astro hoists an `export` out of the frontmatter into the module scope, so
+// getStaticPaths runs where the fence's other statements were never evaluated.
+// A const declared next to it reads as undefined at collection time and the
+// owner sees a bare "X is not defined" from inside node_modules. The test lifts
+// the generated function out of the file and runs it alone — with only the
+// content layer stubbed — which is exactly the context Astro will give it.
+func TestKitRouteStaticPathsIsSelfContained(t *testing.T) {
+	node := nodeBin(t)
+	script := kitScriptFile(t, node)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/content.config.ts", "export const collections = {\n};\n")
+	// A route the site's own file answers: the catch-all has to step aside for it.
+	writeKitFile(t, dir, "src/pages/pricing.astro", "---\n<p>pricing</p>\n")
+	execKit(t, node, script, dir, kitScriptInput{SiteName: "Landing"})
+
+	route := readFileString(t, dir, "src/pages/[...route].astro")
+	fn := staticPathsSource(t, route)
+
+	harness := filepath.Join(t.TempDir(), "check.mjs")
+	body := "const getCollection = async () => ([\n" +
+		"  { id: 'home' }, { id: 'index' }, { id: 'about' },\n" +
+		"  { id: 'blog/hello' }, { id: 'pricing' },\n" +
+		"]);\n" +
+		strings.Replace(fn, "export async function", "async function", 1) + "\n" +
+		"const paths = await getStaticPaths();\n" +
+		"console.log(JSON.stringify(paths.map((p) => p.params.route)));\n"
+	if err := os.WriteFile(harness, []byte(body), 0o600); err != nil {
+		t.Fatalf("write the harness: %v", err)
+	}
+	out, err := exec.Command(node, harness).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the generated getStaticPaths does not run on its own: %v\n%s\n--- source ---\n%s",
+			err, out, body)
+	}
+	got := strings.TrimSpace(string(out))
+	// 'home'/'index' belong to src/pages/index.astro and are dropped by the id
+	// rule, 'pricing' is dropped because the owner's file answers /pricing — the
+	// shadow test compares routeOf(id) against the baked set even though the
+	// param carries the id, which is what a rest parameter needs.
+	want := `["about","blog/hello"]`
+	if got != want {
+		t.Errorf("routes = %s, want %s", got, want)
+	}
+}
+
+// staticPathsSource extracts the generated export async function
+// getStaticPaths(...) { ... } verbatim, brace-matched, from a route file.
+func staticPathsSource(t *testing.T, route string) string {
+	t.Helper()
+	at := strings.Index(route, "export async function getStaticPaths()")
+	if at < 0 {
+		t.Fatalf("the route file lost its getStaticPaths export:\n%s", route)
+	}
+	body := route[at:]
+	open := strings.Index(body, "{")
+	if open < 0 {
+		t.Fatalf("getStaticPaths has no body:\n%s", body)
+	}
+	depth := 0
+	for i := open; i < len(body); i++ {
+		switch body[i] {
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				return body[:i+1]
+			}
+		}
+	}
+	t.Fatalf("getStaticPaths is not brace-balanced:\n%s", body)
+	return ""
 }

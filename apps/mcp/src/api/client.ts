@@ -252,14 +252,15 @@ export class InterstormAPIClient {
 		);
 	}
 
-	// Landing an agent's edits on the site workspace: the server commits the
-	// environment's working tree and pushes it to the site's linked
-	// repository (the same credential pipeline the CMS auto-commit uses).
+	// Landing an agent's edits: the server commits the environment's working
+	// tree into the site's OWN git history, which needs no repository, and only
+	// then pushes it to the linked repository as a mirror when there is one.
+	// A mirror failure is reported through `pushed` and never loses the commit.
 	async commitSiteWorkspace(
 		projectId: string,
 		siteId: string,
 		message?: string,
-	): Promise<{ committed: boolean }> {
+	): Promise<{ committed: boolean; sha: string; pushed: boolean }> {
 		return this.post(`/api/v1/projects/${projectId}/sites/${siteId}/commit`, {
 			message: message ?? "",
 		});
@@ -423,10 +424,11 @@ export class InterstormAPIClient {
 		return response?.items ?? [];
 	}
 
-	// The site's pages (slice 3): the inventory is a live walk of src/pages
-	// inside the site's environment, so it lists hand-written and
-	// agent-written pages alike. A create lands one file over the site kit's
-	// layout and refuses a route the workspace already answers.
+	// The site's pages (slice 3): the inventory is a live walk inside the site's
+	// environment over both halves of the route table — the kit's 'pages'
+	// collection entries, which the studio edits inline, and the .astro files
+	// under src/pages the kit does not own. A create lands a collection entry,
+	// and a route the workspace already answers is refused.
 	async listSitePages(projectId: string, siteId: string): Promise<SitePage[]> {
 		const response = await this.get(
 			`/api/v1/projects/${projectId}/sites/${siteId}/pages`,

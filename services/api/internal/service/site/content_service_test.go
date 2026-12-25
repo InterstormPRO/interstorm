@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -80,6 +81,32 @@ func (f *fakeContentEnvs) snapshot() []string {
 
 // execTotal reports how many execs ran so far.
 func (f *fakeContentEnvs) execTotal() int { return len(f.snapshot()) }
+
+// workspaceGitMarker is what only ensureWorkspaceGit's script contains. Stage 2
+// runs it once per site on the first workspace touch, so the pipeline tests
+// below count execs with it filtered out — they are asserting about their own
+// step, and the workspace-git half is workspace_git_test.go's subject.
+const workspaceGitMarker = "git rev-parse --is-inside-work-tree"
+
+// workspaceCommitMarker is what only commitWorkspace's script contains.
+const workspaceCommitMarker = "WORKSPACE_SHA="
+
+// pipelineExecs is the exec log minus both git halves — the workspace's
+// bootstrap and the commit that follows a write. Those two are
+// workspace_git_test.go's subject; the pipeline tests count their own steps.
+func (f *fakeContentEnvs) pipelineExecs() []string {
+	out := []string{}
+	for _, script := range f.snapshot() {
+		if strings.Contains(script, workspaceGitMarker) || strings.Contains(script, workspaceCommitMarker) {
+			continue
+		}
+		out = append(out, script)
+	}
+	return out
+}
+
+// pipelineTotal is pipelineExecs' length.
+func (f *fakeContentEnvs) pipelineTotal() int { return len(f.pipelineExecs()) }
 
 // CopyToEnvironment unpacks the archive the service streamed and records what
 // landed, which is how a test sees a payload that never went through exec.
@@ -317,8 +344,8 @@ func TestListContentCollectionsAutoDumpsWhenCacheMissing(t *testing.T) {
 	if len(collections) != 1 || collections[0].Name != "posts" {
 		t.Fatalf("collections = %+v", collections)
 	}
-	if len(envs.execs) != 1 {
-		t.Fatalf("expected exactly one exec (the dump), got %d", len(envs.execs))
+	if got := len(envs.pipelineExecs()); got != 1 {
+		t.Fatalf("expected exactly one exec (the dump), got %d", got)
 	}
 }
 
@@ -390,7 +417,7 @@ func TestListContentCollectionsServesStaleCacheAndRefreshesBehind(t *testing.T) 
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if got := envs.execTotal(); got != 1 {
+	if got := envs.pipelineTotal(); got != 1 {
 		t.Fatalf("expected exactly one dump exec, got %d", got)
 	}
 }
@@ -448,7 +475,7 @@ func TestListContentCollectionsRunsOneBackgroundRefresh(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if got := gated.inner.execTotal(); got != 1 {
+	if got := gated.inner.pipelineTotal(); got != 1 {
 		t.Fatalf("expected one dump for three stale reads, got %d", got)
 	}
 }
@@ -720,6 +747,84 @@ func TestSaveContentEntryRefusesBadPathBeforeExec(t *testing.T) {
 	}
 }
 
+// The kit's 'pages' collection (studio stage 3) is real the moment kit.mjs
+// wires it, and a dump taken before that cannot know it. An entry write for a
+// collection the cache misses therefore re-dumps once instead of refusing a
+// collection the workspace has.
+func TestSaveContentEntryRedumpsForACollectionTheCacheMisses(t *testing.T) {
+	var dumps int
+	// The write's own view of the counter: the save refreshes the cache after it
+	// lands, and that second dump is not the retry this test is about.
+	var dumpsAtSave int
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			// The whole launch script carries every script's name, so the fakes
+			// answer the line that RUNS one rather than the line that writes it.
+			"node " + contentScriptsDir + "/save.mjs": func(string) (string, int, error) {
+				dumpsAtSave = dumps
+				return `{"path":"src/content/pages/home.json"}`, 0, nil
+			},
+			"node " + contentScriptsDir + "/dump.mjs": func(string) (string, int, error) {
+				dumps++
+				// The workspace has the collection even though the cached dump
+				// (seeded below with 'posts' alone) never heard of it.
+				return contentDumpJSON("posts", "pages"), 0, nil
+			},
+		},
+	}
+	svc, repo, site := contentReadySite(t, envs)
+	if err := repo.PutContentSchema(context.Background(), site.ID, &sitedom.ContentSchemaDump{
+		Collections: []sitedom.ContentCollection{{Name: "posts", Schema: json.RawMessage(`{}`), EntryPaths: []string{}}},
+		DumpedAt:    timeNow(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	err := svc.SaveContentEntry(context.Background(), site.ProjectID, site.ID, sitedom.SaveContentEntryInput{
+		Collection: "pages",
+		Path:       "home.json",
+		Data:       json.RawMessage(`{"title":"Home"}`),
+	})
+	if err != nil {
+		t.Fatalf("SaveContentEntry: %v", err)
+	}
+	if dumpsAtSave != 1 {
+		t.Errorf("dumps before the write = %d, want the cache re-read once", dumpsAtSave)
+	}
+}
+
+// A name neither the cache nor a fresh dump knows stays a refusal — the
+// re-dump is a tolerance, not a search.
+func TestContentCollectionRefusesANameNoDumpKnows(t *testing.T) {
+	var dumps int
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"node " + contentScriptsDir + "/dump.mjs": func(string) (string, int, error) {
+				dumps++
+				return contentDumpJSON("posts"), 0, nil
+			},
+		},
+	}
+	svc, repo, site := contentReadySite(t, envs)
+	if err := repo.PutContentSchema(context.Background(), site.ID, &sitedom.ContentSchemaDump{
+		Collections: []sitedom.ContentCollection{{Name: "posts", Schema: json.RawMessage(`{}`), EntryPaths: []string{}}},
+		DumpedAt:    timeNow(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := svc.GetContentEntry(context.Background(), site.ProjectID, site.ID, "nope", "x.json")
+	if !errors.Is(err, sitedom.ErrContentCollectionNotFound) {
+		t.Fatalf("err = %v, want ErrContentCollectionNotFound", err)
+	}
+	// The cache is young (timeNow), so only the miss-driven re-dump runs.
+	if dumps != 1 {
+		t.Errorf("dump execs = %d, want the one retry the miss earns", dumps)
+	}
+}
+
 // commitLinkedSite wires a ready site with a linked repository for the
 // slice K workspace-commit tests (mirrors the save auto-commit setup).
 func commitLinkedSite(t *testing.T, envs *fakeContentEnvs) (*Service, *fakeMinter, *sitedom.Site) {
@@ -746,15 +851,30 @@ func commitLinkedSite(t *testing.T, envs *fakeContentEnvs) (*Service, *fakeMinte
 	return svc, minter, site
 }
 
-func TestCommitSiteWorkspaceNeedsRepository(t *testing.T) {
-	envs := &fakeContentEnvs{env: runningEnv()}
-	svc, _, site := contentReadySite(t, envs)
-	_, err := svc.CommitSiteWorkspace(context.Background(), site.ProjectID, site.ID, "ai: hero copy")
-	if !errors.Is(err, sitedom.ErrSiteRepositoryNotLinked) {
-		t.Fatalf("expected ErrSiteRepositoryNotLinked, got %v", err)
+// Stage 2 made GitHub optional: the commit is local and needs no repository, so
+// the case that used to be the whole test ("refuse without a linked repo")
+// became the ordinary one.
+func TestCommitSiteWorkspaceNeedsNoRepository(t *testing.T) {
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"WORKSPACE_SHA": func(string) (string, int, error) {
+				return "WORKSPACE_COMMITTED\nWORKSPACE_SHA=abc123\nWORKSPACE_TS=" +
+					strconv.FormatInt(time.Now().Unix(), 10), 0, nil
+			},
+		},
 	}
-	if len(envs.execs) != 0 {
-		t.Fatalf("expected no exec without a linked repository, got %v", envs.execs)
+	svc, _, site := contentReadySite(t, envs)
+	site.RepositoryID = nil
+	res, err := svc.CommitSiteWorkspace(context.Background(), site.ProjectID, site.ID, "ai: hero copy")
+	if err != nil {
+		t.Fatalf("CommitSiteWorkspace: %v", err)
+	}
+	if !res.Committed || res.SHA != "abc123" {
+		t.Fatalf("result = %+v, want a local commit even with nothing to push to", res)
+	}
+	if res.Pushed {
+		t.Fatalf("result = %+v, want no push without a repository", res)
 	}
 }
 
@@ -762,24 +882,38 @@ func TestCommitSiteWorkspacePushes(t *testing.T) {
 	envs := &fakeContentEnvs{
 		env: runningEnv(),
 		responses: map[string]func(string) (string, int, error){
-			"git push": func(script string) (string, int, error) {
+			"WORKSPACE_SHA": func(script string) (string, int, error) {
 				if !strings.Contains(script, "ai: hero copy") {
-					t.Errorf("the commit message is missing from the script: %s", script)
+					t.Errorf("the commit message is missing from the commit script: %s", script)
 				}
-				return "main -> main", 0, nil
+				return "WORKSPACE_COMMITTED\nWORKSPACE_SHA=abc123\nWORKSPACE_TS=" +
+					strconv.FormatInt(time.Now().Unix(), 10), 0, nil
 			},
 		},
 	}
 	svc, minter, site := commitLinkedSite(t, envs)
-	committed, err := svc.CommitSiteWorkspace(context.Background(), site.ProjectID, site.ID, "ai: hero copy")
+	res, err := svc.CommitSiteWorkspace(context.Background(), site.ProjectID, site.ID, "ai: hero copy")
 	if err != nil {
 		t.Fatalf("CommitSiteWorkspace: %v", err)
 	}
-	if !committed {
-		t.Fatal("expected the commit to land")
+	if !res.Committed || !res.Pushed {
+		t.Fatalf("result = %+v, want a commit that reached the mirror", res)
 	}
 	if minter.mints != 1 {
 		t.Fatalf("expected one credential mint, got %d", minter.mints)
+	}
+	if res.SHA != "abc123" {
+		t.Fatalf("sha = %q, want the commit the pass just made", res.SHA)
+	}
+	// The mirror push is its own exec and carries the minted credential.
+	var pushed bool
+	for _, script := range envs.execs {
+		if strings.Contains(script, "git push origin HEAD") {
+			pushed = true
+		}
+	}
+	if !pushed {
+		t.Fatalf("no push among the execs: %v", envs.execs)
 	}
 }
 
@@ -787,15 +921,20 @@ func TestCommitSiteWorkspaceCleanWorkspace(t *testing.T) {
 	envs := &fakeContentEnvs{
 		env: runningEnv(),
 		responses: map[string]func(string) (string, int, error){
-			"git push": func(string) (string, int, error) { return "no changes to commit", 0, nil },
+			"WORKSPACE_SHA": func(string) (string, int, error) {
+				return "WORKSPACE_CLEAN\nWORKSPACE_SHA=abc123\nWORKSPACE_TS=" + strconv.FormatInt(time.Now().Unix(), 10), 0, nil
+			},
 		},
 	}
-	svc, _, site := commitLinkedSite(t, envs)
-	committed, err := svc.CommitSiteWorkspace(context.Background(), site.ProjectID, site.ID, "")
+	svc, minter, site := commitLinkedSite(t, envs)
+	res, err := svc.CommitSiteWorkspace(context.Background(), site.ProjectID, site.ID, "")
 	if err != nil {
 		t.Fatalf("CommitSiteWorkspace: %v", err)
 	}
-	if committed {
+	if res.Committed {
 		t.Fatal("an empty workspace must report committed=false")
+	}
+	if res.Pushed || minter.mints != 0 {
+		t.Fatalf("result = %+v with %d mints, want nothing pushed for a clean tree", res, minter.mints)
 	}
 }

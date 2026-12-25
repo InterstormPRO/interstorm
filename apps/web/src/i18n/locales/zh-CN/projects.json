@@ -1393,11 +1393,11 @@
 				},
 				"unsaved": "未保存的更改",
 				"localeLabel": "语言",
-				"localeHint": "语言保存在记录本身里；非默认语言的记录会放进“{locale}/”文件夹。",
+				"localeHint": "语言保存在记录本身里；非默认语言的记录会放进“{{locale}}/”文件夹。",
 				"translateLabel": "用 AI 翻译",
 				"translate": "翻译",
-				"translateHint": "当前记录使用 {locale}。",
-				"translatePrompt": "把集合“{collection}”中的内容记录“{path}”从 {from} 翻译成 {to}。在同一集合中新增一条记录，语言设为“{to}”，文件放在“{to}/”文件夹下，非文本字段保持不变。"
+				"translateHint": "当前记录使用 {{locale}}。",
+				"translatePrompt": "把集合“{{collection}}”中的内容记录“{{path}}”从 {{from}} 翻译成 {{to}}。在同一集合中新增一条记录，语言设为“{{to}}”，文件放在“{{to}}/”文件夹下，非文本字段保持不变。"
 			},
 			"deploy": {
 				"title": "部署",
@@ -1436,6 +1436,15 @@
 				"autoDeploy": "推送时自动部署",
 				"autoDeployHint": "首次部署成功后，每次推送到站点仓库都会重新构建并发送到最近一次成功的目标。构建失败不会下线当前版本。",
 				"autoDeployNoRepo": "关联 Git 仓库以启用自动部署。",
+				"autoDeployHosting": "自动发布更改",
+				"autoDeployHostingHint": "每次保存的更改都会提交到站点自身的历史记录，并在几秒后按其地址重新发布。",
+				"sourceLabel": "来源",
+				"trigger": {
+					"manual": "手动",
+					"auto": "自动发布",
+					"push": "推送",
+					"rollback": "回滚"
+				},
 				"rollback": "回滚",
 				"rollingBack": "回滚中…",
 				"rollbackOf": "回滚自 {{sha}}",
@@ -1553,9 +1562,8 @@
 				"emptyCreate": "创建第一个页面",
 				"updated": "更新于 {{when}}",
 				"kind": {
-					"dynamic": "动态",
-					"collection": "集合",
-					"static": "静态"
+					"template": "来自套件",
+					"custom": "自行排版"
 				},
 				"preview": "在预览中打开",
 				"previewUnavailable": "预览主机尚不可用。",
@@ -1578,7 +1586,8 @@
 					"landing": "带行动号召的落地页",
 					"contacts": "带站点表单的联系我们"
 				},
-				"addToMenu": "添加到站点菜单"
+				"addToMenu": "添加到站点菜单",
+				"inMenu": "在菜单中"
 			},
 			"hosting": {
 				"title": "公开地址",
@@ -1788,11 +1797,11 @@
 				"addPlaceholder": "pt-BR",
 				"add": "添加",
 				"defaultLabel": "默认语言",
-				"defaultHint": "“{locale}”由“/”提供，其他语言放在“/<语言>/”下。",
-				"removeLabel": "移除 {locale}",
+				"defaultHint": "“{{locale}}”由“/”提供，其他语言放在“/<语言>/”下。",
+				"removeLabel": "移除 {{locale}}",
 				"tagInvalid": "请使用“en”“pt-BR”或“zh-Hans-CN”这样的语言标签。",
 				"tagDuplicate": "该语言已在列表中。",
-				"tagLimit": "一个站点最多提供 {max} 种语言。",
+				"tagLimit": "一个站点最多提供 {{max}} 种语言。",
 				"save": "保存语言",
 				"saving": "正在保存…",
 				"reset": "放弃更改",
@@ -1914,6 +1923,159 @@
 				"download": "下载",
 				"delete": "删除",
 				"deleteConfirm": "删除该文件？"
+			}
+		},
+		"wizard": {
+			"title": "迁移已有站点",
+			"entry": "迁移已有站点",
+			"entryHint": "站点创建后，向导会把您其它地址上的页面搬过来。",
+			"sourceNote": "遵守来源站点的 robots.txt：只写入您勾选的页面。",
+			"running": "正在迁移页面…",
+			"doneTitle": "迁移完成",
+			"next": "继续",
+			"back": "返回",
+			"again": "再迁移一些",
+			"openStudio": "在工作室中打开",
+			"step": {
+				"source": "来源",
+				"found": "找到的页面",
+				"move": "迁移",
+				"done": "完成"
+			}
+		},
+		"studio": {
+			"history": {
+				"title": "版本历史",
+				"hint": "每次发布都是站点的一个版本。回滚会重新发布该提交，工作区保留自己的历史。",
+				"loadFailed": "无法加载历史记录",
+				"retry": "重试",
+				"publishedNow": "当前已发布",
+				"confirmTitle": "回滚到这个版本？",
+				"confirmBody": "站点地址会切到提交 {{sha}}，工作区仍保留更新的提交。这次发布会在历史中留下新版本。"
+			},
+			"turn": {
+				"changes": "已完成修改",
+				"published": "已发布",
+				"publishing": "正在发布…",
+				"waiting": "等待发布",
+				"dismiss": "隐藏"
+			},
+			"form": {
+				"title": "页面上的表单",
+				"loading": "正在读取表单…",
+				"loadFailed": "无法从站点读取该表单。",
+				"notFound": "页面渲染了站点已不存在的表单——请重新发布以移除该区块。",
+				"hint": "修改会写入站点工作区并自动发布。",
+				"badKey": "字段键必须是小写单词，honeypot 和 lead_seconds 为保留键。",
+				"emptyLabel": "每个字段都需要标签。",
+				"allLeads": "全部提交",
+				"destinationNote": "保存目的地可能会签发新的令牌。",
+				"errorFields": "站点拒绝了这些字段。",
+				"errorNotReady": "站点尚未就绪。",
+				"saveFailed": "站点拒绝了此更改。"
+			},
+			"tab": {
+				"studio": "工作室",
+				"settings": "设置",
+				"dev": "开发者"
+			},
+			"header": {
+				"copy": "复制地址",
+				"publish": "发布",
+				"publishing": "正在发布…",
+				"failed": "发布失败",
+				"published": "已发布",
+				"changes": "有未发布的更改",
+				"never": "尚未发布"
+			},
+			"chat": {
+				"title": "助手",
+				"new": "新对话",
+				"pick": "历史",
+				"untitled": "未命名"
+			},
+			"pages": {
+				"create": "新建页面",
+				"empty": "还没有页面 — 创建第一个",
+				"refresh": "刷新",
+				"editableHint": "{{route}} —— 点击预览中的文字进行编辑",
+				"customHint": "{{route}} —— 自行排版，由智能体修改"
+			},
+			"preview": {
+				"label": "预览",
+				"starting": "正在启动预览…",
+				"envStopped": "环境已停止",
+				"envStoppedHint": "站点环境未运行时，dev 服务器不会响应。",
+				"startEnv": "启动",
+				"retry": "重试"
+			},
+			"inline": {
+				"title": "在页面上编辑",
+				"close": "关闭",
+				"loading": "正在读取字段…",
+				"loadFailed": "无法从站点读取该字段。",
+				"save": "保存",
+				"saving": "正在保存…",
+				"saveFailed": "站点拒绝了这次修改。",
+				"notEditable": "该标记没有可写入的内容条目。",
+				"noKit": "站点缺少页面套件——请在设置中重新应用。",
+				"valueLabel": "值",
+				"urlPlaceholder": "/images/hero.png",
+				"image": {
+					"library": "来自图库",
+					"upload": "上传",
+					"generate": "生成",
+					"clear": "移除",
+					"empty": "图库为空。",
+					"uploading": "正在上传…"
+				},
+				"list": {
+					"empty": "这里还没有内容。",
+					"add": "添加一项",
+					"remove": "删除",
+					"hint": "新增整个区块属于版式修改——请在聊天里让智能体处理。",
+					"item": "第 {{index}} 项"
+				},
+				"required": {
+					"title": "此页面仍为空",
+					"fill": "填写"
+				},
+				"chat": "结构性修改请通过聊天。"
+			}
+		},
+		"settings": {
+			"newPage": "新建页面",
+			"waitingForWorkspace": "工作区仍在准备中",
+			"tab": {
+				"design": "外观",
+				"domain": "域名",
+				"languages": "语言",
+				"forms": "表单"
+			}
+		},
+		"dev": {
+			"commit": "提交",
+			"commitDefaultMessage": "网站更新",
+			"commitHint": "手动提交工作区的更改",
+			"commitNothing": "没有可提交的更改",
+			"commitPlaceholder": "提交信息",
+			"duplicateHint": "复制网站，并为其创建独立的工作区",
+			"kitApplied": "套件已应用",
+			"kitApply": "应用套件",
+			"kitHint": "把 Astro 套件的页面、集合和表单载入工作区",
+			"kitSkipped": "套件此前已应用",
+			"startEnvironment": "启动环境",
+			"waitingForWorkspace": "工作区就绪后会出现各面板",
+			"tab": {
+				"content": "内容",
+				"pages": "页面",
+				"images": "图片",
+				"import": "导入",
+				"deploy": "部署",
+				"repo": "仓库",
+				"ai": "AI 文件",
+				"kit": "套件",
+				"danger": "危险操作"
 			}
 		}
 	},

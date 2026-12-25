@@ -43,6 +43,18 @@ const deployPassTimeout = 10 * time.Minute
 // went wrong in the build; refusing it beats streaming it over exec.
 const maxDistArchiveBytes = 80 * 1024 * 1024
 
+// killedBuildRetryPause is how long a pass waits before running a killed build
+// again. The restart that kills it takes a few seconds to bring the container
+// back, so the pause is that wait rather than a guess at a build duration.
+const killedBuildRetryPause = 5 * time.Second
+
+// interruptedExecWait bounds how long a retried build waits for the environment to
+// answer an exec at all. The status row flips to running as soon as agent-runner
+// reports a container, and an environment that is being recreated for a port forward
+// still has its old container at that moment — so a retry aimed at the row alone
+// lands on the corpse and buys the pass nothing.
+const interruptedExecWait = 90 * time.Second
+
 // decryptSecret unseals a target credential. Plaintext pass-through when no
 // encryptor is configured — the mirror of encryptSecret.
 func (s *Service) decryptSecret(sealed string) (string, error) {
@@ -109,6 +121,7 @@ func (s *Service) Publish(ctx context.Context, projectID, siteID uuid.UUID, in s
 		// site row follows.
 		Status:    sitedom.DeployStatusPending,
 		CommitSHA: commitSHA,
+		Trigger:   sitedom.DeployTriggerManual,
 		CreatedBy: in.CreatedBy,
 		CreatedAt: s.now(),
 		UpdatedAt: s.now(),
@@ -216,6 +229,59 @@ func (s *Service) shipArchive(ctx context.Context, site *sitedom.Site, target *s
 	return nil
 }
 
+// killedBuildPause is the service's settle time before a killed build runs
+// again: the const in production, shortened by the tests.
+func (s *Service) killedBuildPause() time.Duration {
+	if s.killedBuildDelay > 0 {
+		return s.killedBuildDelay
+	}
+	return killedBuildRetryPause
+}
+
+// interruptedBuildError reports an exec that never reached the build because the
+// environment's container had gone away underneath it — the other way the same
+// restart kills a publish. The studio restarts an environment to apply a
+// port-forward, and the exec in flight is answered with the daemon's
+// "No such container" rather than with a build verdict. Only that signature is
+// treated as a death: an exec refused for any other reason (bad credential,
+// missing binary, a sandbox that is not coming back) is a real failure and stays
+// one, because retrying it would only delay the truth.
+func interruptedBuildError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	for _, marker := range []string{"no such container", "container is not running", "no such exec"} {
+		if strings.Contains(msg, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// waitForEnvironmentExec probes the environment with a trivial exec until it
+// answers, which is the only evidence that the container behind an environment id
+// has actually been replaced. Best effort: a pass that runs out of patience builds
+// anyway and lets the attempt report the truth.
+func (s *Service) waitForEnvironmentExec(ctx context.Context, site *sitedom.Site, envID uuid.UUID, timeout, interval time.Duration) {
+	deadline := time.Now().Add(timeout)
+	for {
+		_, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, envID, []string{"bash", "-lc", "echo paca-exec-probe"})
+		if err == nil && exitCode == 0 {
+			return
+		}
+		if !time.Now().Add(interval).Before(deadline) {
+			s.log.Warn("site publish retry found the environment still unreachable", "site_id", site.ID, "slug", site.Slug, "err", err)
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(interval):
+		}
+	}
+}
+
 // buildDistArchive runs astro build in the site's workspace and pulls the
 // dist/ archive back as a gzip tarball over exec stdout. Build output goes
 // to a log file inside the environment so stdout stays a clean two-part
@@ -235,9 +301,37 @@ if [ ! -d dist ]; then
 fi
 tar -czf - dist | base64 -w0
 echo`, shellQuote(dir))
-	out, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script})
-	if err != nil {
+	run := func() (string, int, error) {
+		return s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script})
+	}
+	out, exitCode, err := run()
+	// A build that came back with nothing to say was killed, not rejected by the
+	// code: either the exec died with the environment's container (an error that
+	// says the container is gone) or the process was SIGKILLed before it could
+	// tail its own log (a failed exit, silent). Both are the restart the studio
+	// just caused, and the workspace on disk is untouched, so one more attempt
+	// says something true instead of writing a failure the user did not cause.
+	if err != nil && !interruptedBuildError(err) {
 		return nil, fmt.Errorf("%w: build: %v", sitedom.ErrPublishFailed, err)
+	}
+	if err != nil || (exitCode != 0 && strings.TrimSpace(out) == "") {
+		s.log.Warn("site publish build interrupted, retrying once", "site_id", site.ID, "slug", site.Slug, "exit", exitCode, "err", err)
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("%w: build: %v", sitedom.ErrPublishFailed, ctx.Err())
+		case <-time.After(s.killedBuildPause()):
+		}
+		// The container is the one that just restarted: re-read it, then wait until it
+		// answers an exec, so the retry is not fired into an environment that is still
+		// being swapped underneath the same id.
+		if refreshed, werr := waitEnvironmentRunning(ctx, s.contentEnv, site, contentEnvWaitTimeout, contentEnvPollInterval); werr == nil {
+			env = refreshed
+		}
+		s.waitForEnvironmentExec(ctx, site, env.ID, interruptedExecWait, s.killedBuildPause())
+		out, exitCode, err = run()
+		if err != nil {
+			return nil, fmt.Errorf("%w: build: %v", sitedom.ErrPublishFailed, err)
+		}
 	}
 	if exitCode != 0 {
 		return nil, fmt.Errorf("%w: build failed (exit %d): %s", sitedom.ErrPublishFailed, exitCode, tailOutput(out))

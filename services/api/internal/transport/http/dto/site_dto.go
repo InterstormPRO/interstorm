@@ -425,11 +425,15 @@ type PublishSiteRequest struct {
 // uncommitted working-tree state; rollback_of links a rollback's row (slice
 // G) to the successful deploy it rolled back to.
 type DeployResponse struct {
-	ID           uuid.UUID  `json:"id"`
-	SiteID       uuid.UUID  `json:"site_id"`
-	TargetID     *uuid.UUID `json:"target_id"`
-	CommitSHA    string     `json:"commit_sha"`
-	RollbackOf   *uuid.UUID `json:"rollback_of"`
+	ID         uuid.UUID  `json:"id"`
+	SiteID     uuid.UUID  `json:"site_id"`
+	TargetID   *uuid.UUID `json:"target_id"`
+	CommitSHA  string     `json:"commit_sha"`
+	RollbackOf *uuid.UUID `json:"rollback_of"`
+	// Trigger is what asked for this build — 'manual', 'auto', 'push' or
+	// 'rollback' (migration 000153). The studio's ledger and its version-history
+	// sheet label each row with it, so the column is part of the contract.
+	Trigger      string     `json:"trigger"`
 	Status       string     `json:"status"`
 	ErrorMessage *string    `json:"error_message"`
 	CreatedBy    *uuid.UUID `json:"created_by"`
@@ -445,12 +449,60 @@ func DeployFromEntity(d *sitedom.SiteDeploy) DeployResponse {
 		TargetID:     d.TargetID,
 		CommitSHA:    d.CommitSHA,
 		RollbackOf:   d.RollbackOf,
+		Trigger:      d.Trigger,
 		Status:       d.Status,
 		ErrorMessage: d.ErrorMessage,
 		CreatedBy:    d.CreatedBy,
 		CreatedAt:    d.CreatedAt,
 		UpdatedAt:    d.UpdatedAt,
 	}
+}
+
+// PublishStatusResponse is the studio header's read (sites studio plan, stage
+// 1): the site's live address, whether the workspace is ahead of what is
+// published, and the deploy pass in flight — one small row instead of three
+// endpoints the UI would have to join itself.
+type PublishStatusResponse struct {
+	HostingMode  string `json:"hosting_mode"`
+	PublicURL    string `json:"public_url"`
+	PlatformHost string `json:"platform_host"`
+	CustomDomain string `json:"custom_domain"`
+	HasDist      bool   `json:"has_dist"`
+	Published    bool   `json:"published"`
+
+	HeadSHA         string          `json:"head_sha"`
+	HeadCommittedAt *time.Time      `json:"head_committed_at"`
+	Dirty           bool            `json:"dirty"`
+	PublishedSHA    string          `json:"published_sha"`
+	NeedsPublish    bool            `json:"needs_publish"`
+	ActiveDeploy    *DeployResponse `json:"active_deploy"`
+	LastDeploy      *DeployResponse `json:"last_deploy"`
+}
+
+// PublishStatusFromEntity maps the service's join to its response view.
+func PublishStatusFromEntity(st *sitedom.PublishStatus) PublishStatusResponse {
+	resp := PublishStatusResponse{
+		HostingMode:     st.HostingMode,
+		PublicURL:       st.PublicURL,
+		PlatformHost:    st.PlatformHost,
+		CustomDomain:    st.CustomDomain,
+		HasDist:         st.HasDist,
+		Published:       st.Published,
+		HeadSHA:         st.HeadSHA,
+		HeadCommittedAt: st.HeadCommittedAt,
+		Dirty:           st.Dirty,
+		PublishedSHA:    st.PublishedSHA,
+		NeedsPublish:    st.NeedsPublish,
+	}
+	if st.ActiveDeploy != nil {
+		d := DeployFromEntity(st.ActiveDeploy)
+		resp.ActiveDeploy = &d
+	}
+	if st.LastDeploy != nil {
+		d := DeployFromEntity(st.LastDeploy)
+		resp.LastDeploy = &d
+	}
+	return resp
 }
 
 // LeadIntakeResponse is the site's lead intake view (slice D — a lead is a
@@ -744,11 +796,16 @@ func (req SitePageRequest) ToDomain() sitedom.SitePageInput {
 }
 
 // SitePageResponse is one inventoried route: where it lives, what it is and
-// what it says about itself.
+// what it says about itself. A template page names the 'pages' collection entry
+// the studio's inline editor saves to; a custom one leaves entry empty and
+// editable false, because its text lives in code.
 type SitePageResponse struct {
 	Route       string `json:"route"`
 	File        string `json:"file"`
 	Kind        string `json:"kind"`
+	Entry       string `json:"entry"`
+	Editable    bool   `json:"editable"`
+	InMenu      bool   `json:"in_menu"`
 	Locale      string `json:"locale"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
@@ -762,6 +819,9 @@ func SitePageFromEntity(page sitedom.SitePage) SitePageResponse {
 		Route:       page.Route,
 		File:        page.File,
 		Kind:        page.Kind,
+		Entry:       page.Entry,
+		Editable:    page.Editable,
+		InMenu:      page.InMenu,
 		Locale:      page.Locale,
 		Title:       page.Title,
 		Description: page.Description,
@@ -774,6 +834,41 @@ func SitePageFromEntity(page sitedom.SitePage) SitePageResponse {
 // sorted by route. There is no page — a site's routes are a curated set.
 type SitePageListResponse struct {
 	Items []SitePageResponse `json:"items"`
+}
+
+// KitManifestResponse is what GET .../kit/manifest answers with: the kit's
+// editable-field contract, keyed by the same field path the preview marks with
+// data-paca-field. version 0 with no fields is not an error — it is a site whose
+// kit was never applied, and the studio falls back to the paths themselves.
+type KitManifestResponse struct {
+	Version int                     `json:"version"`
+	Fields  map[string]KitFieldSpec `json:"fields"`
+}
+
+// KitFieldSpec is one field's editor contract: what to edit it with, how to
+// name it per locale, and whether the page reads unfinished without it.
+type KitFieldSpec struct {
+	Kind     string            `json:"kind"`
+	Label    map[string]string `json:"label"`
+	Required bool              `json:"required,omitempty"`
+}
+
+// KitManifestFromDomain maps the decoded manifest, always answering a non-nil
+// field map so the client never has to branch on null.
+func KitManifestFromDomain(manifest *sitedom.KitManifest) KitManifestResponse {
+	resp := KitManifestResponse{Fields: map[string]KitFieldSpec{}}
+	if manifest == nil {
+		return resp
+	}
+	resp.Version = manifest.Version
+	for path, field := range manifest.Fields {
+		resp.Fields[path] = KitFieldSpec{
+			Kind:     field.Kind,
+			Label:    field.Label,
+			Required: field.Required,
+		}
+	}
+	return resp
 }
 
 // =========================================================================
@@ -940,6 +1035,12 @@ type SiteKitResponse struct {
 	Files          int          `json:"files"`
 	Forms          int          `json:"forms"`
 	SiteCollection string       `json:"site_collection"`
+	// The stage-3 routing claim, in the same written/kept/skipped shape the
+	// collection wiring uses, plus the routes an owner's file answers before
+	// the kit's collection pages get a chance.
+	RouteFile string   `json:"route_file"`
+	IndexFile string   `json:"index_file"`
+	Shadowed  []string `json:"shadowed"`
 }
 
 // SiteKitFromResult maps a SiteKitResult to its response view.
@@ -953,6 +1054,9 @@ func SiteKitFromResult(res *sitedom.SiteKitResult) SiteKitResponse {
 		Files:          res.Files,
 		Forms:          res.Forms,
 		SiteCollection: res.SiteCollection,
+		RouteFile:      res.RouteFile,
+		IndexFile:      res.IndexFile,
+		Shadowed:       res.Shadowed,
 	}
 }
 

@@ -471,6 +471,46 @@ func (f *fakeSiteRepo) ListDeploys(_ context.Context, siteID uuid.UUID, limit, o
 	return out, nil
 }
 
+// FailInterruptedDeploys closes the rows a restart abandoned, the way the
+// repository does: every non-terminal row becomes a failure with the message.
+func (f *fakeSiteRepo) FailInterruptedDeploys(_ context.Context, message string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var n int64
+	for _, d := range f.deploys {
+		if d.Status == sitedom.DeployStatusPending || d.Status == sitedom.DeployStatusRunning {
+			d.Status = sitedom.DeployStatusFailed
+			msg := message
+			d.ErrorMessage = &msg
+			n++
+		}
+	}
+	return n, nil
+}
+
+// ListAutoPublishSites mirrors the reconcile's scan filter.
+func (f *fakeSiteRepo) ListAutoPublishSites(_ context.Context) ([]*sitedom.Site, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*sitedom.Site
+	for _, s := range f.sites {
+		if s.Status == sitedom.StatusReady && s.AutoDeploy && s.HostingMode == sitedom.HostingModeInterstorm {
+			c := *s
+			out = append(out, &c)
+		}
+	}
+	return out, nil
+}
+
+// mustCreateDeploy seeds the ledger directly, so a test starts from a history
+// instead of running a whole publish to build one.
+func (f *fakeSiteRepo) mustCreateDeploy(t *testing.T, d *sitedom.SiteDeploy) {
+	t.Helper()
+	if err := f.CreateDeploy(context.Background(), d); err != nil {
+		t.Fatalf("seed deploy: %v", err)
+	}
+}
+
 func (f *fakeSiteRepo) CreateDeploy(_ context.Context, d *sitedom.SiteDeploy) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -678,6 +718,12 @@ func TestCreateSite_DefaultsHostingModeInterstorm(t *testing.T) {
 	// the migration's 'external' backfill belongs to pre-existing rows only.
 	if site.HostingMode != sitedom.HostingModeInterstorm {
 		t.Fatalf("hosting mode = %q, want %q", site.HostingMode, sitedom.HostingModeInterstorm)
+	}
+	// …and to publishing by itself, because that hosting is what the queue ships
+	// to. The INSERT lists the column, so the migration's DEFAULT could not make
+	// this true even though 000153 did it for every row that already existed.
+	if !site.AutoDeploy {
+		t.Fatal("auto-publish must be on for a new platform-hosted site")
 	}
 }
 

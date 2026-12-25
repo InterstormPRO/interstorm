@@ -136,6 +136,9 @@ func (h *ConversationHandler) WithMemberRepo(repo projectdom.MemberRepository) *
 //   - agent_id=<uuid>|<uuid,uuid,...>       filter by one or more agents
 //   - status=<status>|<status,status,...>   filter by one or more statuses
 //   - trigger_type=<type>|<type,type,...>   filter by one or more trigger types
+//   - environment_id=<uuid>                 conversations running in this
+//     environment — the site studio's own chat history, since every site owns
+//     one static environment (see service/site)
 //   - created_after=<YYYY-MM-DD|RFC3339>     conversations created on/after this date/instant
 //   - created_before=<YYYY-MM-DD|RFC3339>   conversations created on/before this date/instant
 //   - search=<text>                         matches conversations with an event
@@ -172,6 +175,13 @@ func parseConversationListQuery(r *http.Request) (agentdom.ListConversationsFilt
 			}
 		}
 		filter.TriggerTypes = triggerTypes
+	}
+	if raw := strings.TrimSpace(r.URL.Query().Get("environment_id")); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return agentdom.ListConversationsFilter{}, 0, apierr.New(apierr.CodeBadRequest, "invalid environment_id")
+		}
+		filter.EnvironmentID = &id
 	}
 	if raw := strings.TrimSpace(r.URL.Query().Get("created_after")); raw != "" {
 		t, ok := parseCreatedAfterBound(raw)

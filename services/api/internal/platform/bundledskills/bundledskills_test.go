@@ -536,13 +536,15 @@ func TestMailTriageSkill(t *testing.T) {
 	}
 }
 
-// TestSitesSkill guards the Astro Sites skill (growth-plan slice K): shipped in
-// both flavors, routed to by the interstorm router, reserved as a builtin name,
-// and still holding the rules that make site work safe to hand to an agent — the
-// workspace path it must edit, the repository as the only thing that publishes,
-// pictures referenced solely by the url the generator returned, and the two
-// refusal codes reported to the user instead of worked around. Its tool names
-// are checked against the MCP server like every other skill's.
+// TestSitesSkill guards the Astro Sites skill (growth-plan slice K, sites studio
+// stages 2-3): shipped in both flavors, routed to by the interstorm router,
+// reserved as a builtin name, and still holding the rules that make site work
+// safe to hand to an agent — the workspace path it must edit, the workspace git
+// as the site's version store (a repository is a mirror, never a prerequisite),
+// pictures referenced solely by the url the generator returned, the marker
+// contract the studio's inline editor reads, and the refusal codes reported to
+// the user instead of worked around. Its tool names are checked against the MCP
+// server like every other skill's.
 func TestSitesSkill(t *testing.T) {
 	const name = "interstorm-sites"
 	registered := mcpToolNames(t)
@@ -566,7 +568,10 @@ func TestSitesSkill(t *testing.T) {
 			"Never report a site as live from an edit alone",
 			"only the url it returned",
 			"IMAGE_PROVIDER_NOT_CONFIGURED",
-			"SITE_NO_REPOSITORY",
+			"CONTENT_ENTRY_INVALID",
+			"the workspace is the site's version store",
+			"data-paca-field",
+			"src/paca-kit/README.md",
 		} {
 			if !strings.Contains(content, want) {
 				t.Errorf("%s: skill is missing guard %q", target, want)

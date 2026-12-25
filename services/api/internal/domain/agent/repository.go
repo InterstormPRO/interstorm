@@ -356,8 +356,13 @@ type ListConversationsFilter struct {
 	// meaningful together with ProjectID.
 	ViewerMemberID *uuid.UUID
 	TaskID         *uuid.UUID
-	Statuses       []string
-	TriggerTypes   []string
+	// EnvironmentID, when set, restricts the listing to conversations running
+	// in one environment. It is how a site's studio finds its own chat
+	// history: every site owns a static environment, and the conversations
+	// started from it carry that environment_id (see sites plan, studio stage).
+	EnvironmentID *uuid.UUID
+	Statuses      []string
+	TriggerTypes  []string
 	// SourceChannels, when set, restricts the listing to conversations
 	// started from one of these surfaces — see SourceChannelTask/
 	// SourceChannelChat/SourceChannelAPI. ExcludeSourceChannels is its

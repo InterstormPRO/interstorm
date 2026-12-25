@@ -165,11 +165,9 @@ func (s *Service) executeImport(ctx context.Context, site *sitedom.Site, imp *si
 
 	// One commit for the batch — the repository history says "imported this
 	// site", and the auto-deploy (slice G) picks the push up once.
-	if site.RepositoryID != nil {
-		msg := fmt.Sprintf("content: import %d pages from %s", imp.ImportedCount, origin.Host)
-		if _, err := s.autoCommitContent(ctx, site, env, dir, msg); err != nil {
-			return fmt.Errorf("%w: %v", sitedom.ErrImportFailed, err)
-		}
+	msg := fmt.Sprintf("content: import %d pages from %s", imp.ImportedCount, origin.Host)
+	if _, err := s.autoCommitContent(ctx, site, env, dir, msg); err != nil {
+		return fmt.Errorf("%w: %v", sitedom.ErrImportFailed, err)
 	}
 	// Best effort, like every other refresh: the entries are already written.
 	_, _ = s.RefreshContentSchemas(ctx, site.ProjectID, site.ID)

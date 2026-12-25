@@ -132,11 +132,9 @@ func (s *Service) executeHTMLImport(
 		return fmt.Errorf("%w: %s", sitedom.ErrImportFailed, reason)
 	}
 
-	if site.RepositoryID != nil {
-		msg := fmt.Sprintf("content: import %d pages as HTML from %s", imp.ImportedCount, origin.Host)
-		if _, err := s.autoCommitContent(ctx, site, env, dir, msg); err != nil {
-			return fmt.Errorf("%w: %v", sitedom.ErrImportFailed, err)
-		}
+	msg := fmt.Sprintf("content: import %d pages as HTML from %s", imp.ImportedCount, origin.Host)
+	if _, err := s.autoCommitContent(ctx, site, env, dir, msg); err != nil {
+		return fmt.Errorf("%w: %v", sitedom.ErrImportFailed, err)
 	}
 	return nil
 }

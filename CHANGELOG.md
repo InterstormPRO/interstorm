@@ -23,6 +23,150 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [Unreleased]
+
+### Added
+
+**The site studio.** A site's detail page stacked twelve panels in one column, so
+the everyday path — look at the site, tell the agent what to change, publish —
+made the owner scroll for it. It is now a shell with three tabs under
+`/projects/{projectId}/sites/{siteId}`: the studio (live preview, the assistant
+chat bound to the site's own environment, a strip of the site's pages, and
+click-to-edit on the preview itself), settings (the panels that need a form,
+including content collections and leads) and dev (the workspace files, external
+publishing, the import wizard). See
+[docs/architecture/sites-studio.md](docs/architecture/sites-studio.md).
+
+- **One publish pipeline.** A site's versions now live in its own workspace git
+  rather than in GitHub, which becomes an optional mirror: the platform commits
+  every edit locally (`interstorm-agent` as author), so the pipeline works with no
+  remote at all and a refused push never blocks a publish. Every write — a CMS
+  save, a new page, an image, an agent's edit — ends in one queue instead of a
+  bespoke deploy call: a three-second debounce so a burst of saves costs one
+  build, coalescing so a write that lands mid-build schedules exactly one
+  follow-up, and a single per-site slot shared with the «Опубликовать» button and
+  the push trigger. A failed pass writes a `failed` row and stays failed rather
+  than retrying against a broken build — only a build the studio killed by
+  restarting its environment is run again, once: either the process died before it
+  could report anything, or the exec came back naming a container that no longer
+  exists, and neither says anything about the site. A restart
+  closes the rows it abandoned and re-queues any site still ahead of the live
+  tree. Migration 000153 adds
+  `site_deploys."trigger"` (`manual` / `auto` / `push` / `rollback`) and turns
+  auto-publish on for platform-hosted sites; an existing site keeps whatever its
+  owner had chosen.
+- **`GET …/sites/{siteId}/publish-status`** joins the site row, the deploy ledger,
+  the hosting volume and one bounded git probe into the single pollable read the
+  header needs: the address the site answers on, whether the workspace is ahead of
+  it (`needs_publish` compares commit times, so a rollback does not read as
+  unpublished work), and which pass is in flight. An environment that is stopped
+  costs one empty git half, never a failed read.
+- **Pages and inline editing.** The route inventory is a live dump of the
+  workspace — the kit's `pages` collection entries, which are editable field by
+  field, and the `.astro` files the kit does not own, which are listed and
+  previewed but never clicked into — so a page an owner added by hand, an agent
+  generated or the studio created appears without a row to keep in sync. The kit
+  marks each editable node with `data-paca-field`/`data-paca-kind` and writes
+  `src/paca-kit/kit.manifest.json` describing every field it marks, so a kit that
+  grows a field needs no frontend change; the popover's editor is placed by the
+  preview's own `fieldRect`, and the message stream is accepted only from the
+  preview's origin and its live iframe window.
+- **Forms in the page.** A kit form carries `data-paca-form`, and clicking it
+  opens that form's fields, destination and submissions without leaving the
+  preview. The named-form routes and the leads panel are unchanged.
+- **Version history.** The header's sheet lists the deploy ledger with its date,
+  status, trigger and sha, marks what is live, and rolls any successful commit
+  back through the existing endpoint.
+- **Import wizard** — source → what we found → transfer → done → open in the
+  studio — entered from the create dialog and from dev. It migrates a site into
+  the kit's shape instead of copying foreign markup, so what arrives stays
+  editable.
+- **E2E**: `apps/e2e/tests/projects/sites-studio.spec.ts` drives the whole path —
+  create a site, open the studio, add a page, edit it inline, watch the automatic
+  publish, fetch the live `{slug}.{domain}`, roll back, and start a second
+  chat on a site that already has one.
+
+### Changed
+
+- `commit_site` answers `{committed, sha, pushed}` and the queue publishes what it
+  committed, so no agent tool triggers a deploy directly.
+- A site's conversations are filtered by the site's `environment_id`, so two sites
+  in one project no longer share a chat history.
+- The studio's agent panel and the standalone preview panel are gone: the chat and
+  the preview live in one screen now.
+
+### Fixed
+
+- **Chats from another site's studio.** The site conversation list was not scoped
+  to the site's environment, so the assistant of one site could show the history of
+  another.
+- **Every site content operation died with "argument list too long".** The API
+  ships its embedded workspace scripts to the site's environment as one `bash -lc`
+  argument, and Linux caps a *single* argument at 128 KiB regardless of the total
+  environment size. The studio's page and kit scripts pushed the bundle past that
+  ceiling, so the preview, the page list, the manifest, the image library and the
+  brand pass all failed at once. The payloads now travel gzipped and base64-encoded
+  (the launch is ~70 KiB, half the ceiling), and a test asserts it stays that way.
+- **Auto-publish failed on every kit-generated site.** `SiteFooter.astro` built its
+  contact lines in a frontmatter helper that returned markup, but Astro's
+  frontmatter fence is plain TypeScript and does not parse JSX — `astro build`
+  stopped with "Expected `>` but found `Identifier`". The ternaries are written in
+  the template again, and a guard test rejects JSX in any generated frontmatter.
+- **The kit's catch-all route broke the build.** `getStaticPaths` read two
+  constants declared beside it in the frontmatter; Astro hoists an `export` into
+  the module scope, where those declarations never ran, so the build failed with a
+  bare "SHADOWED is not defined". Everything the function needs is now inside it,
+  the shadow test uses `Set#has`, and the generated function is executed on its own
+  in a test.
+- **The deploy ledger never said what started it.** Migration 000153 added
+  `site_deploys."trigger"` and the studio renders it, but the response view dropped
+  the column, so the ledger's source column and the version-history badges were
+  silently empty. The field is part of the contract now, with a test on the wire
+  shape.
+- **The studio header's status overlapped the site's name.** A right-aligned flex
+  row whose content cannot shrink further overflows to the left, so at narrow
+  widths the publish indicator landed on top of the title and the buttons. The
+  row wraps now.
+- **A freshly provisioned site could not be previewed or published.** `npm create
+  astro --install` reports a failed install as a warning and still exits 0, so a
+  workspace reached `ready` with no `node_modules`; the preview then started the
+  astro that npx fetched for itself, which cannot resolve the project's own
+  imports and dies mid-boot, and `astro build` failed the same way. Provisioning
+  installs the dependencies after the scaffold, and `preview-dev.mjs` runs only
+  the astro inside the project — when an install outlives the call it answers
+  `ready:false, installing:true`, so the studio waits for the npm it started
+  instead of showing an empty frame.
+- **A new site never published itself.** Migration 000153 switched auto-publish on
+  for the sites that already existed, but the creation path writes its own column
+  list, so every row created afterwards arrived with `auto_deploy = false` and the
+  queue refused to build it: the studio kept reporting unpublished changes and only
+  the manual button did anything. A new platform-hosted site is created with
+  auto-publish on, which is what the single pipeline means.
+- **Opening a preview could fail the publish that was already running.** The first
+  preview of a workspace adds a port forward, and Docker publishes it by recreating
+  the environment's container — which kills the `astro build` of a publish pass that
+  started a second earlier. A killed build returns a failed exit with no output at
+  all, unlike a real one, whose script tails its own log; the pass now repeats such a
+  build once the environment is back, so the version history stops recording
+  failures the owner never caused. The same restart has a second signature — an exec
+  aimed at a container that is already gone, answered `No such container` — and that
+  one is retried too, while every other exec refusal keeps its failure. The retry first
+  waits for the environment to answer an exec, not merely for its status row to say
+  `running` — compose returns while the replacement is still being created under the old
+  id, so a retry aimed at the row lands on the corpse of the container it replaced.
+- **Placeholders reached the screen as literal text.** i18next interpolates
+  `{{param}}`, but ten site strings were written with a single brace, so the rollback
+  confirmation offered to move the site to commit `{sha}`, the page strip named the
+  route `{route}`, and the language panels said `{locale}`. All ten are fixed in
+  every locale, and the locale test now rejects a single-brace placeholder in any
+  translated string, in any namespace.
+- **The rollback was described as something it is not.** Rolling back rebuilds a past
+  commit in a detached git worktree beside the workspace, so the main checkout — and every
+  commit made after the version being returned — survives. The version-history hint and
+  its confirmation both promised that the *workspace* moves to that commit, which would
+  have told an owner their newer work was being thrown away. Both now name what actually
+  changes: the site's live address.
+
 ## [1.1.1] — 2026-12-24
 
 ### Fixed

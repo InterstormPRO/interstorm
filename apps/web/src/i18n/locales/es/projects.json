@@ -1393,11 +1393,11 @@
 				},
 				"unsaved": "Cambios sin guardar",
 				"localeLabel": "Idioma",
-				"localeHint": "El idioma vive en la propia entrada; una de idioma no predeterminado se guarda en la carpeta \"{locale}/\".",
+				"localeHint": "El idioma vive en la propia entrada; una de idioma no predeterminado se guarda en la carpeta \"{{locale}}/\".",
 				"translateLabel": "Traducir con IA",
 				"translate": "Traducir",
-				"translateHint": "Escrita en {locale}.",
-				"translatePrompt": "Traduce la entrada de contenido \"{path}\" de la colección \"{collection}\" de {from} a {to}. Añádela como entrada nueva en la misma colección con el idioma \"{to}\" y el archivo dentro de la carpeta \"{to}/\", y deja igual los campos que no son texto."
+				"translateHint": "Escrita en {{locale}}.",
+				"translatePrompt": "Traduce la entrada de contenido \"{{path}}\" de la colección \"{{collection}}\" de {{from}} a {{to}}. Añádela como entrada nueva en la misma colección con el idioma \"{{to}}\" y el archivo dentro de la carpeta \"{{to}}/\", y deja igual los campos que no son texto."
 			},
 			"deploy": {
 				"title": "Publicación",
@@ -1436,6 +1436,15 @@
 				"autoDeploy": "Despliegue automático al hacer push",
 				"autoDeployHint": "Tras el primer despliegue exitoso, cada push al repositorio del sitio reconstruye y envía al último destino exitoso. Un build fallido nunca derriba la versión en vivo.",
 				"autoDeployNoRepo": "Vincula un repositorio Git para activar el despliegue automático.",
+				"autoDeployHosting": "Publicar cambios automáticamente",
+				"autoDeployHostingHint": "Cada cambio guardado se registra en el historial del propio sitio y se republica en su dirección unos segundos después.",
+				"sourceLabel": "Origen",
+				"trigger": {
+					"manual": "manual",
+					"auto": "autopublicación",
+					"push": "push",
+					"rollback": "reversión"
+				},
 				"rollback": "Revertir",
 				"rollingBack": "Revirtiendo…",
 				"rollbackOf": "Reversión de {{sha}}",
@@ -1553,9 +1562,8 @@
 				"emptyCreate": "Crear la primera página",
 				"updated": "Actualizado {{when}}",
 				"kind": {
-					"dynamic": "Dinámica",
-					"collection": "Colección",
-					"static": "Estática"
+					"template": "Del kit",
+					"custom": "Maquetación propia"
 				},
 				"preview": "Abrir en la vista previa",
 				"previewUnavailable": "El host de la vista previa aún no está disponible.",
@@ -1578,7 +1586,8 @@
 					"landing": "Landing con llamada a la acción",
 					"contacts": "Contacto con el formulario del sitio"
 				},
-				"addToMenu": "Añadir al menú del sitio"
+				"addToMenu": "Añadir al menú del sitio",
+				"inMenu": "En el menú"
 			},
 			"hosting": {
 				"title": "Dirección pública",
@@ -1788,11 +1797,11 @@
 				"addPlaceholder": "pt-BR",
 				"add": "Añadir",
 				"defaultLabel": "Idioma predeterminado",
-				"defaultHint": "\"{locale}\" se sirve en \"/\", los demás bajo \"/<idioma>/\".",
-				"removeLabel": "Quitar {locale}",
+				"defaultHint": "\"{{locale}}\" se sirve en \"/\", los demás bajo \"/<idioma>/\".",
+				"removeLabel": "Quitar {{locale}}",
 				"tagInvalid": "Usa una etiqueta de idioma como \"en\", \"pt-BR\" o \"zh-Hans-CN\".",
 				"tagDuplicate": "Ese idioma ya está en la lista.",
-				"tagLimit": "Un sitio sirve como máximo {max} idiomas.",
+				"tagLimit": "Un sitio sirve como máximo {{max}} idiomas.",
 				"save": "Guardar idiomas",
 				"saving": "Guardando…",
 				"reset": "Descartar cambios",
@@ -1914,6 +1923,159 @@
 				"download": "Descargar",
 				"delete": "Eliminar",
 				"deleteConfirm": "¿Eliminar el archivo?"
+			}
+		},
+		"wizard": {
+			"title": "Migrar un sitio existente",
+			"entry": "Migrar un sitio existente",
+			"entryHint": "En cuanto se crea el sitio, el asistente trae tus páginas desde otra dirección.",
+			"sourceNote": "Se respeta el robots.txt del origen: solo se escriben las páginas marcadas.",
+			"running": "Moviendo las páginas…",
+			"doneTitle": "Migración terminada",
+			"next": "Continuar",
+			"back": "Atrás",
+			"again": "Migrar más",
+			"openStudio": "Abrir en el estudio",
+			"step": {
+				"source": "Origen",
+				"found": "Qué encontramos",
+				"move": "Migración",
+				"done": "Listo"
+			}
+		},
+		"studio": {
+			"history": {
+				"title": "Historial de versiones",
+				"hint": "Cada publicación es una versión del sitio. Revertir publica ese commit de nuevo; el espacio de trabajo conserva su historia.",
+				"loadFailed": "No se pudo cargar el historial",
+				"retry": "Reintentar",
+				"publishedNow": "Publicado ahora",
+				"confirmTitle": "¿Volver a esta versión?",
+				"confirmBody": "La dirección del sitio pasa al commit {{sha}}; el espacio de trabajo conserva sus commits más recientes. La publicación queda como versión nueva en el historial."
+			},
+			"turn": {
+				"changes": "Cambios aplicados",
+				"published": "publicado",
+				"publishing": "publicando…",
+				"waiting": "esperando publicación",
+				"dismiss": "Ocultar"
+			},
+			"form": {
+				"title": "Formulario en la página",
+				"loading": "Leyendo el formulario…",
+				"loadFailed": "No se pudo leer este formulario del sitio.",
+				"notFound": "La página muestra un formulario que el sitio ya no tiene; republica la página para quitar el bloque.",
+				"hint": "Los cambios se guardan en el espacio de trabajo del sitio y se publican automáticamente.",
+				"badKey": "Las claves de los campos deben ser palabras en minúsculas; honeypot y lead_seconds están reservados.",
+				"emptyLabel": "Cada campo necesita una etiqueta.",
+				"allLeads": "Todas las solicitudes",
+				"destinationNote": "Guardar el destino puede emitir un token nuevo.",
+				"errorFields": "El sitio rechazó estos campos.",
+				"errorNotReady": "El sitio todavía no está listo.",
+				"saveFailed": "El sitio rechazó el cambio."
+			},
+			"tab": {
+				"studio": "Estudio",
+				"settings": "Ajustes",
+				"dev": "Desarrollador"
+			},
+			"header": {
+				"copy": "Copiar dirección",
+				"publish": "Publicar",
+				"publishing": "Publicando…",
+				"failed": "Error al publicar",
+				"published": "Publicado",
+				"changes": "Cambios sin publicar",
+				"never": "Nunca publicado"
+			},
+			"chat": {
+				"title": "Asistente",
+				"new": "Nueva conversación",
+				"pick": "Historial",
+				"untitled": "Sin título"
+			},
+			"pages": {
+				"create": "Nueva página",
+				"empty": "Todavía no hay páginas: crea la primera",
+				"refresh": "Actualizar",
+				"editableHint": "{{route}} — haz clic en el texto de la vista previa",
+				"customHint": "{{route}} — maquetación propia, la edita el agente"
+			},
+			"preview": {
+				"label": "Vista previa",
+				"starting": "Iniciando la vista previa…",
+				"envStopped": "El entorno está detenido",
+				"envStoppedHint": "El servidor de desarrollo no responde hasta que el entorno del sitio esté en marcha.",
+				"startEnv": "Iniciar",
+				"retry": "Reintentar"
+			},
+			"inline": {
+				"title": "Editar en la página",
+				"close": "Cerrar",
+				"loading": "Leyendo el campo…",
+				"loadFailed": "No se pudo leer este campo del sitio.",
+				"save": "Guardar",
+				"saving": "Guardando…",
+				"saveFailed": "El sitio rechazó el cambio.",
+				"notEditable": "Este campo no tiene entrada de contenido donde escribir.",
+				"noKit": "Falta el kit de páginas; reaplícalo en Ajustes.",
+				"valueLabel": "Valor",
+				"urlPlaceholder": "/images/hero.png",
+				"image": {
+					"library": "De la biblioteca",
+					"upload": "Subir",
+					"generate": "Generar",
+					"clear": "Quitar",
+					"empty": "La biblioteca está vacía.",
+					"uploading": "Subiendo…"
+				},
+				"list": {
+					"empty": "Aquí no hay nada todavía.",
+					"add": "Añadir elemento",
+					"remove": "Eliminar",
+					"hint": "Añadir un bloque completo cambia maquetación: pídelo al agente en el chat.",
+					"item": "Elemento {{index}}"
+				},
+				"required": {
+					"title": "Aún vacío en esta página",
+					"fill": "Rellenar"
+				},
+				"chat": "Los cambios estructurales van por el chat."
+			}
+		},
+		"settings": {
+			"newPage": "Nueva página",
+			"waitingForWorkspace": "El espacio de trabajo aún se está preparando",
+			"tab": {
+				"design": "Diseño",
+				"domain": "Dominio",
+				"languages": "Idiomas",
+				"forms": "Formularios"
+			}
+		},
+		"dev": {
+			"commit": "Confirmar",
+			"commitDefaultMessage": "Actualización del sitio",
+			"commitHint": "Commit manual de los cambios del espacio de trabajo",
+			"commitNothing": "No hay cambios para confirmar",
+			"commitPlaceholder": "Mensaje del commit",
+			"duplicateHint": "Copia del sitio con su propio espacio de trabajo",
+			"kitApplied": "Kit aplicado",
+			"kitApply": "Aplicar kit",
+			"kitHint": "Carga páginas, colecciones y formularios del kit Astro en el espacio de trabajo",
+			"kitSkipped": "El kit ya estaba aplicado",
+			"startEnvironment": "Iniciar entorno",
+			"waitingForWorkspace": "Los paneles aparecerán cuando el espacio de trabajo esté listo",
+			"tab": {
+				"content": "Contenido",
+				"pages": "Páginas",
+				"images": "Imágenes",
+				"import": "Importar",
+				"deploy": "Despliegue",
+				"repo": "Repositorio",
+				"ai": "Archivos de IA",
+				"kit": "Kit",
+				"danger": "Zona peligrosa"
 			}
 		}
 	},

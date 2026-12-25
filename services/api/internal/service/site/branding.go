@@ -187,10 +187,8 @@ func (s *Service) applySiteBranding(ctx context.Context, projectID, siteID uuid.
 	if _, err := runKitScript(ctx, s.contentEnv, site, env, dir, kitInput); err != nil {
 		return err
 	}
-	if site.RepositoryID != nil {
-		if _, err := s.autoCommitContent(ctx, site, env, dir, "branding: apply site branding and kit"); err != nil {
-			return err
-		}
+	if _, err := s.autoCommitContent(ctx, site, env, dir, "branding: apply site branding and kit"); err != nil {
+		return err
 	}
 	return nil
 }

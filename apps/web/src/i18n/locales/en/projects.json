@@ -1393,11 +1393,11 @@
 				},
 				"unsaved": "Unsaved changes",
 				"localeLabel": "Language",
-				"localeHint": "The language lives in the entry itself; a non-default one is filed under \"{locale}/\".",
+				"localeHint": "The language lives in the entry itself; a non-default one is filed under \"{{locale}}/\".",
 				"translateLabel": "Translate with AI",
 				"translate": "Translate",
-				"translateHint": "Written in {locale}.",
-				"translatePrompt": "Translate the content entry \"{path}\" of the \"{collection}\" collection from {from} to {to}. Add it as a new entry in the same collection with the locale set to \"{to}\" and the file inside the \"{to}/\" folder, and keep the fields that are not text as they are."
+				"translateHint": "Written in {{locale}}.",
+				"translatePrompt": "Translate the content entry \"{{path}}\" of the \"{{collection}}\" collection from {{from}} to {{to}}. Add it as a new entry in the same collection with the locale set to \"{{to}}\" and the file inside the \"{{to}}/\" folder, and keep the fields that are not text as they are."
 			},
 			"deploy": {
 				"title": "Deploy",
@@ -1436,6 +1436,15 @@
 				"autoDeploy": "Auto-deploy on push",
 				"autoDeployHint": "After the first successful deploy, every push to the site's repository rebuilds and ships to the last successful target. A failed build never takes the live version down.",
 				"autoDeployNoRepo": "Link a Git repository to enable auto-deploy.",
+				"autoDeployHosting": "Auto-publish changes",
+				"autoDeployHostingHint": "Every saved change is committed into the site's own history and republished on its address a few seconds later.",
+				"sourceLabel": "Source",
+				"trigger": {
+					"manual": "manual",
+					"auto": "auto-publish",
+					"push": "push",
+					"rollback": "rollback"
+				},
 				"rollback": "Roll back",
 				"rollingBack": "Rolling back…",
 				"rollbackOf": "Rollback of {{sha}}",
@@ -1553,9 +1562,8 @@
 				"emptyCreate": "Create the first page",
 				"updated": "Updated {{when}}",
 				"kind": {
-					"dynamic": "Dynamic",
-					"collection": "Collection",
-					"static": "Static"
+					"template": "From the kit",
+					"custom": "Own markup"
 				},
 				"preview": "Open in preview",
 				"previewUnavailable": "The preview host is not available yet.",
@@ -1578,7 +1586,8 @@
 					"landing": "Landing with a call to action",
 					"contacts": "Contacts with the site's form"
 				},
-				"addToMenu": "Add to the site menu"
+				"addToMenu": "Add to the site menu",
+				"inMenu": "In the menu"
 			},
 			"hosting": {
 				"title": "Public address",
@@ -1788,11 +1797,11 @@
 				"addPlaceholder": "pt-BR",
 				"add": "Add",
 				"defaultLabel": "Default language",
-				"defaultHint": "\"{locale}\" is served at \"/\", the others under \"/<language>/\".",
-				"removeLabel": "Remove {locale}",
+				"defaultHint": "\"{{locale}}\" is served at \"/\", the others under \"/<language>/\".",
+				"removeLabel": "Remove {{locale}}",
 				"tagInvalid": "Use a language tag like \"en\", \"pt-BR\" or \"zh-Hans-CN\".",
 				"tagDuplicate": "That language is already on the list.",
-				"tagLimit": "One site serves at most {max} languages.",
+				"tagLimit": "One site serves at most {{max}} languages.",
 				"save": "Save languages",
 				"saving": "Saving…",
 				"reset": "Discard changes",
@@ -1914,6 +1923,159 @@
 				"download": "Download",
 				"delete": "Delete",
 				"deleteConfirm": "Delete the file?"
+			}
+		},
+		"wizard": {
+			"title": "Migrate an existing site",
+			"entry": "Migrate an existing site",
+			"entryHint": "Right after the site is created, the wizard brings your pages over from another address.",
+			"sourceNote": "The source's robots.txt is respected: only the pages you tick are written.",
+			"running": "Moving the pages over…",
+			"doneTitle": "Migration finished",
+			"next": "Continue",
+			"back": "Back",
+			"again": "Migrate more",
+			"openStudio": "Open in the studio",
+			"step": {
+				"source": "Source",
+				"found": "What we found",
+				"move": "Move over",
+				"done": "Done"
+			}
+		},
+		"studio": {
+			"history": {
+				"title": "Version history",
+				"hint": "Every publish is a version of the site. Rolling back ships that commit again; the workspace keeps its own history.",
+				"loadFailed": "Could not load the history",
+				"retry": "Retry",
+				"publishedNow": "Live now",
+				"confirmTitle": "Roll back to this version?",
+				"confirmBody": "The site's live address moves to commit {{sha}}; the workspace keeps its newer commits. The publish lands as a new version in the history."
+			},
+			"turn": {
+				"changes": "Changes landed",
+				"published": "published",
+				"publishing": "publishing…",
+				"waiting": "waiting to publish",
+				"dismiss": "Dismiss"
+			},
+			"form": {
+				"title": "Form on the page",
+				"loading": "Reading the form…",
+				"loadFailed": "Could not read this form from the site.",
+				"notFound": "The page renders a form the site no longer has — republish it to drop the block.",
+				"hint": "Changes are saved to the site's workspace and republished automatically.",
+				"badKey": "Field keys must be lowercase words; honeypot and lead_seconds are reserved.",
+				"emptyLabel": "Every field needs a label.",
+				"allLeads": "All submissions",
+				"destinationNote": "Saving the destination can issue a new token.",
+				"errorFields": "The site refused these fields.",
+				"errorNotReady": "The site is not ready yet.",
+				"saveFailed": "The site refused the change."
+			},
+			"tab": {
+				"studio": "Studio",
+				"settings": "Settings",
+				"dev": "Developer"
+			},
+			"header": {
+				"copy": "Copy address",
+				"publish": "Publish",
+				"publishing": "Publishing…",
+				"failed": "Publish failed",
+				"published": "Published",
+				"changes": "Unpublished changes",
+				"never": "Never published"
+			},
+			"chat": {
+				"title": "Assistant",
+				"new": "New chat",
+				"pick": "History",
+				"untitled": "Untitled"
+			},
+			"pages": {
+				"create": "New page",
+				"empty": "No pages yet — create the first one",
+				"refresh": "Refresh",
+				"editableHint": "{{route}} — click the text in the preview to edit it",
+				"customHint": "{{route}} — hand-written markup, the agent edits it"
+			},
+			"preview": {
+				"label": "Preview",
+				"starting": "Starting the preview…",
+				"envStopped": "The environment is stopped",
+				"envStoppedHint": "The dev server answers nothing until the site's environment runs.",
+				"startEnv": "Start",
+				"retry": "Retry"
+			},
+			"inline": {
+				"title": "Edit on the page",
+				"close": "Close",
+				"loading": "Loading the field…",
+				"loadFailed": "Could not read this field from the site.",
+				"save": "Save",
+				"saving": "Saving…",
+				"saveFailed": "The site refused the change.",
+				"notEditable": "This marker has no content entry to write to.",
+				"noKit": "The page kit is missing on this site — re-apply it in Settings.",
+				"valueLabel": "Value",
+				"urlPlaceholder": "/images/hero.png",
+				"image": {
+					"library": "From the library",
+					"upload": "Upload",
+					"generate": "Generate",
+					"clear": "Remove",
+					"empty": "The library is empty.",
+					"uploading": "Uploading…"
+				},
+				"list": {
+					"empty": "Nothing here yet.",
+					"add": "Add item",
+					"remove": "Remove",
+					"hint": "Adding a whole block is a layout change — ask the agent in the chat.",
+					"item": "Item {{index}}"
+				},
+				"required": {
+					"title": "Still empty on this page",
+					"fill": "Fill in"
+				},
+				"chat": "Structural changes go through the chat."
+			}
+		},
+		"settings": {
+			"newPage": "New page",
+			"waitingForWorkspace": "The workspace is still getting ready",
+			"tab": {
+				"design": "Design",
+				"domain": "Domain",
+				"languages": "Languages",
+				"forms": "Forms"
+			}
+		},
+		"dev": {
+			"commit": "Commit",
+			"commitDefaultMessage": "Site update",
+			"commitHint": "Manually commit the workspace changes",
+			"commitNothing": "Nothing to commit",
+			"commitPlaceholder": "Commit message",
+			"duplicateHint": "A copy of the site with its own workspace",
+			"kitApplied": "Kit applied",
+			"kitApply": "Apply the kit",
+			"kitHint": "Load the Astro kit's pages, collections and forms into the workspace",
+			"kitSkipped": "The kit was already applied",
+			"startEnvironment": "Start the environment",
+			"waitingForWorkspace": "The panels appear once the workspace is ready",
+			"tab": {
+				"content": "Content",
+				"pages": "Pages",
+				"images": "Images",
+				"import": "Import",
+				"deploy": "Deploys",
+				"repo": "Repository",
+				"ai": "AI files",
+				"kit": "Kit",
+				"danger": "Danger zone"
 			}
 		}
 	},

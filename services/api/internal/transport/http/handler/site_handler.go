@@ -928,6 +928,10 @@ func (h *SiteHandler) SaveContentEntry(w http.ResponseWriter, r *http.Request) {
 // integration in), the first half of the CMS preview (slice J). The web
 // panel exposes the dev port through the environment's port forwarding.
 // It touches the workspace, so it sits on sites:write like the save.
+//
+// A workspace that arrives without dependencies is installing them, which is
+// progress rather than a failure: the answer is a ready:false the panel polls
+// again, not an error the panel gives up on.
 func (h *SiteHandler) EnsurePreview(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
@@ -935,6 +939,10 @@ func (h *SiteHandler) EnsurePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.EnsurePreview(r.Context(), projectID, siteID); err != nil {
+		if errors.Is(err, sitedom.ErrPreviewInstalling) {
+			presenter.OK(w, r, map[string]any{"ready": false, "installing": true, "port": 4321})
+			return
+		}
 		presenter.Error(w, r, err)
 		return
 	}
@@ -1331,6 +1339,26 @@ func (h *SiteHandler) ListDeploys(w http.ResponseWriter, r *http.Request) {
 		"page_size": pageSize,
 		"page":      page,
 	})
+}
+
+// GetPublishStatus handles GET /projects/:projectId/sites/:siteId/publish-status
+// — the studio header's single read (sites studio plan, stage 1): the address
+// the site answers on, whether the workspace is ahead of what is published and
+// the deploy pass in flight, if any. Cheap and pollable: the git half is a
+// best-effort probe with its own short timeout, so a stopped environment leaves
+// those fields empty instead of failing or hanging the call.
+func (h *SiteHandler) GetPublishStatus(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	status, err := h.svc.GetPublishStatus(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.PublishStatusFromEntity(status))
 }
 
 // RollbackDeploy handles POST /projects/:projectId/sites/:siteId/deploys/
@@ -1814,15 +1842,19 @@ func (h *SiteHandler) ListFormDestinations(w http.ResponseWriter, r *http.Reques
 //
 // The inventory and the one write behind it: a site's routes, read live from
 // the workspace, and a new page over the site kit's layout. There is no edit
-// or delete here on purpose — an existing page belongs to whoever wrote it,
-// and changing one is the AI panel's job ("Править с ИИ").
+// or delete of a route here on purpose — a page's structure belongs to whoever
+// wrote it, and reshaping one is the AI panel's job ("Править с ИИ"). What the
+// studio edits inline is a template page's content, through the content-entry
+// routes, and the kit's manifest below is what tells the editor which fields a
+// page has.
 
 // ListSitePages handles GET /projects/:projectId/sites/:siteId/pages — the
-// site's routes, sorted: every file under src/pages with the route it answers
-// at, its kind (dynamic/collection/static), the locale it belongs to when its
-// first segment names one, and the title the page declares. The walk runs
-// inside the site's environment, so pages created by hand or by an agent
-// appear without a sync step.
+// site's routes, sorted: the kit's 'pages' collection entries (kind template,
+// inline-editable, each naming its entry) and the .astro files the kit does not
+// own (kind custom), each with the route it answers at, the locale it belongs to
+// when its first segment names one, whether the site menu links it, and the
+// title it declares. The walk runs inside the site's environment, so routes
+// created by hand or by an agent appear without a sync step.
 func (h *SiteHandler) ListSitePages(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
@@ -1865,4 +1897,24 @@ func (h *SiteHandler) CreateSitePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	presenter.Created(w, r, dto.SitePageFromEntity(*page))
+}
+
+// GetKitManifest handles GET /projects/:projectId/sites/:siteId/kit/manifest —
+// the kit's editable-field contract, keyed by the same path the preview marks
+// with data-paca-field. The studio reads it to label the inline editor's popover
+// and to know which fields a page is expected to carry. A site whose kit has no
+// manifest answers an empty field set (version 0), not an error: the editor falls
+// back to the paths themselves.
+func (h *SiteHandler) GetKitManifest(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	manifest, err := h.svc.GetKitManifest(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.KitManifestFromDomain(manifest))
 }

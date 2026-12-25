@@ -189,7 +189,8 @@ const CreateSitePageSchema = z.object({
  * has to paste a UUID — creation is the entry both the UI wizard and agents
  * funnel through (the same POST /projects/{id}/sites the Sites screens call),
  * the duplicate tool copies an existing site instead of scaffolding one, the
- * commit tool lands an agent's workspace edits on the site's repository, the
+ * commit tool lands an agent's workspace edits in the site's own git
+ * history, the
  * kit tool installs the shared chrome every page builds on, and the image
  * tool draws into the site's picture library through the
  * admin-managed provider. The content tools read and write the site's Astro
@@ -197,6 +198,10 @@ const CreateSitePageSchema = z.object({
  * The forms group is the site's intake: what a page can render, what it
  * collects and where a submission lands — the same routes the "Forms and
  * leads" panel posts to, minus the credential, which the client strips.
+ * The pages pair is the route inventory and one new page; a page is a 'pages'
+ * collection entry, which is why an agent's copy lands as content the owner can
+ * still click in the studio — src/paca-kit/README.md states that contract, and
+ * the kit's data-paca-field markers are what the preview reads.
  * The reads are gated on sites:read, the writes on sites:write.
  */
 export function getSiteTools(): Tool[] {
@@ -361,15 +366,16 @@ export function getSiteTools(): Tool[] {
 		{
 			name: "commit_site",
 			description:
-				"Commit the site workspace and push it to the site's linked Git " +
-				"repository. Use this as the last step of an editing turn: the " +
-				"repository is the source of truth for the site, and auto-deploy " +
-				"(when enabled) rebuilds and republishes from the pushed commit. " +
-				"Unlike git_push this is allowed on the site's default branch, " +
-				"because the push IS the release step. Requires a repository " +
-				"linked to the site (SITE_NO_REPOSITORY otherwise) and a site in " +
-				"status 'ready'. Reports committed=false when the working tree " +
-				"was already clean.",
+				"Commit the site workspace into the site's own git history. Use " +
+				"this as the last step of an editing turn: the workspace commit IS " +
+				"the site's version, so no linked repository is required. When the " +
+				"site does have one, the commit is pushed there as a mirror and a " +
+				"refused push never undoes the commit. On a site hosted by the " +
+				"platform with auto-publish on, the commit itself schedules the " +
+				"rebuild of its subdomain a few seconds later — do not call " +
+				"git_push and do not ask the user to link a repository. Needs only " +
+				"a site in status 'ready'. Returns {committed, sha, pushed}; " +
+				"committed=false means the tree already matched its last commit.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -395,15 +401,18 @@ export function getSiteTools(): Tool[] {
 			name: "apply_site_kit",
 			description:
 				"Install or refresh the site kit: the shared chrome every site's pages build on — " +
-				"src/paca-kit with SiteLayout, SiteHead, SiteHeader, SiteFooter, Button, LeadForm, " +
-				"the site-settings collection and forms.json. Idempotent and safe to call at any " +
+				"src/paca-kit with SiteLayout, SiteHead, SiteHeader, SiteFooter, SitePage, PageHero, " +
+				"PageSection, Button, LeadForm, the `site` and `pages` collections, forms.json, " +
+				"kit.manifest.json and README.md. Idempotent and safe to call at any " +
 				"time: product-owned files are rewritten, while the owner's content, " +
-				"src/content/site/site.json and the site's own pages are never touched, and the " +
-				"write is committed to the site's repository. Call it before writing a page (so " +
+				"src/content/site/site.json, the pages entries and the site's own pages are never touched, and the " +
+				"write is committed into the site's own git history. Call it before writing a page (so " +
 				"the page can use SiteLayout), after importing a starter or duplicating a site, " +
 				"and whenever the answer has to say whether the chrome is in the tree: " +
 				"installed=true means every component is present and files is what this pass " +
-				"rewrote — 0 on a no-op re-apply. Needs a site in status 'ready'; a site still " +
+				"rewrote — 0 on a no-op re-apply. Read src/paca-kit/README.md before restyling a kit " +
+				"component: it states the contract the studio's inline editor depends on (keep every " +
+				"data-paca-field and data-paca-kind marker). Needs a site in status 'ready'; a site still " +
 				"provisioning gets the kit from its provisioner.",
 			inputSchema: {
 				type: "object",
@@ -426,7 +435,8 @@ export function getSiteTools(): Tool[] {
 			description:
 				"Generate an image with the instance's configured image provider " +
 				"and write it into the site's public/images library, committing it " +
-				"to the site's repository when one is linked. Reference the result " +
+				"into the site's own git history, and pushed to its mirror when one is " +
+				"linked. Reference the result " +
 				"in Astro content as the returned url (e.g. '/images/hero.png') — " +
 				"never invent a filename. Fails with IMAGE_PROVIDER_NOT_CONFIGURED " +
 				"when the instance has no image provider: then tell the user to " +
@@ -465,12 +475,15 @@ export function getSiteTools(): Tool[] {
 		{
 			name: "list_site_collections",
 			description:
-				"List the site's Astro content collections (blog posts, pages, " +
+				"List the site's Astro content collections (the kit's `site` settings and " +
+				"`pages` entries, plus blog posts, " +
 				"projects — whatever the site's src/content.config defines) with " +
 				"the field schema each one expects and the entry files it holds. " +
 				"Call this before read_site_entry or write_site_entry: it gives the " +
 				"collection names and the exact entry paths the CMS endpoints take. " +
-				"An empty list means the site has no content collections yet - say " +
+				"A `pages` collection means the site's pages are inline-editable in the " +
+				"studio, so a wholesale rewrite of one entry's data can undo what the " +
+				"owner typed there — read the entry first. An empty list means the site has no content collections yet - say " +
 				"so instead of inventing one.",
 			inputSchema: {
 				type: "object",
@@ -528,12 +541,16 @@ export function getSiteTools(): Tool[] {
 			description:
 				"Create or update one CMS content entry: the data is validated " +
 				"against the collection's real schema inside the site's environment " +
-				"before anything is written, the file is saved, and when the site has " +
-				"a repository linked the change is committed and pushed (auto-deploy " +
-				"then republishes). Send every field the schema requires — a missing " +
+				"before anything is written, the file is saved, and the change is " +
+				"always committed into the site's own git history — on a platform-hosted " +
+				"site that by itself schedules a republish. Send every field the schema " +
+				"requires — a missing " +
 				"required field comes back as a validation error quoting the field. " +
 				"The markdown body of an existing entry is left untouched; write the " +
-				"prose as a workspace file. Prefer this over hand-editing content " +
+				"prose as a workspace file. The kit's `pages` entries are what the site's " +
+				"template pages and the studio's inline editor read, so send the whole " +
+				"entry (read_site_entry first, then change the fields you were asked " +
+				"about) — dropping a section silently removes it from the page. Prefer this over hand-editing content " +
 				"files when the site has collections.",
 			inputSchema: {
 				type: "object",
@@ -753,7 +770,7 @@ export function getSiteTools(): Tool[] {
 				"create the node itself (omit it unless the form must join an " +
 				"existing entry point). The write provisions the credential, " +
 				"revokes the previous one and rewrites forms.json, which is " +
-				"committed to the site's repository. Never post to webhook_path " +
+				"committed into the site's own git history. Never post to webhook_path " +
 				"yourself and never echo a token: a page renders the form with " +
 				'<LeadForm form="slug" />, which carries the credential at build ' +
 				"time.",
@@ -817,11 +834,17 @@ export function getSiteTools(): Tool[] {
 		{
 			name: "list_site_pages",
 			description:
-				"Inventory the site's pages: every file under src/pages with the " +
-				"route it answers at, its title and description read from the file " +
-				"itself, its kind (static, dynamic — a parameter segment, or " +
-				"collection-driven) and its language when the route is prefixed " +
-				"with one of the site's locales. The dump is live, so pages added " +
+				"Inventory the site's routes, split by what they are made of. A " +
+				"'template' page is a JSON entry of the kit's `pages` collection " +
+				"(src/content/pages/<route>.json, 'home' answering the site root) that " +
+				"SitePage renders — the answer names its entry, and its words and " +
+				"pictures are fields the owner edits inline in the studio, so change " +
+				"them with write_site_entry rather than by writing a file. A 'custom' " +
+				"page is an .astro file under src/pages the kit does not own: it answers " +
+				"its route, wins over the generated catch-all, and its text lives in " +
+				"code, so it is editable only through the workspace. Each line carries " +
+				"the route, the title and description read from the file itself and " +
+				"whether the site's menu already links there. The dump is live, so pages added " +
 				"by hand or in an earlier run show up too. Read this BEFORE adding " +
 				"a page or linking to one: internal links should only point at " +
 				"routes listed here, and create_site_page refuses a route the " +
@@ -845,19 +868,24 @@ export function getSiteTools(): Tool[] {
 		{
 			name: "create_site_page",
 			description:
-				"Add one page to the site: a file under src/pages built on the " +
-				"site kit's SiteLayout, so its head, chrome and styling follow the " +
-				"rest of the site. The route is lowercase latin segments (" +
+				"Add one page to the site as data, not markup: a JSON entry of the kit's " +
+				"`pages` collection (src/content/pages/<route>.json), rendered by the " +
+				"kit's SitePage through its generated catch-all route, so every headline, " +
+				"paragraph and picture on it stays clickable for the owner in the studio. " +
+				"The route is lowercase latin segments (" +
 				"'about', 'blog/post') and an existing one is refused — re-read " +
-				"list_site_pages instead of overwriting. Three templates: 'page' " +
-				"is a plain body, 'landing' adds a call-to-action button (it " +
+				"list_site_pages instead of overwriting; a route an owner's own .astro " +
+				"file already answers is refused too, since the entry would be invisible. " +
+				"Three templates: 'page' " +
+				"is a hero plus one text block, 'landing' adds a call-to-action button (it " +
 				"opens the site's 'main' form when one exists, links home " +
-				"otherwise), 'contacts' embeds <LeadForm form=\"main\" /> when the " +
-				"site has that form. add_to_menu appends the page to the site " +
+				"otherwise) and three feature cards, 'contacts' carries the site's main form " +
+				"inline. add_to_menu appends the page to the site " +
 				"collection's menu — leave it off when the page should not be in " +
-				"the chrome. The write is committed to the linked repository, so " +
-				"auto-deploy republishes; a page needing more than the templates " +
-				"is written as a file in the workspace instead.",
+				"the chrome. The write is committed into the site's own git " +
+				"history, which schedules a republish; a page needing markup the " +
+				"section blocks cannot express is written as src/pages/<route>.astro " +
+				"in the workspace instead, and the studio then lists it as custom.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -1086,13 +1114,24 @@ export async function handleSiteTool(
 				siteId,
 				message,
 			);
+			if (!result.committed) {
+				return {
+					content: [
+						{
+							type: "text",
+							text: "Nothing to commit: the site workspace already matches its last commit, so no new version was recorded.",
+						},
+					],
+				};
+			}
+			const mirror = result.pushed
+				? "It was also pushed to the linked repository as a mirror."
+				: "The site has no linked repository, so the version lives in the workspace git only — that is the normal setup.";
 			return {
 				content: [
 					{
 						type: "text",
-						text: result.committed
-							? "Site workspace committed and pushed to the linked repository. Auto-deploy, when the site has it on, picks the push up and republishes."
-							: "Nothing to commit: the site workspace already matches its last commit, so no push happened.",
+						text: `Site workspace committed as ${result.sha}. ${mirror} On a platform-hosted site with auto-publish on, this commit schedules the rebuild on its own.`,
 					},
 				],
 			};
@@ -1310,7 +1349,7 @@ export async function handleSiteTool(
 					content: [
 						{
 							type: "text",
-							text: "This site has no pages under src/pages yet. Add the first one with create_site_page (or write a file onto the site kit's layout in the workspace) — internal links should then follow the inventory this tool reads.",
+							text: "This site has no pages yet. Add the first one with create_site_page — it writes a 'pages' collection entry the kit renders, so the owner can edit every word of it in the studio afterwards; the site's root route is the entry 'home'.",
 						},
 					],
 				};
@@ -1319,7 +1358,7 @@ export async function handleSiteTool(
 				content: [
 					{
 						type: "text",
-						text: `Site pages (${pages.length}):\n\n${formatSitePageList(pages)}\n\nLink to these routes only. A new page comes from create_site_page or a file on the site kit's SiteLayout; the site menu lives in the 'site' collection, not in the page.`,
+						text: `Site pages (${pages.length}):\n\n${formatSitePageList(pages)}\n\nLink to these routes only. A template page's words are a 'pages' collection entry — edit it with write_site_entry, since the studio lets the owner click the same fields; a custom page is an .astro file, editable in the workspace. The site menu lives in the 'site' collection, not in the page, and src/paca-kit/README.md states the marker contract to keep.`,
 					},
 				],
 			};
@@ -1346,7 +1385,7 @@ export async function handleSiteTool(
 				content: [
 					{
 						type: "text",
-						text: `Page created:\n\n${formatSitePageList([page])}\n\n${page.file} builds on the site kit's SiteLayout${addToMenu ? " and the page is now in the site's menu" : ""}. With a repository linked the write was committed, so auto-deploy republishes; refine the body by editing the file in the workspace.`,
+						text: `Page created:\n\n${formatSitePageList([page])}\n\n${page.file} is an entry of the kit's 'pages' collection, rendered through SitePage${addToMenu ? " and the page is now in the site's menu" : ""}. The write is committed into the site's git history, so auto-publish schedules the rebuild. Refine the words with write_site_entry — or leave them for the owner, who can click each field on the studio's preview; src/paca-kit/README.md lists the section blocks a page can carry.`,
 					},
 				],
 			};

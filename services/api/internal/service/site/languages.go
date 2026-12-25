@@ -166,10 +166,8 @@ func (s *Service) applySiteLanguages(ctx context.Context, projectID, siteID uuid
 	// Best effort: the cache should carry the picker for the next paint, and a
 	// failed dump never undoes what the workspace now holds.
 	_, _ = s.RefreshContentSchemas(ctx, projectID, siteID)
-	if site.RepositoryID != nil {
-		if _, err := s.autoCommitContent(ctx, site, env, dir, "languages: configure site i18n"); err != nil {
-			return err
-		}
+	if _, err := s.autoCommitContent(ctx, site, env, dir, "languages: configure site i18n"); err != nil {
+		return err
 	}
 	return nil
 }

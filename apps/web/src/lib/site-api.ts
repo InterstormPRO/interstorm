@@ -436,12 +436,19 @@ export const contentEntryQueryOptions = (
 // config). The panel then exposes the dev port through the environment's
 // port forwarding — this call only makes the server answer on 4321. A
 // server that never comes up surfaces as PREVIEW_FAILED (502).
+//
+// `installing` is not a failure: the workspace had no dependencies, the call
+// started installing them and the dev server can only come up on the next one.
 export async function ensureSitePreview(
 	projectId: string,
 	siteId: string,
-): Promise<{ ready: boolean; port: number }> {
+): Promise<{ ready: boolean; port: number; installing?: boolean }> {
 	const { data } = await apiClient.instance.post<
-		SuccessEnvelope<{ ready: boolean; port: number }>
+		SuccessEnvelope<{
+			ready: boolean;
+			port: number;
+			installing?: boolean;
+		}>
 	>(`/projects/${projectId}/sites/${siteId}/preview`);
 	return data.data;
 }
@@ -774,6 +781,10 @@ export interface SiteDeploy {
 	// Set on rollback passes (growth-plan slice G): the successful deploy
 	// this row rebuilds from; null for regular publishes.
 	rollback_of: string | null;
+	// What asked for this build (sites-studio plan, stage 2): a button press,
+	// the workspace publish queue, a push to the linked repository, or a
+	// rollback. Old rows default to "manual".
+	trigger: "manual" | "auto" | "push" | "rollback";
 	status: "pending" | "running" | "success" | "failed";
 	error_message: string | null;
 	created_by: string | null;
@@ -904,6 +915,64 @@ export const deploysQueryOptions = (projectId: string, siteId: string) =>
 			)
 				? 3000
 				: false,
+	});
+
+// ── Publish status (sites studio plan, stage 1) ───────────────────────────────
+
+// Mirrors dto.PublishStatusResponse — the studio header's single read: where the
+// site is published, whether the workspace is ahead of that, and what the
+// publishing pass is doing right now. Unlike the site row it is computed on
+// demand (dist directory + the deploy ledger + the workspace's local git), so
+// the header can poll it instead of refetching everything.
+export interface SitePublishStatus {
+	hosting_mode: SiteHostingMode;
+	/** The address the site is actually served on; empty when it isn't. */
+	public_url: string;
+	/** `{slug}.{base domain}` once built-in hosting is configured. */
+	platform_host: string;
+	/** The connected custom domain, empty when there is none. */
+	custom_domain: string;
+	/** Built output exists in the instance's hosting directory. */
+	has_dist: boolean;
+	/** Something has been published (a successful deploy or a dist). */
+	published: boolean;
+	/** HEAD of the workspace's local git; empty when there is no repository. */
+	head_sha: string;
+	/** Commit time of HEAD, so staleness survives a rollback. */
+	head_committed_at: string | null;
+	/** Uncommitted workspace changes. */
+	dirty: boolean;
+	/** Commit the last successful deploy shipped. */
+	published_sha: string;
+	/** Publishing would change what the address serves. */
+	needs_publish: boolean;
+	/** The pass in flight (pending/running), null when nothing is building. */
+	active_deploy: SiteDeploy | null;
+	/** The newest ledger row, whatever its status. */
+	last_deploy: SiteDeploy | null;
+}
+
+export async function getSitePublishStatus(
+	projectId: string,
+	siteId: string,
+): Promise<SitePublishStatus> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<SitePublishStatus>
+	>(`/projects/${projectId}/sites/${siteId}/publish-status`);
+	return data.data;
+}
+
+// Live while a pass is in flight (3s), otherwise a slow background poll keeps
+// the header honest about edits landed by the agent or MCP tools.
+export const sitePublishStatusQueryOptions = (
+	projectId: string,
+	siteId: string,
+) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), siteId, "publish-status"] as const,
+		queryFn: () => getSitePublishStatus(projectId, siteId),
+		refetchInterval: (query) =>
+			query.state.data?.active_deploy ? 3000 : 10000,
 	});
 
 // ── Hosting (slice F — Interstorm hosting, the connect-domain wizard, the SSH master)
@@ -1905,10 +1974,12 @@ export const siteFormRunsQueryOptions = (
 
 // ── Pages (slice 3) ───────────────────────────────────────────────────────────
 
-// The kinds the inventory reports: a route with a parameter segment is
-// dynamic, a file that pulls the content collections is collection, the rest
-// are static. Mirrors sitedom's PageKind* constants.
-export type SitePageKind = "dynamic" | "collection" | "static";
+// The kinds the inventory reports, and the only distinction the studio makes: a
+// template page is a 'pages' collection entry the kit renders, so its texts and
+// pictures are fields you click into; a custom page is someone's .astro file —
+// listed, previewed, edited through chat rather than inline.
+// Mirrors sitedom's PageKind* constants.
+export type SitePageKind = "template" | "custom";
 
 // The templates a new page starts from: the plain body, the hero's call to
 // action, and the page that carries the site's primary form inline.
@@ -1921,13 +1992,22 @@ export const SITE_PAGE_TEMPLATES: readonly SitePageTemplate[] = [
 ];
 
 // Mirrors dto.SitePageResponse: one inventoried route — where it lives, what
-// it is and what it says about itself. The inventory is a live dump of
-// src/pages inside the site's environment, so pages created by hand or by an
+// it is and what it says about itself. The inventory is a live dump of the
+// workspace inside the site's environment, so routes created by hand or by an
 // agent appear without a sync step.
 export interface SitePage {
 	route: string;
+	// A collection entry for a template page (src/content/pages/about.json), an
+	// .astro file for a custom one.
 	file: string;
 	kind: SitePageKind;
+	// The 'pages' entry's id ('home', 'about') — the address the inline editor
+	// saves to. Empty for a custom page.
+	entry: string;
+	// Whether the studio may click into this page's fields.
+	editable: boolean;
+	// Whether the site settings' menu already links here.
+	in_menu: boolean;
 	// The route's first segment when it names one of the site's languages.
 	locale: string;
 	title: string;
@@ -1936,9 +2016,10 @@ export interface SitePage {
 	size: number;
 }
 
-// The create payload. The route becomes a file under src/pages over the site
-// kit's layout, an existing route is refused rather than overwritten, and
-// add_to_menu appends the page to the site settings' menu.
+// The create payload. The route becomes an entry in the kit's 'pages'
+// collection, written in the site's own language; an existing route is refused
+// rather than overwritten, and add_to_menu appends the page to the site
+// settings' menu.
 export interface SitePageInput {
 	route: string;
 	title: string;
@@ -1965,8 +2046,8 @@ export function isValidSitePageRoute(route: string): boolean {
 	return cleaned.split("/").every((s) => SITE_PAGE_SEGMENT_PATTERN.test(s));
 }
 
-/** The site's routes, sorted: every file under src/pages with the route it
- * answers at. The walk runs inside the site's environment. */
+/** The site's routes, sorted: the kit's 'pages' entries and the .astro files the
+ * kit does not own. The walk runs inside the site's environment. */
 export async function listSitePages(
 	projectId: string,
 	siteId: string,
@@ -2000,6 +2081,74 @@ export const sitePagesQueryOptions = (projectId: string, siteId: string) =>
 		staleTime: 30_000,
 		placeholderData: (previous) => previous,
 	});
+
+// ── Kit manifest (studio stage 3) ─────────────────────────────────────────────
+
+// The kit's editable-field contract, written next to the components as
+// src/paca-kit/kit.manifest.json and read back through the API. Keyed by the
+// same path the preview marks with data-paca-field
+// ("pages/home/hero.title", "site/site/name"), so a click in the iframe is one
+// map lookup away from a label and an editor kind.
+export type KitFieldKind = "text" | "multiline" | "image" | "list";
+
+export interface KitFieldSpec {
+	kind: string;
+	label?: Record<string, string>;
+	required?: boolean;
+}
+
+export interface KitManifest {
+	version: number;
+	fields: Record<string, KitFieldSpec>;
+}
+
+/** The site kit's field contract. A site whose kit carries no manifest answers an
+ * empty set — never an error — and the editor falls back to the field paths. */
+export async function getKitManifest(
+	projectId: string,
+	siteId: string,
+): Promise<KitManifest> {
+	const { data } = await apiClient.instance.get<SuccessEnvelope<KitManifest>>(
+		`/projects/${projectId}/sites/${siteId}/kit/manifest`,
+	);
+	const fields = data.data?.fields;
+	return {
+		version: data.data?.version ?? 0,
+		fields: fields && typeof fields === "object" ? fields : {},
+	};
+}
+
+// The manifest changes only when the kit is re-applied, which is rarer than any
+// of the panel's other reads, and the studio needs it before the first click
+// rather than on it — so it is cached like the page inventory and refreshed when
+// a turn settles or a kit apply lands.
+export const kitManifestQueryOptions = (projectId: string, siteId: string) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), siteId, "kit", "manifest"] as const,
+		queryFn: () => getKitManifest(projectId, siteId),
+		staleTime: 60_000,
+		placeholderData: (previous) => previous,
+	});
+
+/** One field's display name: the manifest's label for the language, then its
+ * English, then the path itself — which always reads as an address. */
+export function kitFieldLabel(
+	manifest: KitManifest | undefined,
+	field: string,
+	locale: string,
+): string {
+	const label = manifest?.fields?.[field]?.label;
+	if (label) {
+		const base = locale.split(/[-_]/)[0] ?? locale;
+		const exact = label[locale]?.trim();
+		if (exact) return exact;
+		const shortened = label[base]?.trim();
+		if (shortened) return shortened;
+		const english = label.en?.trim();
+		if (english) return english;
+	}
+	return field;
+}
 
 // ── Query options ─────────────────────────────────────────────────────────────
 

@@ -72,14 +72,14 @@ type siteRecord struct {
 	// Favicon (migration 000144): the object-storage key of the canonical
 	// favicon bytes plus its name and MIME type. All nil/empty until a
 	// favicon is set — the workspace copy is what brand.mjs writes.
-	FaviconKey  *string `db:"favicon_key"`
-	FaviconName string  `db:"favicon_name"`
-	FaviconMime string  `db:"favicon_mime"`
-	ErrorMessage  *string         `db:"error_message"`
-	CreatedBy     *string         `db:"created_by"`
-	CreatedAt     time.Time       `db:"created_at"`
-	UpdatedAt     time.Time       `db:"updated_at"`
-	DeletedAt     *time.Time      `db:"deleted_at"`
+	FaviconKey   *string    `db:"favicon_key"`
+	FaviconName  string     `db:"favicon_name"`
+	FaviconMime  string     `db:"favicon_mime"`
+	ErrorMessage *string    `db:"error_message"`
+	CreatedBy    *string    `db:"created_by"`
+	CreatedAt    time.Time  `db:"created_at"`
+	UpdatedAt    time.Time  `db:"updated_at"`
+	DeletedAt    *time.Time `db:"deleted_at"`
 }
 
 type sitePublishTargetRecord struct {
@@ -102,7 +102,11 @@ type siteDeployRecord struct {
 	CommitSHA string  `db:"commit_sha"`
 	// RollbackOf (slice G, migration 000136) links a rollback's row to the
 	// successful deploy it rolls back to — nil on regular publishes.
-	RollbackOf   *string   `db:"rollback_of"`
+	RollbackOf *string `db:"rollback_of"`
+	// Trigger (migration 000153) is what asked for the build: 'manual', 'auto',
+	// 'push' or 'rollback'. Quoted in every statement because the word is a
+	// keyword in both Postgres and the sqlite the repository tests run on.
+	Trigger      string    `db:"trigger"`
 	Status       string    `db:"status"`
 	ErrorMessage *string   `db:"error_message"`
 	CreatedBy    *string   `db:"created_by"`
@@ -114,10 +118,10 @@ type siteDeployRecord struct {
 // 000139). Pages is the per-page report as JSONB — the shape the wizard
 // renders while the pass runs.
 type siteImportRecord struct {
-	ID            string          `db:"id"`
-	SiteID        string          `db:"site_id"`
-	SourceURL     string          `db:"source_url"`
-	Collection    string          `db:"collection"`
+	ID         string `db:"id"`
+	SiteID     string `db:"site_id"`
+	SourceURL  string `db:"source_url"`
+	Collection string `db:"collection"`
 	// Mode (migration 000145) is the import kind — 'content' (the original
 	// behaviour) or 'html' (raw pages with their scripts). Mirrors the
 	// CHECK constraint; every INSERT passes it explicitly.
@@ -163,7 +167,7 @@ const siteCols = `id, project_id, name, slug, starter, clone_from_site_id, repos
 
 const sitePublishTargetCols = `id, project_id, name, kind, config, secret, created_by, created_at, updated_at, deleted_at`
 
-const siteDeployCols = `id, site_id, target_id, commit_sha, rollback_of, status, error_message, created_by, created_at, updated_at`
+const siteDeployCols = `id, site_id, target_id, commit_sha, rollback_of, "trigger", status, error_message, created_by, created_at, updated_at`
 
 const siteImportCols = `id, site_id, source_url, collection, mode, status, total_count, imported_count, pages,
 	error_message, created_by, created_at, updated_at`
@@ -389,6 +393,26 @@ func (r *SiteRepository) SetSiteLeadRouting(ctx context.Context, id uuid.UUID, p
 	return err
 }
 
+// ListAutoPublishSites returns the live sites the startup reconcile re-checks
+// (stage 2): ready, opted into auto-publishing and served from this instance.
+// Ordered oldest first so a small instance republishes in the order its sites
+// were made. Unpaginated on purpose — one query at process start.
+func (r *SiteRepository) ListAutoPublishSites(ctx context.Context) ([]*sitedom.Site, error) {
+	var recs []siteRecord
+	err := r.db.SelectContext(ctx, &recs, `SELECT `+siteCols+` FROM sites
+		WHERE deleted_at IS NULL AND status = $1 AND auto_deploy = TRUE AND hosting_mode = $2
+		ORDER BY created_at ASC`,
+		sitedom.StatusReady, sitedom.HostingModeInterstorm)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*sitedom.Site, 0, len(recs))
+	for i := range recs {
+		out = append(out, siteFromRecord(recs[i]))
+	}
+	return out, nil
+}
+
 // FindSiteByRepository returns the live site whose Git repository is
 // repositoryID (nil, nil when none) — the auto-deploy trigger's lookup
 // (slice G). A site's repository belongs to it alone (the provisioner mints
@@ -575,11 +599,25 @@ func (r *SiteRepository) FindDeployByID(ctx context.Context, id uuid.UUID) (*sit
 func (r *SiteRepository) CreateDeploy(ctx context.Context, d *sitedom.SiteDeploy) error {
 	rec := siteDeployToRecord(d)
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO site_deploys (id, site_id, target_id, commit_sha, rollback_of, status, error_message, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-		rec.ID, rec.SiteID, rec.TargetID, rec.CommitSHA, rec.RollbackOf, rec.Status, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
+		INSERT INTO site_deploys (id, site_id, target_id, commit_sha, rollback_of, "trigger", status, error_message, created_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+		rec.ID, rec.SiteID, rec.TargetID, rec.CommitSHA, rec.RollbackOf, rec.Trigger, rec.Status, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
 	)
 	return err
+}
+
+// FailInterruptedDeploys closes every ledger row a restart abandoned. The
+// publish queue lives in this process, so a pass that was building when the API
+// stopped is never going to report back: leaving it 'pending' would hold the
+// studio header on «Публикуется…» forever.
+func (r *SiteRepository) FailInterruptedDeploys(ctx context.Context, message string) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `UPDATE site_deploys
+		SET status = 'failed', error_message = $1, updated_at = NOW()
+		WHERE status IN ('pending', 'running')`, message)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // UpdateDeployStatus moves a deploy to a terminal status with the outcome
@@ -896,6 +934,7 @@ func siteDeployFromRecord(rec siteDeployRecord) *sitedom.SiteDeploy {
 		TargetID:     parseUUIDPtr(rec.TargetID),
 		CommitSHA:    rec.CommitSHA,
 		RollbackOf:   parseUUIDPtr(rec.RollbackOf),
+		Trigger:      rec.Trigger,
 		Status:       rec.Status,
 		ErrorMessage: rec.ErrorMessage,
 		CreatedBy:    parseUUIDPtr(rec.CreatedBy),
@@ -911,6 +950,7 @@ func siteDeployToRecord(d *sitedom.SiteDeploy) siteDeployRecord {
 		TargetID:     uuidPtrString(d.TargetID),
 		CommitSHA:    d.CommitSHA,
 		RollbackOf:   uuidPtrString(d.RollbackOf),
+		Trigger:      d.Trigger,
 		Status:       d.Status,
 		ErrorMessage: d.ErrorMessage,
 		CreatedBy:    uuidPtrString(d.CreatedBy),

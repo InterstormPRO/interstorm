@@ -6,16 +6,20 @@ package sitesvc
 // never touches the workspace filesystem directly, the same posture the
 // provisioning worker takes. Schemas are dumped to JSON and cached per
 // site (site_content_schemas, migration 000133); saves validate against
-// the real Zod schema before writing and auto-commit when a Git
-// repository is linked (decision 4).
+// the real Zod schema before writing and always land a commit in the
+// workspace's own git (stage 2), which is the site's version store; a
+// linked repository is mirrored on the way and never required.
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -80,12 +84,20 @@ func (s *Service) readyWorkspace(ctx context.Context, projectID, siteID uuid.UUI
 		return nil, nil, "", err
 	}
 	dir := siteProjectDirRoot + "/" + site.Slug
+	// The workspace is the site's version store (stage 2): GitHub is optional,
+	// so every read and write below assumes a repository exists and makes sure
+	// it does — idempotently, and for a site whose environment was rebuilt or
+	// restored from a snapshot too. Best effort by design: a workspace that
+	// resists git today still serves its content, and the write paths that need
+	// a commit report their own failure rather than this one guessing at it.
+	s.ensureWorkspaceGitOnce(ctx, site, env, dir)
 	return site, env, dir, nil
 }
 
 // execContentScript writes the pipeline scripts into the environment's
 // scripts dir and runs one of them from the site's project directory.
-// The scripts travel as base64 blobs — no shell quoting can corrupt them.
+// The scripts travel as gzip+base64 blobs — no shell quoting can corrupt them,
+// and one blob stays inside the exec argument's size ceiling.
 func (s *Service) execContentScript(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, script string, args ...string) (string, int, error) {
 	out, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID,
 		[]string{"bash", "-lc", contentScriptLaunch(dir, script, args...)})
@@ -95,17 +107,60 @@ func (s *Service) execContentScript(ctx context.Context, site *sitedom.Site, env
 	return out, exitCode, nil
 }
 
+// linuxMaxArgLength is Linux's MAX_ARG_STRLEN: the longest a SINGLE argv entry
+// may be (32 pages), counted before the total argv+env budget is even looked
+// at. The launch below is one argument, so this is the ceiling it must stay
+// under — the test over it is what keeps a new embedded script from quietly
+// breaking every content operation.
+const linuxMaxArgLength = 32 * 4096
+
+// contentScriptPayloads caches each script's gzip+base64 blob. The scripts are
+// constants, so the compression runs once per process instead of once per exec.
+var (
+	contentPayloadOnce  sync.Once
+	contentPayloadCache map[string]string
+)
+
+func contentScriptPayloads() map[string]string {
+	contentPayloadOnce.Do(func() {
+		files := contentScriptFiles()
+		contentPayloadCache = make(map[string]string, len(files))
+		for name, content := range files {
+			var buf bytes.Buffer
+			zw := gzip.NewWriter(&buf)
+			// gzip.Writer only fails when its underlying writer does, and a
+			// bytes.Buffer never refuses a write.
+			_, _ = zw.Write([]byte(content))
+			_ = zw.Close()
+			contentPayloadCache[name] = base64.StdEncoding.EncodeToString(buf.Bytes())
+		}
+	})
+	return contentPayloadCache
+}
+
 // contentScriptLaunch builds the shell command that lays every pipeline
 // script into the environment and runs one of them from dir — the half the
 // Service's exec wrapper and the provisioning pass share, so a script written
 // by the CMS pipeline is the same file provisioning runs (languages.mjs is
 // applied from both).
+//
+// Every script travels gzipped inside one base64 blob. The whole launch is a
+// SINGLE exec argument, and Linux caps one argument at 128 KiB
+// (MAX_ARG_STRLEN, 32 pages) however large the process's total argv+env budget
+// is: laid out as raw source, the pipeline's scripts grew past that ceiling and
+// the environment refused the exec with "argument list too long" — which reads
+// as every content operation failing at once. Compressed, the launch costs the
+// container one gunzip per file and keeps a wide margin under the limit.
+//
+// gunzip is checked before anything is written: without it the pass must fail
+// loudly rather than lay binary garbage where a .mjs is expected.
 func contentScriptLaunch(dir, script string, args ...string) string {
 	var b strings.Builder
-	b.WriteString("set -e\nmkdir -p " + contentScriptsDir + "\ncd " + shellQuote(dir) + "\n")
-	for name, content := range contentScriptFiles() {
-		b.WriteString("echo " + shellQuote(base64.StdEncoding.EncodeToString([]byte(content))) +
-			" | base64 -d > " + contentScriptsDir + "/" + name + "\n")
+	b.WriteString("set -e\ncommand -v gunzip >/dev/null 2>&1 || { echo PACA_GUNZIP_MISSING; exit 90; }\n")
+	b.WriteString("mkdir -p " + contentScriptsDir + "\ncd " + shellQuote(dir) + "\n")
+	for name, payload := range contentScriptPayloads() {
+		b.WriteString("echo " + shellQuote(payload) +
+			" | base64 -d | gunzip > " + contentScriptsDir + "/" + name + "\n")
 	}
 	b.WriteString("node " + contentScriptsDir + "/" + script)
 	for _, a := range args {
@@ -263,6 +318,39 @@ func findCollection(collections []sitedom.ContentCollection, name string) *sited
 	return nil
 }
 
+// contentCollection resolves one collection by name and refuses a name the site
+// does not have — with one tolerance the entry routes need: the cached dump is a
+// snapshot, and a collection that appeared after it was taken is real.
+//
+// That is exactly what the kit's 'pages' collection is (studio stage 3) for a
+// site that was scaffolded before it: the kit re-apply wires the collection into
+// the config, and the next inline save must find it rather than be told the site
+// has no such collection. So an unknown name re-dumps once and is looked up
+// again; a name still missing is the genuine refusal.
+func (s *Service) contentCollection(ctx context.Context, projectID, siteID uuid.UUID, name string) (*sitedom.ContentCollection, error) {
+	collections, err := s.contentCollections(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	if found := findCollection(collections, name); found != nil {
+		return found, nil
+	}
+	dump, err := s.RefreshContentSchemas(ctx, projectID, siteID)
+	if err != nil {
+		// The cache already says the site has no such collection, and a dump that
+		// cannot run cannot prove otherwise. Refusing is what the caller can act
+		// on; the exec's own trouble stays in the log.
+		if s.log != nil {
+			s.log.Warn("site content re-dump failed", "site_id", siteID, "collection", name, "error", err.Error())
+		}
+		return nil, sitedom.ErrContentCollectionNotFound
+	}
+	if found := findCollection(dump.Collections, name); found != nil {
+		return found, nil
+	}
+	return nil, sitedom.ErrContentCollectionNotFound
+}
+
 // collectionRelPath normalises an entry path to the collection-relative shape
 // the read/save scripts prepend themselves to. The dump reports entry_paths
 // project-relative ("src/content/posts/intro.md") and an entry list hands that
@@ -309,12 +397,8 @@ func (s *Service) GetContentEntry(ctx context.Context, projectID, siteID uuid.UU
 	if err := validateContentRelPath(relPath); err != nil {
 		return nil, err
 	}
-	collections, err := s.contentCollections(ctx, projectID, siteID)
-	if err != nil {
+	if _, err := s.contentCollection(ctx, projectID, siteID, collection); err != nil {
 		return nil, err
-	}
-	if findCollection(collections, collection) == nil {
-		return nil, sitedom.ErrContentCollectionNotFound
 	}
 	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
 	if err != nil {
@@ -351,12 +435,8 @@ func (s *Service) SaveContentEntry(ctx context.Context, projectID, siteID uuid.U
 	if !json.Valid(in.Data) {
 		return sitedom.ErrContentEntryInvalid
 	}
-	collections, err := s.contentCollections(ctx, projectID, siteID)
-	if err != nil {
+	if _, err := s.contentCollection(ctx, projectID, siteID, in.Collection); err != nil {
 		return err
-	}
-	if findCollection(collections, in.Collection) == nil {
-		return sitedom.ErrContentCollectionNotFound
 	}
 	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
 	if err != nil {
@@ -378,94 +458,53 @@ func (s *Service) SaveContentEntry(ctx context.Context, projectID, siteID uuid.U
 		return fmt.Errorf("%w: save failed (exit %d): %s", sitedom.ErrContentExecFailed, exitCode, tailOutput(out))
 	}
 
-	if site.RepositoryID != nil {
-		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+in.Path); err != nil {
-			return err
+	// The save is a version, whether or not the site has a repository (stage
+	// 2): the workspace's own git holds it and the publish queue takes it from
+	// there. A commit that cannot happen no longer refuses the save — the entry
+	// is written, and the next one retries.
+	if _, err := commitWorkspace(ctx, s.envExec(), site, env, dir, "content: update "+in.Path); err != nil {
+		s.log.Warn("site content commit failed", "site_id", site.ID, "slug", site.Slug, "error", err)
+	} else if site.RepositoryID != nil {
+		// The linked repository is a mirror: its failure never travels back to
+		// the editor.
+		if err := s.pushWorkspace(ctx, site, env, dir); err != nil {
+			s.log.Warn("site content push failed", "site_id", site.ID, "slug", site.Slug, "error", err)
 		}
 	}
 	// Best effort: a failed refresh never rolls back a saved entry — the
 	// next list/save refreshes again.
 	_, _ = s.RefreshContentSchemas(ctx, projectID, siteID)
 	s.record(ctx, site, events.TopicSiteUpdated)
+	s.ScheduleAutoPublish(site.ID, "content: update "+in.Path)
 	return nil
 }
 
-// autoCommitContent commits the workspace and pushes it to the linked
-// repository — the CMS save's auto-commit (decision 4). Mirrors the
-// provisioner's credential handling: minted fresh per pass, embedded in
-// the remote URL for the push only, scrubbed right after. An empty diff
-// (the editor saved identical data) skips the commit and the push. It returns
-// the exec's stdout so callers can tell a real commit from an empty-diff skip.
-func (s *Service) autoCommitContent(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, message string) (string, error) {
-	repo, err := s.contentGitRepos.FindRepository(ctx, *site.RepositoryID)
-	if err != nil {
-		return "", fmt.Errorf("load git repository: %w", err)
-	}
-	cred, err := s.contentGit.MintCredential(ctx, gitCredentialMintInput(site.ProjectID, repo.ID))
-	if err != nil {
-		return "", fmt.Errorf("mint git credential: %w", err)
-	}
-	authURL, err := authenticatedCloneURL(repo.CloneURL, cred)
-	if err != nil {
-		return "", fmt.Errorf("build authenticated remote URL: %w", err)
-	}
-
-	script := fmt.Sprintf(`set -e
-cd %s
-git add -A
-if git diff --cached --quiet; then
-  echo 'no changes to commit'
-  exit 0
-fi
-GIT_AUTHOR_NAME=interstorm-agent GIT_AUTHOR_EMAIL=280579135+interstorm-agent@users.noreply.github.com \
-GIT_COMMITTER_NAME=interstorm-agent GIT_COMMITTER_EMAIL=280579135+interstorm-agent@users.noreply.github.com \
-git commit -m %s >/dev/null
-git remote remove origin >/dev/null 2>&1 || true
-git remote add origin %s
-if ! git push origin HEAD; then
-  git fetch origin >/dev/null
-  git rebase origin/main >/dev/null || git rebase origin/master >/dev/null
-  git push origin HEAD >/dev/null
-fi
-git remote set-url origin %s`,
-		dir,
-		shellQuote(message),
-		shellQuote(authURL),
-		shellQuote(repo.CloneURL))
-	out, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script})
-	if err != nil {
-		return out, fmt.Errorf("auto-commit content: %w", err)
-	}
-	if exitCode != 0 {
-		return out, fmt.Errorf("auto-commit content failed (exit %d): %s", exitCode, tailOutput(out))
-	}
-	return out, nil
-}
-
-// CommitSiteWorkspace is the "Править с ИИ" landing half (slice K): after an
-// agent has edited files directly inside the site's environment, this commits
-// the whole workspace and pushes it to the linked repository — the same
-// auto-commit the CMS save runs, so the push reaches the Git host and the
-// auto-deploy trigger (slice G) picks the change up. The site must be linked
-// to a repository (there is nowhere to push otherwise). It reports whether a
-// commit actually landed (false when the workspace was already clean).
-func (s *Service) CommitSiteWorkspace(ctx context.Context, projectID, siteID uuid.UUID, message string) (bool, error) {
+// CommitSiteWorkspace is the "Править с ИИ" landing half (slice K, reworked by
+// stage 2): after an agent has edited files directly inside the site's
+// environment, this commits the whole workspace. The commit is local — the
+// workspace's own git is the site's version store now, so a site with no
+// repository is commit-able and publish-able like any other. When a repository
+// IS linked it is pushed to as a mirror, and a push that fails is reported in
+// the result rather than turning a finished editing turn into an error.
+func (s *Service) CommitSiteWorkspace(ctx context.Context, projectID, siteID uuid.UUID, message string) (*sitedom.WorkspaceCommit, error) {
 	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
 	if err != nil {
-		return false, err
-	}
-	if site.RepositoryID == nil {
-		return false, sitedom.ErrSiteRepositoryNotLinked
+		return nil, err
 	}
 	if strings.TrimSpace(message) == "" {
 		message = "ai: update site"
 	}
-	out, err := s.autoCommitContent(ctx, site, env, dir, message)
+	head, err := commitWorkspace(ctx, s.envExec(), site, env, dir, message)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	if strings.Contains(out, "no changes to commit") {
-		return false, nil
+	result := &sitedom.WorkspaceCommit{Committed: head.Committed, SHA: head.SHA}
+	if head.Committed && site.RepositoryID != nil {
+		if err := s.pushWorkspace(ctx, site, env, dir); err != nil {
+			s.log.Warn("site workspace push failed", "site_id", site.ID, "slug", site.Slug, "error", err)
+		} else {
+			result.Pushed = true
+		}
 	}
 	// The agent wrote files behind the CMS's back, so the dump is refreshed
 	// here rather than left to contentSchemaTTL: the user returns to the
@@ -473,7 +512,32 @@ func (s *Service) CommitSiteWorkspace(ctx context.Context, projectID, siteID uui
 	// Best effort — the commit already landed, a failed dump must not undo it.
 	_, _ = s.RefreshContentSchemas(ctx, projectID, siteID)
 	s.record(ctx, site, events.TopicSiteUpdated)
-	return true, nil
+	s.ScheduleAutoPublish(site.ID, message)
+	return result, nil
+}
+
+// autoCommitContent is the one commit path the site's secondary writes share
+// (stage 2 rewrote its body, the call sites stayed): make the workspace's state
+// a local commit, push it to the linked repository as a mirror, and queue the
+// publish. It used to refuse entirely when no repository was linked, which made
+// GitHub a hard dependency for having versions at all.
+//
+// A commit failure is the caller's error — the write it follows is worth
+// reporting as half-done. A push failure is only logged: the commit landed and
+// the publish builds from it, so a dead mirror must never turn an edit into a
+// failed request. It returns the new HEAD sha.
+func (s *Service) autoCommitContent(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, message string) (string, error) {
+	head, err := commitWorkspace(ctx, s.envExec(), site, env, dir, message)
+	if err != nil {
+		return "", err
+	}
+	if head.Committed && site.RepositoryID != nil {
+		if err := s.pushWorkspace(ctx, site, env, dir); err != nil {
+			s.log.Warn("site workspace push failed", "site_id", site.ID, "slug", site.Slug, "error", err)
+		}
+	}
+	s.ScheduleAutoPublish(site.ID, message)
+	return head.SHA, nil
 }
 
 // gitCredentialMintInput is the mint input the content auto-commit shares

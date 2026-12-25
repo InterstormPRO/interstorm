@@ -88,6 +88,11 @@ type kitReport struct {
 	SiteJSON       string `json:"siteJson"`
 	SiteCollection string `json:"siteCollection"`
 	Config         string `json:"config"`
+	// The stage-3 routing claim: what happened to the kit's catch-all and to
+	// the home entry, and which routes an owner's file still answers.
+	RouteFile string   `json:"routeFile"`
+	IndexFile string   `json:"indexFile"`
+	Shadowed  []string `json:"shadowed"`
 }
 
 // runKitScript executes the kit pass inside the site's environment. Package-level
@@ -247,10 +252,8 @@ func (s *Service) applySiteKit(ctx context.Context, site *sitedom.Site, env *env
 	if err != nil {
 		return nil, err
 	}
-	if site.RepositoryID != nil {
-		if _, err := s.autoCommitContent(ctx, site, env, dir, "kit: apply site kit"); err != nil {
-			return report, err
-		}
+	if _, err := s.autoCommitContent(ctx, site, env, dir, "kit: apply site kit"); err != nil {
+		return report, err
 	}
 	return report, nil
 }
@@ -290,6 +293,9 @@ func (s *Service) ApplySiteKit(ctx context.Context, projectID, siteID uuid.UUID)
 				res.Files = report.Files
 				res.Forms = report.Forms
 				res.SiteCollection = report.SiteCollection
+				res.RouteFile = report.RouteFile
+				res.IndexFile = report.IndexFile
+				res.Shadowed = report.Shadowed
 			}
 		}
 	}

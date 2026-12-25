@@ -1833,6 +1833,12 @@ func New(deps Deps) http.Handler {
 						// pass the branding save and the provisioner run. It
 						// writes the workspace and commits, so sites:write.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/kit/apply", deps.Site.ApplySiteKit)
+						// The kit's field manifest (studio stage 3): what the
+						// inline editor is allowed to click into, with a label
+						// per locale. A read of derived workspace state, so
+						// sites:read — an empty answer is a site whose kit
+						// carries no manifest, never an error.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/kit/manifest", deps.Site.GetKitManifest)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/favicon", deps.Site.UploadSiteFavicon)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/favicon/from-url", deps.Site.SetSiteFaviconFromURL)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/favicon", deps.Site.ClearSiteFavicon)
@@ -1898,6 +1904,11 @@ func New(deps Deps) http.Handler {
 						// sites:read.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/publish", deps.Site.PublishSite)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/deploys", deps.Site.ListDeploys)
+						// The studio header's read (sites studio plan, stage 1): the address
+						// the site answers on, whether the workspace is ahead of the live
+						// tree and the deploy pass in flight — one pollable row, so it reads
+						// under sites:read like the ledger itself.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/publish-status", deps.Site.GetPublishStatus)
 						// The rollback (slice G): rebuild from a past successful
 						// deploy's commit — it touches the workspace and ships, so
 						// it sits on sites:write like the publish itself.
@@ -1930,11 +1941,13 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/forms/{formId}/token", deps.Site.RegenerateFormToken)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/forms/{formId}/runs", deps.Site.ListFormRuns)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/forms/{formId}", deps.Site.DeleteSiteForm)
-						// Pages (slice 3): the site's route inventory and one new
-						// page's write. The listing is a live walk of src/pages
-						// inside the environment (sites:read); the create lands a
-						// file over the site kit's layout and auto-commits, so it
-						// sits on sites:write like every other workspace write.
+						// Pages (slice 3, studio stage 3): the site's route
+						// inventory and one new page's write. The listing joins
+						// the kit's 'pages' collection with the .astro files the
+						// kit does not own, live inside the environment
+						// (sites:read); the create lands a collection entry and
+						// auto-commits, so it sits on sites:write like every
+						// other workspace write.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/pages", deps.Site.ListSitePages)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/pages", deps.Site.CreateSitePage)
 					})

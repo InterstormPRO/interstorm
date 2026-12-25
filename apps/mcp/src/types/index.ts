@@ -342,9 +342,11 @@ export interface SiteFormInput {
 // The route inventory of a site's src/pages (slice 3 of the sites plan).
 // Mirrors services/api/internal/domain/site/pages.go and the dto block.
 
-/** How the inventory classifies a page: a parameter segment makes it
- *  'dynamic', a file reading content collections is 'collection'. */
-export type SitePageKind = "dynamic" | "collection" | "static";
+/** How the inventory classifies a route: `template` is a page the kit renders
+ *  from a `pages` collection entry, so its text and pictures are fields the
+ *  studio edits inline; `custom` is an .astro file someone wrote, where the
+ *  text lives in code and only an agent can change it. */
+export type SitePageKind = "template" | "custom";
 
 /** The templates create_site_page can start a page from. */
 export type SitePageTemplate = "page" | "landing" | "contacts";
@@ -356,8 +358,16 @@ export type SitePageTemplate = "page" | "landing" | "contacts";
  */
 export interface SitePage {
 	route: string;
+	/** The collection entry for a template page, the .astro file for a custom one. */
 	file: string;
 	kind: SitePageKind;
+	/** The `pages` entry id a template page saves to ('home', 'about'); empty
+	 *  for a custom page, which has no entry behind it. */
+	entry: string;
+	/** Whether the studio may click into the page's fields. */
+	editable: boolean;
+	/** Whether the site settings' menu already links here. */
+	in_menu: boolean;
 	/** The route's first segment when it names one of the site's languages. */
 	locale: string;
 	title: string;

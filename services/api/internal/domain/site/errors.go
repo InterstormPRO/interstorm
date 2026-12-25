@@ -113,6 +113,11 @@ var (
 	// server did not come up inside the site's environment (the log tail
 	// travels in the wrapped error for the UI).
 	ErrPreviewFailed = errors.New("site preview failed to start")
+	// ErrPreviewInstalling is not a failure: the workspace had no dependencies,
+	// the preview script started installing them, and the dev server can only
+	// be brought up on the next call. The handler answers it as a ready:false
+	// so the panel keeps trying instead of showing an error.
+	ErrPreviewInstalling = errors.New("site preview dependencies are installing")
 )
 
 // Image library errors (slice J — the site's public/images library)

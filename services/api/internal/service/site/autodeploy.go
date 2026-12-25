@@ -57,6 +57,12 @@ func (s *Service) AutoDeployOnPush(ctx context.Context, repositoryID uuid.UUID, 
 	if last == nil {
 		return nil // the first successful deploy is always manual (decision 4)
 	}
+	// The stage-2 pipeline commits the workspace and pushes it as a mirror, so
+	// the push webhook regularly announces a commit this instance has already
+	// built or is building. Without this check the same sha would ship twice.
+	if sha != "" && (sha == last.CommitSHA || s.hasDeployForSHA(ctx, site.ID, sha)) {
+		return nil
+	}
 	target, err := s.deployDestination(ctx, site, last)
 	if err != nil {
 		return err
@@ -64,7 +70,9 @@ func (s *Service) AutoDeployOnPush(ctx context.Context, repositoryID uuid.UUID, 
 
 	// One build per site at a time: a push burst during a running build
 	// skips instead of queueing — the next push's event fires the next pass.
-	if _, busy := s.autoDeployInFlight.LoadOrStore(site.ID, true); busy {
+	// The slot is the publish queue's own, so a studio write in flight absorbs
+	// this push instead of racing it for the same workspace.
+	if !s.reserveSitePass(site.ID) {
 		return nil
 	}
 
@@ -77,23 +85,41 @@ func (s *Service) AutoDeployOnPush(ctx context.Context, repositoryID uuid.UUID, 
 		SiteID:    site.ID,
 		TargetID:  targetID,
 		CommitSHA: sha,
+		Trigger:   sitedom.DeployTriggerPush,
 		// Explicit status — the ledger's enum invariant, like Publish.
 		Status:    sitedom.DeployStatusPending,
 		CreatedAt: s.now(),
 		UpdatedAt: s.now(),
 	}
 	if err := s.repo.CreateDeploy(ctx, deploy); err != nil {
-		s.autoDeployInFlight.Delete(site.ID)
+		s.releaseSitePass(site.ID)
 		return err
 	}
 
 	go func() {
-		defer s.autoDeployInFlight.Delete(site.ID)
+		defer s.releaseSitePass(site.ID)
 		passCtx, cancel := context.WithTimeout(context.Background(), deployPassTimeout)
 		defer cancel()
 		s.finishDeployPass(passCtx, site, deploy, s.autoDeployDeploy(passCtx, site, target, deploy, ref))
 	}()
 	return nil
+}
+
+// hasDeployForSHA reports whether a build for this commit is already recorded —
+// finished or in flight. The ledger is read five rows deep because passes are
+// serialized per site: anything older has no chance of being the commit that is
+// arriving now.
+func (s *Service) hasDeployForSHA(ctx context.Context, siteID uuid.UUID, sha string) bool {
+	page, err := s.repo.ListDeploys(ctx, siteID, 5, 0)
+	if err != nil {
+		return false
+	}
+	for _, d := range page {
+		if d.CommitSHA == sha {
+			return true
+		}
+	}
+	return false
 }
 
 // autoDeployDeploy is the auto-deploy's build+ship body: the environment
@@ -176,6 +202,7 @@ func (s *Service) RollbackDeploy(ctx context.Context, projectID, siteID, deployI
 		TargetID:   targetID,
 		CommitSHA:  source.CommitSHA,
 		RollbackOf: &source.ID,
+		Trigger:    sitedom.DeployTriggerRollback,
 		// Explicit status — the ledger's enum invariant, like Publish.
 		Status:    sitedom.DeployStatusPending,
 		CreatedBy: createdBy,

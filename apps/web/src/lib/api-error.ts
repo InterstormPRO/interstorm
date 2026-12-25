@@ -438,7 +438,7 @@ export const ApiErrorCode = {
 	// The content operation failed inside the site's environment.
 	ContentExecFailed: "CONTENT_EXEC_FAILED",
 	// The site's astro dev server did not come up inside its environment
-	// (the CMS preview — growth-plan slice J, site-preview-panel.tsx).
+	// (the site studio's preview — growth-plan slice J, use-site-preview.ts).
 	PreviewFailed: "PREVIEW_FAILED",
 	// Image library (slice J) — see components/projects/sites/site-images-panel.tsx.
 	// The image name or content was refused by the library (a bare filename

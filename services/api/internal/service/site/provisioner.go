@@ -180,6 +180,14 @@ func (p *Provisioner) Provision(ctx context.Context, site *sitedom.Site) error {
 		}
 	} else if err := p.scaffoldStarter(ctx, site, env, dir); err != nil {
 		return p.fail(ctx, site, err)
+	} else if err := p.installDependencies(ctx, site, env, dir); err != nil {
+		// create-astro's own --install only warns when npm fails and still exits
+		// 0, so a workspace can be "scaffolded" without node_modules — and
+		// without it neither the preview's dev server nor a publish build can
+		// run. The install is retried here and, failing that, on demand by
+		// POST /preview, so the site stays ready: a site whose files exist is
+		// usable for every other content operation.
+		p.log.Warn("site provisioning: dependencies not installed", "site_id", site.ID, "slug", site.Slug, "error", err)
 	}
 	// The workspace becomes the environment's folder row so "Edit with AI"
 	// and any chat session on this environment can attach to it: folder
@@ -239,7 +247,15 @@ func (p *Provisioner) Provision(ctx context.Context, site *sitedom.Site) error {
 	if _, err := runKitScript(ctx, p.envs, site, env, dir, buildKitInput(site, p.apiOrigin, nil, nil)); err != nil {
 		p.log.Warn("site provisioning: site kit not written", "site_id", site.ID, "slug", site.Slug, "error", err)
 	}
+	// Every site gets its initial commit (stage 2): the workspace's own git
+	// is the site's version store, so a site that never links a repository is
+	// still versioned — and the publish queue needs a commit to build from.
+	if err := ensureWorkspaceGit(ctx, p.envs.ExecInEnvironment, site, env, dir); err != nil {
+		return p.fail(ctx, site, err)
+	}
 	if site.RepositoryID != nil {
+		// The mirror. commitAndPush's own initial commit is skipped now that a
+		// HEAD exists; what it does is the push.
 		if err := p.commitAndPush(ctx, site, env, dir, message); err != nil {
 			return p.fail(ctx, site, err)
 		}
@@ -613,10 +629,11 @@ git -C "$DST" remote remove origin >/dev/null 2>&1 || true`, shellQuote(dir), sh
 	return nil
 }
 
-// installDependencies recreates the excluded node_modules inside the
-// duplicate's project directory. Without it the site cannot build or preview,
-// so a failure is the site's failure — the same posture as the scaffold's own
-// --install step.
+// installDependencies gives the project directory the node_modules it is
+// missing — recreated for a duplicate after the archive excluded them, and
+// verified for a fresh starter, whose create-astro --install step can warn and
+// exit 0 without leaving anything behind. Without it neither the preview's dev
+// server nor a publish build can run.
 func (p *Provisioner) installDependencies(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir string) error {
 	script := fmt.Sprintf("cd %s && npm install --no-fund --no-audit", shellQuote(dir))
 	out, exitCode, err := p.envs.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script})

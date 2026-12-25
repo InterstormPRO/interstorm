@@ -195,10 +195,8 @@ func (s *Service) stageAndWriteImage(ctx context.Context, site *sitedom.Site, en
 	if err != nil {
 		return nil, err
 	}
-	if site.RepositoryID != nil {
-		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
-			return nil, err
-		}
+	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
+		return nil, err
 	}
 	return image, nil
 }
@@ -294,10 +292,8 @@ func (s *Service) UpdateSiteImageMetadata(ctx context.Context, projectID, siteID
 	// the commit: the workspace was already rewritten, so a repository refusal must
 	// not leave a cache that still reports the old alt text.
 	s.invalidateSiteImages(ctx, site.ID)
-	if site.RepositoryID != nil {
-		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
-			return nil, err
-		}
+	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
+		return nil, err
 	}
 	s.record(ctx, site, events.TopicSiteUpdated)
 	return image, nil
@@ -349,10 +345,8 @@ func (s *Service) DeleteSiteImage(ctx context.Context, projectID, siteID uuid.UU
 	// The file is gone from the workspace, so the cached listing must go with it —
 	// otherwise the library keeps offering a thumbnail that no longer exists.
 	s.invalidateSiteImages(ctx, site.ID)
-	if site.RepositoryID != nil {
-		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
-			return err
-		}
+	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
+		return err
 	}
 	s.record(ctx, site, events.TopicSiteUpdated)
 	return nil

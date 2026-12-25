@@ -40,7 +40,9 @@ function makeClient(overrides: Record<string, any> = {}) {
 			name: "Alpha Copy",
 			slug: "alpha-copy",
 		}),
-		commitSiteWorkspace: vi.fn().mockResolvedValue({ committed: true }),
+		commitSiteWorkspace: vi
+			.fn()
+			.mockResolvedValue({ committed: true, sha: "abc123", pushed: true }),
 		applySiteKit: vi.fn().mockResolvedValue({
 			site: { ...site, status: "ready" },
 			applied: true,
@@ -149,17 +151,33 @@ const form = {
 	updated_at: "2026-12-14T00:00:00Z",
 };
 
-// One inventoried page as the walk reports it (dto.SitePageResponse): the
-// home route, static, with the meta read off the file itself.
+// One inventoried page as the walk reports it (dto.SitePageResponse): a
+// template page, so its entry is the address the studio's inline editor saves
+// to, and one custom page, whose text lives in an .astro file.
 const page = {
 	route: "/",
-	file: "src/pages/index.astro",
-	kind: "static",
+	file: "src/content/pages/home.json",
+	kind: "template",
+	entry: "home",
+	editable: true,
+	in_menu: true,
 	locale: "",
 	title: "Home",
 	description: "Welcome to the site",
 	updated_at: "2026-12-18T00:00:00Z",
 	size: 4200,
+};
+
+const customPage = {
+	...page,
+	route: "/old",
+	file: "src/pages/old.astro",
+	kind: "custom",
+	entry: "",
+	editable: false,
+	in_menu: false,
+	title: "Old",
+	description: "",
 };
 
 // ---------------------------------------------------------------------------
@@ -222,6 +240,11 @@ describe("getSiteTools", () => {
 			"projectId",
 			"siteId",
 		]);
+		// Stage 2: a commit needs no linked repository, and the agent is told so.
+		expect(siteTool("commit_site").description).toContain("own git history");
+		expect(siteTool("commit_site").description).not.toContain(
+			"SITE_NO_REPOSITORY",
+		);
 	});
 
 	it("exposes apply_site_kit on the site coordinates alone", () => {
@@ -609,18 +632,21 @@ describe("handleSiteTool – commit_site", () => {
 		);
 	});
 
-	it("says the push happened when the workspace had changes", async () => {
+	it("reports the commit and whether it reached the mirror", async () => {
 		const result = await handleSiteTool(
 			"commit_site",
 			{ projectId: "p1", siteId: "s1" },
 			makeClient(),
 		);
-		expect(result.content[0].text).toContain("committed and pushed");
+		expect(result.content[0].text).toContain("committed as abc123");
+		expect(result.content[0].text).toContain("mirror");
 	});
 
 	it("says nothing was committed on a clean workspace", async () => {
 		const client = makeClient({
-			commitSiteWorkspace: vi.fn().mockResolvedValue({ committed: false }),
+			commitSiteWorkspace: vi
+				.fn()
+				.mockResolvedValue({ committed: false, sha: "", pushed: false }),
 		});
 		const result = await handleSiteTool(
 			"commit_site",
@@ -628,6 +654,7 @@ describe("handleSiteTool – commit_site", () => {
 			client,
 		);
 		expect(result.content[0].text).toContain("Nothing to commit");
+		expect(result.content[0].text).not.toContain("abc123");
 	});
 
 	it("throws when siteId is missing", async () => {
@@ -1137,7 +1164,9 @@ describe("handleSiteTool – named forms", () => {
 
 describe("handleSiteTool – pages", () => {
 	it("lists the route inventory with the linking rule", async () => {
-		const client = makeClient();
+		const client = makeClient({
+			listSitePages: vi.fn().mockResolvedValue([page, customPage]),
+		});
 		const result = await handleSiteTool(
 			"list_site_pages",
 			{ projectId: "p1", siteId: "s1" },
@@ -1145,10 +1174,12 @@ describe("handleSiteTool – pages", () => {
 		);
 		expect(client.listSitePages).toHaveBeenCalledWith("p1", "s1");
 		const text = result.content[0].text;
-		expect(text).toContain("Site pages (1)");
-		expect(text).toContain("src/pages/index.astro");
-		expect(text).toContain("kind: static");
+		expect(text).toContain("Site pages (2)");
+		expect(text).toContain("entry: pages/home");
+		expect(text).toContain("in menu");
+		expect(text).toContain("file: src/pages/old.astro");
 		expect(text).toContain("Link to these routes only");
+		expect(text).toContain("write_site_entry");
 	});
 
 	it("says what to do when the workspace has no pages yet", async () => {
@@ -1163,7 +1194,7 @@ describe("handleSiteTool – pages", () => {
 		expect(result.content[0].text).toContain("create_site_page");
 	});
 
-	it("creates a page and reports the kit layout it builds on", async () => {
+	it("creates a page entry and points the follow-up edit at the collection", async () => {
 		const client = makeClient();
 		const result = await handleSiteTool(
 			"create_site_page",
@@ -1186,7 +1217,7 @@ describe("handleSiteTool – pages", () => {
 		});
 		const text = result.content[0].text;
 		expect(text).toContain("Page created");
-		expect(text).toContain("SiteLayout");
+		expect(text).toContain("entry of the kit's 'pages' collection");
 		expect(text).toContain("in the site's menu");
 	});
 

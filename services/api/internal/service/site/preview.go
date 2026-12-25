@@ -26,9 +26,13 @@ import (
 //     cannot patch safely stays untouched (the preview still runs, only the
 //     click-to-edit runtime is missing), so a failure here never fails the
 //     call;
-//  2. preview-dev.mjs launches astro dev detached (PACA_PREVIEW=1) when
-//     port 4321 isn't answering and polls until it responds — a server that
-//     never comes up maps to ErrPreviewFailed with the log tail attached.
+//  2. preview-dev.mjs installs the project's dependencies when the workspace
+//     has none (a starter whose create-astro --install step only warned),
+//     launches astro dev detached (PACA_PREVIEW=1) when port 4321 isn't
+//     answering, and polls until it responds. An install that outlives the
+//     call maps to ErrPreviewInstalling — the same npm keeps running and the
+//     next call finds it; a server that never comes up maps to
+//     ErrPreviewFailed with the log tail attached.
 func (s *Service) EnsurePreview(ctx context.Context, projectID, siteID uuid.UUID) error {
 	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
 	if err != nil {
@@ -49,11 +53,15 @@ func (s *Service) EnsurePreview(ctx context.Context, projectID, siteID uuid.UUID
 		return fmt.Errorf("%w: dev script failed (exit %d): %s", sitedom.ErrPreviewFailed, exitCode, tailOutput(out))
 	}
 	var parsed struct {
-		Ready bool   `json:"ready"`
-		Log   string `json:"log"`
+		Ready      bool   `json:"ready"`
+		Installing bool   `json:"installing"`
+		Log        string `json:"log"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &parsed); err != nil {
 		return fmt.Errorf("%w: malformed dev output: %v", sitedom.ErrPreviewFailed, err)
+	}
+	if parsed.Installing {
+		return fmt.Errorf("%w: %s", sitedom.ErrPreviewInstalling, strings.TrimSpace(parsed.Log))
 	}
 	if !parsed.Ready {
 		return fmt.Errorf("%w: %s", sitedom.ErrPreviewFailed, strings.TrimSpace(parsed.Log))

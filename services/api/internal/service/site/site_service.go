@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"path"
 	"regexp"
@@ -213,10 +214,30 @@ type Service struct {
 	// patch, so the domain wizard's polling must not repeat an identical one.
 	hostingHosts sync.Map
 
-	// autoDeployInFlight guards the auto-deploy trigger (slice G): one
-	// build per site at a time — a push burst during a running pass skips
-	// instead of queueing. Keyed by site ID, value always true.
-	autoDeployInFlight sync.Map
+	// publish is the one-per-site publish pipeline (sites studio plan, stage
+	// 2): the auto-publish queue's debounced timers plus the slot every build
+	// passes through, so a push burst, a run of CMS saves and the auto-publish
+	// worker can never build the same site twice at once. Keyed by site ID;
+	// an entry exists only while that site has work pending or in flight.
+	// Replaces slice G's autoDeployInFlight flag, which skipped instead of
+	// coalescing and knew nothing about the queue.
+	publishMu sync.Mutex
+	publish   map[uuid.UUID]*publishSlot
+
+	// autopublishDelay is the queue's debounce window — the const in production,
+	// shortened by the tests that would otherwise sleep three seconds per case.
+	autopublishDelay time.Duration
+
+	// killedBuildDelay is how long a pass lets the environment settle before it
+	// runs a killed build again. Same rule as the debounce above: the const in
+	// production, shortened by the tests that assert on the retry.
+	killedBuildDelay time.Duration
+
+	// log is the pipeline's non-fatal output: a workspace push that failed
+	// against a linked mirror, a startup reconcile that found nothing to do.
+	// Discards unless bootstrap wires the instance's logger — the request-path
+	// methods report through errors and never need it.
+	log *slog.Logger
 
 	// refreshInFlight guards the background cache refreshes the read paths serve
 	// stale-while-revalidate (content schemas, the image library): one refresh per
@@ -224,20 +245,42 @@ type Service struct {
 	// stale would otherwise start one environment exec per poll. Keyed by
 	// "<cache>:<site id>", value always true.
 	refreshInFlight sync.Map
+	// workspaceGitReady remembers the sites whose workspace this process has
+	// already made a git repository. Stage 2 puts ensureWorkspaceGit on the
+	// workspace read path, and a preview proxy polls that path — the guarantee
+	// the plan asks for is that the repository exists, not that every request
+	// pays one exec for it. A failed attempt is never remembered, and the
+	// write paths ensure again unconditionally.
+	workspaceGitReady sync.Map
 }
 
 // New returns a Site service over the site repository and the environment
 // service (CreateSite creates the site's static environment through it).
 func New(repo sitedom.Repository, envs environmentdom.EnvironmentService) *Service {
 	return &Service{
-		repo:       repo,
-		envs:       envs,
-		activity:   activitysvc.Discard,
-		now:        time.Now,
-		dnsLookup:  defaultDNSLookup,
-		tlsProbe:   defaultTLSProbe,
-		importHTTP: netguard.NewSafeHTTPClient(importClientTimeout),
+		repo:             repo,
+		envs:             envs,
+		activity:         activitysvc.Discard,
+		now:              time.Now,
+		dnsLookup:        defaultDNSLookup,
+		tlsProbe:         defaultTLSProbe,
+		importHTTP:       netguard.NewSafeHTTPClient(importClientTimeout),
+		publish:          map[uuid.UUID]*publishSlot{},
+		autopublishDelay: autopublishDebounce,
+		killedBuildDelay: killedBuildRetryPause,
+		log:              slog.New(slog.DiscardHandler),
 	}
+}
+
+// WithLogger wires the instance logger the publish pipeline's non-fatal
+// failures go to (a mirror push that refused, a reconcile that skipped a
+// site). Optional by the same rule as every other setter: without it the
+// service still works and those notes are simply dropped.
+func (s *Service) WithLogger(log *slog.Logger) *Service {
+	if log != nil {
+		s.log = log
+	}
+	return s
 }
 
 // WithPublisher wires the shared publisher site changes fan out through —
@@ -381,9 +424,15 @@ func (s *Service) CreateSite(ctx context.Context, projectID uuid.UUID, in sitedo
 		// Interstorm hosting — the growth plan's variant A for a new site. Sites
 		// that predate it keep 'external' via the migration's backfill.
 		HostingMode: sitedom.HostingModeInterstorm,
-		CreatedBy:   in.CreatedBy,
-		CreatedAt:   now,
-		UpdatedAt:   now,
+		// The same invariant on the publish switch: a platform-hosted site runs
+		// the one pipeline (commit → auto publish) from its first edit, which is
+		// what migration 000153 did for the sites that already existed. Without
+		// it a new site would sit on "unpublished changes" until its owner found
+		// the publish button, and nothing would ever build it.
+		AutoDeploy: true,
+		CreatedBy:  in.CreatedBy,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 	return s.createSiteRow(ctx, site)
 }

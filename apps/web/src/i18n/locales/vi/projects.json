@@ -1393,11 +1393,11 @@
 				},
 				"unsaved": "Thay đổi chưa lưu",
 				"localeLabel": "Ngôn ngữ",
-				"localeHint": "Ngôn ngữ nằm trong chính bản ghi; bản ghi ngôn ngữ khác mặc định sẽ để trong thư mục \"{locale}/\".",
+				"localeHint": "Ngôn ngữ nằm trong chính bản ghi; bản ghi ngôn ngữ khác mặc định sẽ để trong thư mục \"{{locale}}/\".",
 				"translateLabel": "Dịch với AI",
 				"translate": "Dịch",
-				"translateHint": "Được viết bằng {locale}.",
-				"translatePrompt": "Dịch bản ghi nội dung \"{path}\" của collection \"{collection}\" từ {from} sang {to}. Thêm nó thành bản ghi mới trong cùng collection với ngôn ngữ là \"{to}\" và tệp nằm trong thư mục \"{to}/\", giữ nguyên các trường không phải văn bản."
+				"translateHint": "Được viết bằng {{locale}}.",
+				"translatePrompt": "Dịch bản ghi nội dung \"{{path}}\" của collection \"{{collection}}\" từ {{from}} sang {{to}}. Thêm nó thành bản ghi mới trong cùng collection với ngôn ngữ là \"{{to}}\" và tệp nằm trong thư mục \"{{to}}/\", giữ nguyên các trường không phải văn bản."
 			},
 			"deploy": {
 				"title": "Triển khai",
@@ -1436,6 +1436,15 @@
 				"autoDeploy": "Tự động triển khai khi push",
 				"autoDeployHint": "Sau lần triển khai thành công đầu tiên, mỗi lần push vào kho lưu trữ của site sẽ build lại và gửi đến đích thành công cuối cùng. Build lỗi không làm mất phiên bản đang chạy.",
 				"autoDeployNoRepo": "Liên kết kho lưu trữ Git để bật tự động triển khai.",
+				"autoDeployHosting": "Tự động xuất bản thay đổi",
+				"autoDeployHostingHint": "Mỗi thay đổi được lưu sẽ được commit vào lịch sử của chính trang và xuất bản lại trên địa chỉ của nó sau vài giây.",
+				"sourceLabel": "Nguồn",
+				"trigger": {
+					"manual": "thủ công",
+					"auto": "tự động xuất bản",
+					"push": "push",
+					"rollback": "quay lui"
+				},
 				"rollback": "Khôi phục",
 				"rollingBack": "Đang khôi phục…",
 				"rollbackOf": "Khôi phục từ {{sha}}",
@@ -1553,9 +1562,8 @@
 				"emptyCreate": "Tạo trang đầu tiên",
 				"updated": "Cập nhật {{when}}",
 				"kind": {
-					"dynamic": "Động",
-					"collection": "Bộ sưu tập",
-					"static": "Tĩnh"
+					"template": "Từ bộ kit",
+					"custom": "Tự viết markup"
 				},
 				"preview": "Mở trong xem trước",
 				"previewUnavailable": "Host xem trước chưa khả dụng.",
@@ -1578,7 +1586,8 @@
 					"landing": "Landing có kêu gọi hành động",
 					"contacts": "Liên hệ với biểu mẫu của site"
 				},
-				"addToMenu": "Thêm vào menu của site"
+				"addToMenu": "Thêm vào menu của site",
+				"inMenu": "Trong menu"
 			},
 			"hosting": {
 				"title": "Địa chỉ công khai",
@@ -1788,11 +1797,11 @@
 				"addPlaceholder": "pt-BR",
 				"add": "Thêm",
 				"defaultLabel": "Ngôn ngữ mặc định",
-				"defaultHint": "\"{locale}\" được phục vụ ở \"/\", các ngôn ngữ khác nằm dưới \"/<ngôn-ngữ>/\".",
-				"removeLabel": "Xóa {locale}",
+				"defaultHint": "\"{{locale}}\" được phục vụ ở \"/\", các ngôn ngữ khác nằm dưới \"/<ngôn-ngữ>/\".",
+				"removeLabel": "Xóa {{locale}}",
 				"tagInvalid": "Hãy dùng mã ngôn ngữ kiểu \"en\", \"pt-BR\" hoặc \"zh-Hans-CN\".",
 				"tagDuplicate": "Ngôn ngữ này đã có trong danh sách.",
-				"tagLimit": "Một trang phục vụ tối đa {max} ngôn ngữ.",
+				"tagLimit": "Một trang phục vụ tối đa {{max}} ngôn ngữ.",
 				"save": "Lưu ngôn ngữ",
 				"saving": "Đang lưu…",
 				"reset": "Bỏ thay đổi",
@@ -1914,6 +1923,159 @@
 				"download": "Tải xuống",
 				"delete": "Xóa",
 				"deleteConfirm": "Xóa tệp này?"
+			}
+		},
+		"wizard": {
+			"title": "Di dời một trang web có sẵn",
+			"entry": "Di dời một trang web có sẵn",
+			"entryHint": "Ngay sau khi tạo trang web, trình hướng dẫn sẽ chuyển các trang của bạn từ địa chỉ khác.",
+			"sourceNote": "robots.txt của nguồn được tuân thủ: chỉ những trang được chọn mới được ghi.",
+			"running": "Đang chuyển các trang…",
+			"doneTitle": "Đã chuyển xong",
+			"next": "Tiếp tục",
+			"back": "Quay lại",
+			"again": "Chuyển thêm",
+			"openStudio": "Mở trong studio",
+			"step": {
+				"source": "Nguồn",
+				"found": "Tìm thấy",
+				"move": "Di dời",
+				"done": "Xong"
+			}
+		},
+		"studio": {
+			"history": {
+				"title": "Lịch sử phiên bản",
+				"hint": "Mỗi lần xuất bản là một phiên bản của trang web. Hoàn tác sẽ xuất bản lại commit đó; không gian làm việc vẫn giữ lịch sử của mình.",
+				"loadFailed": "Không tải được lịch sử",
+				"retry": "Thử lại",
+				"publishedNow": "Đang hiển thị",
+				"confirmTitle": "Quay lại phiên bản này?",
+				"confirmBody": "Địa chỉ trang web chuyển sang commit {{sha}}, không gian làm việc vẫn giữ các commit mới hơn. Lần xuất bản sẽ thành phiên bản mới trong lịch sử."
+			},
+			"turn": {
+				"changes": "Đã áp dụng thay đổi",
+				"published": "đã xuất bản",
+				"publishing": "đang xuất bản…",
+				"waiting": "chờ xuất bản",
+				"dismiss": "Ẩn"
+			},
+			"form": {
+				"title": "Biểu mẫu trên trang",
+				"loading": "Đang đọc biểu mẫu…",
+				"loadFailed": "Không đọc được biểu mẫu này từ trang web.",
+				"notFound": "Trang đang hiển thị biểu mẫu mà trang web không còn — hãy xuất bản lại để bỏ khối.",
+				"hint": "Thay đổi được lưu vào workspace của trang web và tự động xuất bản.",
+				"badKey": "Khóa trường phải là chữ thường; honeypot và lead_seconds đã được dành riêng.",
+				"emptyLabel": "Mỗi trường cần một nhãn.",
+				"allLeads": "Tất cả lượt gửi",
+				"destinationNote": "Lưu nơi nhận có thể tạo token mới.",
+				"errorFields": "Trang web đã chối các trường này.",
+				"errorNotReady": "Trang web chưa sẵn sàng.",
+				"saveFailed": "Trang web đã chối thay đổi."
+			},
+			"tab": {
+				"studio": "Studio",
+				"settings": "Cài đặt",
+				"dev": "Lập trình viên"
+			},
+			"header": {
+				"copy": "Sao chép địa chỉ",
+				"publish": "Xuất bản",
+				"publishing": "Đang xuất bản…",
+				"failed": "Xuất bản thất bại",
+				"published": "Đã xuất bản",
+				"changes": "Có thay đổi chưa xuất bản",
+				"never": "Chưa xuất bản lần nào"
+			},
+			"chat": {
+				"title": "Trợ lý",
+				"new": "Cuộc trò chuyện mới",
+				"pick": "Lịch sử",
+				"untitled": "Chưa đặt tên"
+			},
+			"pages": {
+				"create": "Trang mới",
+				"empty": "Chưa có trang nào — hãy tạo trang đầu tiên",
+				"refresh": "Làm mới",
+				"editableHint": "{{route}} — nhấp vào văn bản ở bản xem trước để sửa",
+				"customHint": "{{route}} — markup tự viết, agent sẽ sửa"
+			},
+			"preview": {
+				"label": "Xem trước",
+				"starting": "Đang khởi động bản xem trước…",
+				"envStopped": "Môi trường đã dừng",
+				"envStoppedHint": "Dev server sẽ không trả lời cho đến khi môi trường của trang web chạy.",
+				"startEnv": "Khởi động",
+				"retry": "Thử lại"
+			},
+			"inline": {
+				"title": "Sửa trên trang",
+				"close": "Đóng",
+				"loading": "Đang đọc trường…",
+				"loadFailed": "Không đọc được trường này từ trang web.",
+				"save": "Lưu",
+				"saving": "Đang lưu…",
+				"saveFailed": "Trang web từ chối thay đổi.",
+				"notEditable": "Trường này không có mục nội dung để ghi.",
+				"noKit": "Trang web thiếu bộ trang — hãy áp dụng lại trong Cài đặt.",
+				"valueLabel": "Giá trị",
+				"urlPlaceholder": "/images/hero.png",
+				"image": {
+					"library": "Từ thư viện",
+					"upload": "Tải lên",
+					"generate": "Tạo",
+					"clear": "Bỏ",
+					"empty": "Thư viện trống.",
+					"uploading": "Đang tải lên…"
+				},
+				"list": {
+					"empty": "Chưa có gì ở đây.",
+					"add": "Thêm mục",
+					"remove": "Xóa",
+					"hint": "Thêm cả khối là thay đổi bố cục — hãy nhờ agent trong trò chuyện.",
+					"item": "Mục {{index}}"
+				},
+				"required": {
+					"title": "Còn trống trên trang này",
+					"fill": "Điền"
+				},
+				"chat": "Thay đổi cấu trúc qua trò chuyện."
+			}
+		},
+		"settings": {
+			"newPage": "Trang mới",
+			"waitingForWorkspace": "Không gian làm việc đang được chuẩn bị",
+			"tab": {
+				"design": "Giao diện",
+				"domain": "Tên miền",
+				"languages": "Ngôn ngữ",
+				"forms": "Biểu mẫu"
+			}
+		},
+		"dev": {
+			"commit": "Commit",
+			"commitDefaultMessage": "Cập nhật trang",
+			"commitHint": "Commit thủ công các thay đổi của không gian làm việc",
+			"commitNothing": "Không có thay đổi để commit",
+			"commitPlaceholder": "Lời nhắn commit",
+			"duplicateHint": "Bản sao trang với không gian làm việc riêng",
+			"kitApplied": "Đã áp dụng kit",
+			"kitApply": "Áp dụng kit",
+			"kitHint": "Tải các trang, bộ sưu tập và biểu mẫu của kit Astro vào không gian làm việc",
+			"kitSkipped": "Kit đã được áp dụng trước đó",
+			"startEnvironment": "Khởi động môi trường",
+			"waitingForWorkspace": "Các bảng điều khiển sẽ xuất hiện khi không gian làm việc sẵn sàng",
+			"tab": {
+				"content": "Nội dung",
+				"pages": "Trang",
+				"images": "Hình ảnh",
+				"import": "Nhập",
+				"deploy": "Triển khai",
+				"repo": "Kho lưu trữ",
+				"ai": "Tệp AI",
+				"kit": "Kit",
+				"danger": "Vùng nguy hiểm"
 			}
 		}
 	},

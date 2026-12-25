@@ -76,3 +76,39 @@ describe("locale JSON structure", () => {
 		});
 	}
 });
+
+// i18next interpolates `{{param}}`. A single-brace `{param}` is ordinary text on
+// the way to the screen, so a string written that way silently shows the reader
+// the token instead of the count, route or commit the code passed — a defect
+// nobody sees while reviewing a translation file, and one the eye cannot catch in
+// nine languages at once.
+const SINGLE_BRACE = /(?<!\{)\{[A-Za-z][A-Za-z0-9_]*\}(?!\})/;
+
+function pathsWithSingleBrace(value: Json, prefix = ""): string[] {
+	if (typeof value === "string") {
+		return SINGLE_BRACE.test(value) ? [prefix] : [];
+	}
+	if (Array.isArray(value)) {
+		return value.flatMap((item, index) =>
+			pathsWithSingleBrace(item, `${prefix}[${index}]`),
+		);
+	}
+	if (value === null || typeof value !== "object") {
+		return [];
+	}
+	return Object.entries(value).flatMap(([key, child]) =>
+		pathsWithSingleBrace(child, prefix ? `${prefix}.${key}` : key),
+	);
+}
+
+describe("placeholder syntax", () => {
+	for (const lang of SUPPORTED_LANGUAGES) {
+		for (const namespace of Object.keys(localesByLang[lang]).sort()) {
+			it(`"${lang}/${namespace}" interpolates with double braces only`, () => {
+				expect(pathsWithSingleBrace(localesByLang[lang][namespace])).toEqual(
+					[],
+				);
+			});
+		}
+	}
+});

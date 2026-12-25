@@ -100,6 +100,9 @@ export function SiteDeployPanel({
 			void qc.invalidateQueries({
 				queryKey: [...sitesKey(projectId), siteId, "deploys"],
 			});
+			void qc.invalidateQueries({
+				queryKey: [...sitesKey(projectId), siteId, "publish-status"],
+			});
 		},
 	});
 
@@ -127,6 +130,9 @@ export function SiteDeployPanel({
 		onSuccess: () => {
 			void qc.invalidateQueries({
 				queryKey: [...sitesKey(projectId), siteId, "deploys"],
+			});
+			void qc.invalidateQueries({
+				queryKey: [...sitesKey(projectId), siteId, "publish-status"],
 			});
 		},
 		onError: (error) => notifyError(error),
@@ -217,26 +223,36 @@ export function SiteDeployPanel({
 				)}
 			</div>
 
-			{/* Auto-deploy (slice G): once the first deploy succeeded, every
-			    push to the site's repository rebuilds and ships to the last
-			    successful destination. The switch needs a linked repository —
-			    without one the backend has nothing to trigger on. */}
+			{/* Auto-publish (stage 2). On built-in hosting the site's own git
+			    history drives it: every committed change re-runs the publishing
+			    pass a few seconds later, no repository needed. On external
+			    hosting the trigger stays the push, so a repository is what the
+			    switch waits for. */}
 			{canWrite && (
 				<div className="flex items-start justify-between gap-4 px-5 py-3.5">
 					<div>
 						<Label htmlFor="site-auto-deploy">
-							{t("sites.detail.deploy.autoDeploy")}
+							{t(
+								isInterstorm
+									? "sites.detail.deploy.autoDeployHosting"
+									: "sites.detail.deploy.autoDeploy",
+							)}
 						</Label>
 						<p className="text-xs text-muted-foreground mt-0.5">
-							{site.repository_id
-								? t("sites.detail.deploy.autoDeployHint")
-								: t("sites.detail.deploy.autoDeployNoRepo")}
+							{isInterstorm
+								? t("sites.detail.deploy.autoDeployHostingHint")
+								: site.repository_id
+									? t("sites.detail.deploy.autoDeployHint")
+									: t("sites.detail.deploy.autoDeployNoRepo")}
 						</p>
 					</div>
 					<Switch
 						id="site-auto-deploy"
 						checked={site.auto_deploy}
-						disabled={!site.repository_id || autoDeployMutation.isPending}
+						disabled={
+							(!isInterstorm && !site.repository_id) ||
+							autoDeployMutation.isPending
+						}
 						onCheckedChange={(checked) =>
 							autoDeployMutation.mutate(checked === true)
 						}
@@ -294,6 +310,15 @@ export function SiteDeployPanel({
 									)}
 								>
 									{t(`sites.detail.deploy.status.${d.status}`)}
+								</Badge>
+								{/* Stage 2: what asked for this build — the studio
+								    publish queue, the button, a push or a rollback. */}
+								<Badge
+									variant="secondary"
+									className="text-[10px] font-normal"
+									title={t("sites.detail.deploy.sourceLabel")}
+								>
+									{t(`sites.detail.deploy.trigger.${d.trigger || "manual"}`)}
 								</Badge>
 								<span className="text-xs">{targetName(d.target_id)}</span>
 								{d.commit_sha && (

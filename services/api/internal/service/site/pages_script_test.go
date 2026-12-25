@@ -3,11 +3,13 @@ package sitesvc
 // The pages scripts run inside a site environment against an Astro tree
 // nobody reviewed, so — like the kit script's tests — these execute the real
 // embedded bytes with the real node and skip when node is absent. What they
-// own: the route inventory's mapping (index collapses, [param] becomes
-// :param, [...rest] becomes *), the kind classification, the title/description
-// extraction and its data-title guard, the locale marking, and the write
-// half's refusals — an existing file, a bad route, a missing menu — plus the
-// templates' behaviour around the site's primary form.
+// own: the inventory's two halves (a pages-collection entry is a template the
+// studio edits inline, an owner's file under src/pages is a custom page it
+// never touches), the route mapping (index collapses, [param] becomes :param,
+// [...rest] becomes *), the menu marking, the title/description extraction and
+// its data-title guard, the locale marking, and the write half's refusals — an
+// existing entry, a route an owner already answers, a bad route — plus what the
+// templates do about the site's primary form.
 
 import (
 	"encoding/base64"
@@ -19,11 +21,14 @@ import (
 	"testing"
 )
 
-// pagesPage is one inventoried route.
+// pagesPage is one inventoried page, in either of its two kinds.
 type pagesPage struct {
 	Route       string `json:"route"`
 	File        string `json:"file"`
 	Kind        string `json:"kind"`
+	Entry       string `json:"entry"`
+	Editable    bool   `json:"editable"`
+	InMenu      bool   `json:"inMenu"`
 	Locale      string `json:"locale"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
@@ -33,14 +38,19 @@ type pagesPage struct {
 
 // pagesReport is the shape both scripts print on their last stdout line.
 type pagesReport struct {
-	OK          bool        `json:"ok"`
-	Reason      string      `json:"reason"`
-	File        string      `json:"file"`
-	Size        int64       `json:"size"`
-	UpdatedAt   string      `json:"updatedAt"`
-	Menu        string      `json:"menu"`
-	Description string      `json:"description"`
-	Pages       []pagesPage `json:"pages"`
+	OK        bool   `json:"ok"`
+	Reason    string `json:"reason"`
+	File      string `json:"file"`
+	Entry     string `json:"entry"`
+	Route     string `json:"route"`
+	Size      int64  `json:"size"`
+	UpdatedAt string `json:"updatedAt"`
+	Menu      string `json:"menu"`
+	// 'ok' when src/pages/[...route].astro is there to serve the new entry,
+	// 'missing' when the kit never ran — a page nobody can reach is worth
+	// reporting rather than hiding.
+	RouteFile string      `json:"routeFile"`
+	Pages     []pagesPage `json:"pages"`
 }
 
 // pagesScripts writes both embedded scripts into a temp dir and syntax-checks
@@ -109,12 +119,29 @@ func TestPagesScriptInventoriesRoutes(t *testing.T) {
 	node, listFile, _ := pagesScripts(t)
 	dir := scaffoldKit(t) // package.json + src/pages/index.astro
 
-	writeKitFile(t, dir, "src/pages/about/index.astro", `---
-export const title = 'About';
-export const description = 'Who we are';
----
-<h1>About</h1>
+	// The collection half: a page is data, so its title and description come out
+	// of the entry (seo wins, because that is what the page actually renders).
+	writeKitFile(t, dir, "src/content/pages/about.json", `{
+  "title": "About", "description": "Who we are",
+  "sections": [{"type": "text", "heading": "Hi"}]
+}
 `)
+	writeKitFile(t, dir, "src/content/pages/ru/team.json", `{
+  "title": "Команда", "seo": {"title": "Наша команда", "description": "Кто мы"}
+}
+`)
+	// Hidden behind the scaffold's index.astro, which answers '/' as an owner's
+	// file: listing the entry would promise an edit that changes nothing.
+	writeKitFile(t, dir, "src/content/pages/home.json", "{\n  \"title\": \"Home\"\n}\n")
+	writeKitFile(t, dir, "src/content/site/site.json", `{
+  "name": "Site",
+  "menu": [{"label": "About", "href": "/about"}],
+  "contacts": {}, "socials": []
+}
+`)
+
+	// The owner's half: hand-written files, listed so the studio can show them and
+	// refuse to edit them inline.
 	writeKitFile(t, dir, "src/pages/blog/[slug].astro", `---
 export function getStaticPaths() { return []; }
 const { slug } = Astro.params;
@@ -142,21 +169,47 @@ const posts = await getCollection('posts');
 	// The data-title guard: an attribute that only looks like a title.
 	writeKitFile(t, dir, "src/pages/guard.astro", `<div data-title="nope" class="card"></div>
 `)
+	// The kit's own route file answers every route and carries the ownership
+	// marker, so it is chrome rather than a page of its own.
+	writeKitFile(t, dir, "src/pages/[...route].astro", "---\n// paca:site-kit\n---\n<SitePage entry={entry} />\n")
 
 	report := execPages(t, node, listFile, dir, map[string]any{"locales": []string{"ru", "en"}})
 	if !report.OK {
 		t.Fatalf("not ok")
 	}
 
-	// The scaffold's index.astro collapses into '/'.
-	if page := pageByRoute(report, "/"); page.Route != "/" {
-		t.Errorf("the scaffold index is missing its root route: %+v", report.Pages)
+	about := pageByRoute(report, "/about")
+	if about.Kind != "template" || !about.Editable || about.Entry != "about" {
+		t.Errorf("about = %+v, want an editable template entry named about", about)
 	}
-	if page := pageByRoute(report, "/about"); page.Title != "About" || page.Description != "Who we are" {
-		t.Errorf("about = %+v, want the frontmatter's title and description", page)
+	if about.Title != "About" || about.Description != "Who we are" {
+		t.Errorf("about = %+v, want the entry's title and description", about)
 	}
-	if page := pageByRoute(report, "/blog/:slug"); page.Kind != "dynamic" {
-		t.Errorf("blog/[slug] kind = %q, want dynamic", page.Kind)
+	if !about.InMenu {
+		t.Errorf("about = %+v, want inMenu — the site menu links /about", about)
+	}
+	if !strings.HasPrefix(about.File, "src/content/pages/") || about.Size <= 0 {
+		t.Errorf("about = %+v, want the entry file and its size", about)
+	}
+	// seo overrides the plain fields, and a nested entry keeps its folder as the
+	// locale segment.
+	team := pageByRoute(report, "/ru/team")
+	if team.Kind != "template" || team.Title != "Наша команда" || team.Description != "Кто мы" {
+		t.Errorf("ru/team = %+v, want the seo title and description", team)
+	}
+	if team.Locale != "ru" || team.Entry != "ru/team" {
+		t.Errorf("ru/team = %+v, want the locale marked and the nested entry id", team)
+	}
+	if pageByRoute(report, "/").Entry == "home" {
+		t.Error("home.json must not be listed behind an owner's index.astro")
+	}
+	// The root route is still there, as the owner's own page.
+	root := pageByRoute(report, "/")
+	if root.Kind != "custom" || root.Editable {
+		t.Errorf("root = %+v, want a custom page the studio leaves alone", root)
+	}
+	if page := pageByRoute(report, "/blog/:slug"); page.Kind != "custom" || page.Editable {
+		t.Errorf("blog/[slug] = %+v, want a custom dynamic route", page)
 	}
 	if page := pageByRoute(report, "/ru/contacts"); page.Locale != "ru" || page.Title != "Контакты" {
 		t.Errorf("ru/contacts = %+v, want the locale marked and the literal title read", page)
@@ -164,8 +217,10 @@ const posts = await getCollection('posts');
 	if page := pageByRoute(report, "/posts"); page.Title != "Posts" || page.Description != "Everything we wrote" {
 		t.Errorf("posts = %+v, want the markdown frontmatter", page)
 	}
-	if page := pageByRoute(report, "/news"); page.Kind != "collection" {
-		t.Errorf("news kind = %q, want collection", page.Kind)
+	// A page that reads a collection is still an owner's file: what decides the
+	// kind is whether the studio has markers to click, not where the data comes from.
+	if page := pageByRoute(report, "/news"); page.Kind != "custom" || page.Editable {
+		t.Errorf("news = %+v, want custom and not inline-editable", page)
 	}
 	if page := pageByRoute(report, "/legacy"); page.Title != "Legacy" {
 		t.Errorf("legacy = %+v, want the literal <title>", page)
@@ -173,15 +228,25 @@ const posts = await getCollection('posts');
 	if page := pageByRoute(report, "/guard"); page.Title != "" {
 		t.Errorf("guard title = %q, want empty — data-title must not read as a title", page.Title)
 	}
+	// The kit's route file answers every route, so it must not appear as one.
+	for _, p := range report.Pages {
+		if p.Route == "/*" || strings.Contains(p.File, "[...route]") {
+			t.Errorf("the kit's route file was listed as a page: %+v", p)
+		}
+	}
 
-	// Sorted by route, and every entry carries its file and a size.
+	// Sorted by route, and every entry carries a file of its own kind.
 	for i := 1; i < len(report.Pages); i++ {
 		if report.Pages[i-1].Route > report.Pages[i].Route {
 			t.Fatalf("pages not sorted: %q before %q", report.Pages[i-1].Route, report.Pages[i].Route)
 		}
 	}
 	for _, p := range report.Pages {
-		if !strings.HasPrefix(p.File, "src/pages/") || p.Size <= 0 || p.UpdatedAt == "" {
+		wantPrefix := "src/pages/"
+		if p.Kind == "template" {
+			wantPrefix = "src/content/pages/"
+		}
+		if !strings.HasPrefix(p.File, wantPrefix) || p.Size <= 0 || p.UpdatedAt == "" {
 			t.Errorf("incomplete entry: %+v", p)
 		}
 	}
@@ -201,6 +266,9 @@ func TestPagesScriptAnswersEmptyWithoutPagesDir(t *testing.T) {
 // The write
 // -------------------------------------------------------------------------
 
+// An entry a page renders is not markup: it is the JSON the studio writes back
+// to, so the created file has to be readable as data, carry the title the owner
+// typed, and report honestly when the kit's route file is missing.
 func TestPagesWriteCreatesPageWithoutSettings(t *testing.T) {
 	node, _, writeFile := pagesScripts(t)
 	dir := scaffoldKit(t)
@@ -209,41 +277,87 @@ func TestPagesWriteCreatesPageWithoutSettings(t *testing.T) {
 		"route": "about", "title": "About", "description": "Who we are",
 		"template": "page", "addToMenu": true,
 	})
-	if report.File != "src/pages/about.astro" || report.Size <= 0 || report.UpdatedAt == "" {
-		t.Fatalf("report = %+v, want the written file", report)
+	if report.File != "src/content/pages/about.json" || report.Size <= 0 || report.UpdatedAt == "" {
+		t.Fatalf("report = %+v, want the written entry", report)
 	}
+	if report.Entry != "about" || report.Route != "/about" {
+		t.Errorf("report = %+v, want the entry id and the route it answers", report)
+	}
+	// The scaffold has no site.json, so the menu cannot grow — said out loud
+	// rather than lost.
 	if report.Menu != "skipped:no-settings" {
-		t.Errorf("menu = %q, want skipped:no-settings — the scaffold has no site.json", report.Menu)
+		t.Errorf("menu = %q, want skipped:no-settings", report.Menu)
 	}
-	body := readFileString(t, dir, "src/pages/about.astro")
-	for _, want := range []string{
-		"import SiteLayout from '../paca-kit/SiteLayout.astro';",
-		"import Button from '../paca-kit/Button.astro';",
-		`const title = "About";`,
-		`const description = "Who we are";`,
-		"<h1>{title}</h1>",
-		`<Button href="/">Home</Button>`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("page body lacks %q:\n%s", want, body)
+	// Nothing wrote src/pages/[...route].astro, so the entry has no route yet.
+	if report.RouteFile != "missing" {
+		t.Errorf("routeFile = %q, want missing", report.RouteFile)
+	}
+
+	var doc struct {
+		Title       string `json:"title"`
+		Description string `json:"description"`
+		Sections    []struct {
+			Type    string `json:"type"`
+			Heading string `json:"heading"`
+			Body    string `json:"body"`
+		} `json:"sections"`
+	}
+	if err := json.Unmarshal([]byte(readFileString(t, dir, "src/content/pages/about.json")), &doc); err != nil {
+		t.Fatalf("the entry is not valid JSON: %v", err)
+	}
+	if doc.Title != "About" || doc.Description != "Who we are" {
+		t.Errorf("entry = %+v, want the title and description back", doc)
+	}
+	if len(doc.Sections) == 0 || doc.Sections[0].Type != "text" {
+		t.Errorf("entry sections = %+v, want a starting text block", doc.Sections)
+	}
+	// A plain page never pulls the lead form in — it has no form to place.
+	for _, section := range doc.Sections {
+		if section.Type == "form" {
+			t.Errorf("page template produced a form block: %+v", doc.Sections)
 		}
-	}
-	if strings.Contains(body, "LeadForm") {
-		t.Errorf("page template must not pull the lead form:\n%s", body)
 	}
 }
 
+// The route nests the way a folder does, and the entry lands at the same depth so
+// its route is derivable from the file name alone.
 func TestPagesWriteFollowsRouteNesting(t *testing.T) {
 	node, _, writeFile := pagesScripts(t)
 	dir := scaffoldKit(t)
 
 	report := execPages(t, node, writeFile, dir, map[string]any{"route": "blog/post", "title": "Post"})
-	if report.File != "src/pages/blog/post.astro" {
-		t.Fatalf("file = %q, want the nested path", report.File)
+	if report.File != "src/content/pages/blog/post.json" {
+		t.Fatalf("file = %q, want the nested entry", report.File)
 	}
-	body := readFileString(t, dir, "src/pages/blog/post.astro")
-	if !strings.Contains(body, "import SiteLayout from '../../paca-kit/SiteLayout.astro';") {
-		t.Errorf("nested import depth is wrong:\n%s", body)
+	if report.Route != "/blog/post" {
+		t.Errorf("route = %q, want /blog/post", report.Route)
+	}
+	body := readFileString(t, dir, "src/content/pages/blog/post.json")
+	if !strings.Contains(body, `"title": "Post"`) {
+		t.Errorf("nested entry body:\n%s", body)
+	}
+}
+
+// A route an owner's file already answers is refused: the entry would be real
+// content behind a URL that shows something else, which reads as a broken editor.
+func TestPagesWriteRefusesAHiddenRoute(t *testing.T) {
+	node, _, writeFile := pagesScripts(t)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/pages/pricing.astro", "---\n<title>Pricing</title>\n---\n<h1>Pricing</h1>\n")
+
+	report := execPages(t, node, writeFile, dir, map[string]any{"route": "pricing", "title": "Prices"})
+	if report.OK || report.Reason != "hidden" {
+		t.Fatalf("write = %+v, want the hidden refusal", report)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "src", "content", "pages", "pricing.json")); err == nil {
+		t.Error("a hidden route must not leave an entry behind")
+	}
+
+	// The kit's own files do not hide a route: they render the entries.
+	dir = scaffoldKit(t)
+	writeKitFile(t, dir, "src/pages/[...route].astro", "---\n// paca:site-kit\n---\n<SitePage entry={entry} />\n")
+	if report := execPages(t, node, writeFile, dir, map[string]any{"route": "terms", "title": "Terms"}); !report.OK {
+		t.Fatalf("write = %+v, want the entry written next to the kit's route file", report)
 	}
 }
 
@@ -303,35 +417,116 @@ func TestPagesWriteMenuDedupe(t *testing.T) {
 	}
 }
 
+// The templates are starting points, not layouts: a landing's call to action and a
+// contacts page's block follow the site's primary form, because a form that does
+// not exist cannot be pointed at.
 func TestPagesWriteTemplatesFollowTheMainForm(t *testing.T) {
 	node, _, writeFile := pagesScripts(t)
 
-	// No forms yet: the landing's CTA is a plain link and the contacts page
-	// carries no form.
-	dir := scaffoldKit(t)
-	execPages(t, node, writeFile, dir, map[string]any{"route": "start", "title": "Start", "template": "landing"})
-	body := readFileString(t, dir, "src/pages/start.astro")
-	if !strings.Contains(body, `<Button href="/">Get in touch</Button>`) {
-		t.Errorf("landing without a form must fall back to a link:\n%s", body)
+	// A page-shaped entry reads its sections out of the JSON, so the test decodes
+	// the same file the studio will open.
+	type entry struct {
+		Hero struct {
+			Title string `json:"title"`
+			Cta   *struct {
+				Label string `json:"label"`
+				Href  string `json:"href"`
+				Form  string `json:"form"`
+			} `json:"cta"`
+		} `json:"hero"`
+		Sections []struct {
+			Type    string `json:"type"`
+			Heading string `json:"heading"`
+			Label   string `json:"label"`
+			Href    string `json:"href"`
+			Form    string `json:"form"`
+		} `json:"sections"`
 	}
-	execPages(t, node, writeFile, dir, map[string]any{"route": "contact", "title": "Contact", "template": "contacts"})
-	body = readFileString(t, dir, "src/pages/contact.astro")
-	if strings.Contains(body, "LeadForm") {
-		t.Errorf("contacts without a form must not import it:\n%s", body)
+	readEntry := func(t *testing.T, dir, rel string) entry {
+		t.Helper()
+		var out entry
+		if err := json.Unmarshal([]byte(readFileString(t, dir, rel)), &out); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		return out
+	}
+	hasFormBlock := func(doc entry) bool {
+		for _, section := range doc.Sections {
+			if section.Type == "form" {
+				return true
+			}
+		}
+		return false
 	}
 
-	// The primary form exists: the landing's CTA jumps to it and the contacts
-	// page carries it.
+	// No forms yet: the landing's CTA is a plain link, the contacts page carries no
+	// form block, and a call to action stands in for one.
+	dir := scaffoldKit(t)
+	execPages(t, node, writeFile, dir, map[string]any{"route": "start", "title": "Start", "template": "landing"})
+	doc := readEntry(t, dir, "src/content/pages/start.json")
+	if doc.Hero.Cta == nil || doc.Hero.Cta.Form != "" || doc.Hero.Cta.Href != "/" {
+		t.Errorf("landing without a form = %+v, want the hero cta to link", doc.Hero.Cta)
+	}
+	if hasFormBlock(doc) {
+		t.Errorf("landing without a form must not place a form block: %+v", doc.Sections)
+	}
+	cta := false
+	for _, section := range doc.Sections {
+		if section.Type == "cta" {
+			cta = true
+		}
+	}
+	if !cta {
+		t.Errorf("landing without a form = %+v, want a cta block", doc.Sections)
+	}
+
+	execPages(t, node, writeFile, dir, map[string]any{"route": "contact", "title": "Contact", "template": "contacts"})
+	doc = readEntry(t, dir, "src/content/pages/contact.json")
+	if hasFormBlock(doc) {
+		t.Errorf("contacts without a form must not carry one: %+v", doc.Sections)
+	}
+
+	// The primary form exists: the landing's CTA opens it and the contacts page
+	// places it as a block.
 	dir = scaffoldKit(t)
 	writeKitFile(t, dir, "src/paca-kit/forms.json", `{"forms":[{"slug":"main","name":"Main","webhook":"https://example.com/hook","fields":[{"key":"phone","label":"Phone","type":"tel","required":true}]}]}`)
 	execPages(t, node, writeFile, dir, map[string]any{"route": "start", "title": "Start", "template": "landing"})
-	body = readFileString(t, dir, "src/pages/start.astro")
-	if !strings.Contains(body, `<Button form="main">Get in touch</Button>`) {
-		t.Errorf("landing with the main form must jump to it:\n%s", body)
+	doc = readEntry(t, dir, "src/content/pages/start.json")
+	if doc.Hero.Cta == nil || doc.Hero.Cta.Form != "main" {
+		t.Errorf("landing with the main form = %+v, want the hero cta to open it", doc.Hero.Cta)
 	}
+	if !hasFormBlock(doc) {
+		t.Errorf("landing with the main form = %+v, want a form block", doc.Sections)
+	}
+
 	execPages(t, node, writeFile, dir, map[string]any{"route": "contact", "title": "Contact", "template": "contacts"})
-	body = readFileString(t, dir, "src/pages/contact.astro")
-	if !strings.Contains(body, "import LeadForm from '../paca-kit/LeadForm.astro';") || !strings.Contains(body, `<LeadForm form="main" />`) {
-		t.Errorf("contacts with the main form must carry it:\n%s", body)
+	doc = readEntry(t, dir, "src/content/pages/contact.json")
+	if !hasFormBlock(doc) {
+		t.Errorf("contacts with the main form must carry it: %+v", doc.Sections)
+	}
+	for _, section := range doc.Sections {
+		if section.Type == "form" && section.Form != "main" {
+			t.Errorf("form block points at %q, want the primary form", section.Form)
+		}
+	}
+}
+
+// The words a new page starts with belong to the language it is created in — the
+// owner is the one who reads them first.
+func TestPagesWriteTemplatesFollowTheLocale(t *testing.T) {
+	node, _, writeFile := pagesScripts(t)
+	dir := scaffoldKit(t)
+
+	execPages(t, node, writeFile, dir, map[string]any{"route": "uslugi", "title": "Услуги", "locale": "ru"})
+	body := readFileString(t, dir, "src/content/pages/uslugi.json")
+	if !strings.Contains(body, "Услуги") || strings.Contains(body, "Click any text on the preview") {
+		t.Errorf("a russian page started in english:\n%s", body)
+	}
+
+	dir = scaffoldKit(t)
+	execPages(t, node, writeFile, dir, map[string]any{"route": "services", "title": "Services"})
+	body = readFileString(t, dir, "src/content/pages/services.json")
+	if !strings.Contains(body, "Services") {
+		t.Errorf("an english page lost its title:\n%s", body)
 	}
 }

@@ -1393,11 +1393,11 @@
 				},
 				"unsaved": "저장되지 않은 변경사항",
 				"localeLabel": "언어",
-				"localeHint": "언어는 항목 자체에 저장되고, 기본이 아닌 언어의 항목은 “{locale}/” 폴더에 놓습니다.",
+				"localeHint": "언어는 항목 자체에 저장되고, 기본이 아닌 언어의 항목은 “{{locale}}/” 폴더에 놓습니다.",
 				"translateLabel": "AI로 번역",
 				"translate": "번역",
-				"translateHint": "{locale}(으)로 작성되었습니다.",
-				"translatePrompt": "“{collection}” 컬렉션의 콘텐츠 항목 “{path}”을(를) {from}에서 {to}(으)로 번역하세요. 같은 컬렉션에 새 항목으로 추가하고 언어는 “{to}”, 파일은 “{to}/” 폴더에 두며, 텍스트가 아닌 필드는 그대로 유지하세요."
+				"translateHint": "{{locale}}(으)로 작성되었습니다.",
+				"translatePrompt": "“{{collection}}” 컬렉션의 콘텐츠 항목 “{{path}}”을(를) {{from}}에서 {{to}}(으)로 번역하세요. 같은 컬렉션에 새 항목으로 추가하고 언어는 “{{to}}”, 파일은 “{{to}}/” 폴더에 두며, 텍스트가 아닌 필드는 그대로 유지하세요."
 			},
 			"deploy": {
 				"title": "배포",
@@ -1436,6 +1436,15 @@
 				"autoDeploy": "푸시 시 자동 배포",
 				"autoDeployHint": "첫 번째 배포가 성공한 후, 사이트 저장소의 모든 푸시가 재빌드되어 마지막으로 성공한 대상으로 전송됩니다. 빌드 실패는 현재 버전을 내리지 않습니다.",
 				"autoDeployNoRepo": "자동 배포를 활성화하려면 Git 저장소를 연결하세요.",
+				"autoDeployHosting": "변경 내용 자동 게시",
+				"autoDeployHostingHint": "저장된 모든 변경은 사이트 자신의 기록에 커밋된 뒤 몇 초 후에 주소에 다시 게시됩니다.",
+				"sourceLabel": "소스",
+				"trigger": {
+					"manual": "수동",
+					"auto": "자동 게시",
+					"push": "푸시",
+					"rollback": "롤백"
+				},
 				"rollback": "롤백",
 				"rollingBack": "롤백 중…",
 				"rollbackOf": "{{sha}}에서 롤백",
@@ -1553,9 +1562,8 @@
 				"emptyCreate": "첫 페이지 만들기",
 				"updated": "업데이트됨 {{when}}",
 				"kind": {
-					"dynamic": "동적",
-					"collection": "컬렉션",
-					"static": "정적"
+					"template": "키트 기반",
+					"custom": "직접 마크업"
 				},
 				"preview": "미리보기에서 열기",
 				"previewUnavailable": "미리보기 호스트를 아직 사용할 수 없습니다.",
@@ -1578,7 +1586,8 @@
 					"landing": "CTA가 있는 랜딩",
 					"contacts": "사이트 양식이 있는 연락처"
 				},
-				"addToMenu": "사이트 메뉴에 추가"
+				"addToMenu": "사이트 메뉴에 추가",
+				"inMenu": "메뉴에 표시"
 			},
 			"hosting": {
 				"title": "공개 주소",
@@ -1788,11 +1797,11 @@
 				"addPlaceholder": "pt-BR",
 				"add": "추가",
 				"defaultLabel": "기본 언어",
-				"defaultHint": "“{locale}”은 “/”에서 제공되고, 나머지는 “/<언어>/” 아래에 놓입니다.",
-				"removeLabel": "{locale} 제거",
+				"defaultHint": "“{{locale}}”은 “/”에서 제공되고, 나머지는 “/<언어>/” 아래에 놓입니다.",
+				"removeLabel": "{{locale}} 제거",
 				"tagInvalid": "“en”, “pt-BR”, “zh-Hans-CN” 같은 언어 코드를 사용하세요.",
 				"tagDuplicate": "이 언어는 이미 목록에 있습니다.",
-				"tagLimit": "한 사이트는 최대 {max}개 언어를 서비스합니다.",
+				"tagLimit": "한 사이트는 최대 {{max}}개 언어를 서비스합니다.",
 				"save": "언어 저장",
 				"saving": "저장 중…",
 				"reset": "변경 취소",
@@ -1914,6 +1923,159 @@
 				"download": "다운로드",
 				"delete": "삭제",
 				"deleteConfirm": "파일을 삭제할까요?"
+			}
+		},
+		"wizard": {
+			"title": "기존 사이트 이관",
+			"entry": "기존 사이트 이관",
+			"entryHint": "사이트가 만들어진 직후 마법사가 다른 주소의 페이지를 이 사이트로 옮깁니다.",
+			"sourceNote": "이관 사이트의 robots.txt를 지키며, 선택한 페이지만 작성됩니다.",
+			"running": "페이지를 옮기는 중…",
+			"doneTitle": "이관이 끝났습니다",
+			"next": "계속",
+			"back": "뒤로",
+			"again": "더 이관하기",
+			"openStudio": "스튜디오에서 열기",
+			"step": {
+				"source": "출처",
+				"found": "찾은 페이지",
+				"move": "이관",
+				"done": "완료"
+			}
+		},
+		"studio": {
+			"history": {
+				"title": "버전 기록",
+				"hint": "모든 게시는 사이트의 버전입니다. 되돌리면 해당 커믷을 다시 게시하며, 작업 공간은 자기 기록을 유지합니다.",
+				"loadFailed": "기록을 불러오지 못했습니다",
+				"retry": "다시 시도",
+				"publishedNow": "현재 게시됨",
+				"confirmTitle": "이 버전으로 되돌릴까요?",
+				"confirmBody": "사이트 주소는 커밋 {{sha}}(으)로 이동하고 작업 공간은 더 최신 커밋을 유지합니다. 게시는 기록에 새 버전으로 남습니다."
+			},
+			"turn": {
+				"changes": "변경 사항 적용됨",
+				"published": "게시됨",
+				"publishing": "게시 중…",
+				"waiting": "게시 대기 중",
+				"dismiss": "감추기"
+			},
+			"form": {
+				"title": "페이지의 양식",
+				"loading": "양식을 읽는 중…",
+				"loadFailed": "사이트에서 이 양식을 읽지 못했습니다.",
+				"notFound": "페이지가 더 이상 사이트에 없는 양식을 표시합니다. 다시 게시하여 블록을 제거하세요.",
+				"hint": "변경 사항은 사이트 작업 공간에 저장되고 자동으로 게시됩니다.",
+				"badKey": "필드 키는 소문자 단어여야 하며, honeypot과 lead_seconds는 예약되어 있습니다.",
+				"emptyLabel": "모든 필드에 레이블이 필요합니다.",
+				"allLeads": "모든 신청",
+				"destinationNote": "대상 저장 시 새 토큰이 발급될 수 있습니다.",
+				"errorFields": "사이트가 이 필드들을 거부했습니다.",
+				"errorNotReady": "사이트가 아직 준비되지 않았습니다.",
+				"saveFailed": "사이트가 변경을 거부했습니다."
+			},
+			"tab": {
+				"studio": "스튜디오",
+				"settings": "설정",
+				"dev": "개발자"
+			},
+			"header": {
+				"copy": "주소 복사",
+				"publish": "게시",
+				"publishing": "게시 중…",
+				"failed": "게시 실패",
+				"published": "게시됨",
+				"changes": "게시되지 않은 변경 있음",
+				"never": "아직 게시되지 않음"
+			},
+			"chat": {
+				"title": "어시스턴트",
+				"new": "새 대화",
+				"pick": "기록",
+				"untitled": "제목 없음"
+			},
+			"pages": {
+				"create": "새 페이지",
+				"empty": "아직 페이지가 없습니다 — 첫 페이지를 만들어 보세요",
+				"refresh": "새로고침",
+				"editableHint": "{{route}} — 미리보기 텍스트를 클릭해 편집",
+				"customHint": "{{route}} — 직접 작성한 마크업, 에이전트가 편집"
+			},
+			"preview": {
+				"label": "미리보기",
+				"starting": "미리보기 시작 중…",
+				"envStopped": "환경이 중지됨",
+				"envStoppedHint": "사이트 환경이 실행될 때까지 dev 서버는 응답하지 않습니다.",
+				"startEnv": "시작",
+				"retry": "다시 시도"
+			},
+			"inline": {
+				"title": "페이지에서 편집",
+				"close": "닫기",
+				"loading": "필드를 읽는 중…",
+				"loadFailed": "사이트에서 이 필드를 읽지 못했습니다.",
+				"save": "저장",
+				"saving": "저장 중…",
+				"saveFailed": "사이트가 변경을 거부했습니다.",
+				"notEditable": "이 필드는 쓸 콘텐츠 엔트리가 없습니다.",
+				"noKit": "페이지 키트가 없습니다. 설정에서 다시 적용하세요.",
+				"valueLabel": "값",
+				"urlPlaceholder": "/images/hero.png",
+				"image": {
+					"library": "라이브러리에서",
+					"upload": "업로드",
+					"generate": "생성",
+					"clear": "제거",
+					"empty": "라이브러리가 비어 있습니다.",
+					"uploading": "업로드 중…"
+				},
+				"list": {
+					"empty": "아직 아무것도 없습니다.",
+					"add": "항목 추가",
+					"remove": "삭제",
+					"hint": "블록 자체를 추가하는 것은 레이아웃 변경입니다. 채팅에서 에이전트에게 요청하세요.",
+					"item": "항목 {{index}}"
+				},
+				"required": {
+					"title": "이 페이지에서 비어 있음",
+					"fill": "채우기"
+				},
+				"chat": "구조 변경은 채팅으로 진행합니다."
+			}
+		},
+		"settings": {
+			"newPage": "새 페이지",
+			"waitingForWorkspace": "작업 공간이 아직 준비되는 중입니다",
+			"tab": {
+				"design": "디자인",
+				"domain": "도메인",
+				"languages": "언어",
+				"forms": "양식"
+			}
+		},
+		"dev": {
+			"commit": "커밋",
+			"commitDefaultMessage": "사이트 업데이트",
+			"commitHint": "작업 공간 변경 내용을 수동으로 커밋",
+			"commitNothing": "커밋할 변경이 없습니다",
+			"commitPlaceholder": "커밋 메시지",
+			"duplicateHint": "독자적인 작업 공간을 가진 사이트 사본",
+			"kitApplied": "킷 적용됨",
+			"kitApply": "킷 적용",
+			"kitHint": "Astro 킷의 페이지, 컬렉션, 양식을 작업 공간에 로드합니다",
+			"kitSkipped": "킷이 이미 적용되어 있습니다",
+			"startEnvironment": "환경 시작",
+			"waitingForWorkspace": "작업 공간이 준비되면 패널이 나타납니다",
+			"tab": {
+				"content": "콘텐츠",
+				"pages": "페이지",
+				"images": "이미지",
+				"import": "가져오기",
+				"deploy": "배포",
+				"repo": "저장소",
+				"ai": "AI 파일",
+				"kit": "킷",
+				"danger": "위험 구역"
 			}
 		}
 	},

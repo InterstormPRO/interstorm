@@ -1393,11 +1393,11 @@
 				},
 				"unsaved": "未保存の変更",
 				"localeLabel": "言語",
-				"localeHint": "言語はエントリー自体に保存され、既定以外の言語のエントリーは「{locale}/」フォルダに置きます。",
+				"localeHint": "言語はエントリー自体に保存され、既定以外の言語のエントリーは「{{locale}}/」フォルダに置きます。",
 				"translateLabel": "AIで翻訳",
 				"translate": "翻訳",
-				"translateHint": "{locale} で書かれています。",
-				"translatePrompt": "コンテンツコレクション「{collection}」のエントリー「{path}」を {from} から {to} に翻訳してください。同じコレクションに新しいエントリーとして追加し、言語は「{to}」、ファイルは「{to}/」フォルダに置き、テキスト以外の項目はそのままにしてください。"
+				"translateHint": "{{locale}} で書かれています。",
+				"translatePrompt": "コンテンツコレクション「{{collection}}」のエントリー「{{path}}」を {{from}} から {{to}} に翻訳してください。同じコレクションに新しいエントリーとして追加し、言語は「{{to}}」、ファイルは「{{to}}/」フォルダに置き、テキスト以外の項目はそのままにしてください。"
 			},
 			"deploy": {
 				"title": "デプロイ",
@@ -1436,6 +1436,15 @@
 				"autoDeploy": "プッシュ時に自動デプロイ",
 				"autoDeployHint": "初回のデプロイ成功後、サイトのリポジトリへのプッシュごとに再ビルドし、最後成功した先へ送ります。ビルド失敗は現行バージョンを落としません。",
 				"autoDeployNoRepo": "自動デプロイを有効にするにはGitリポジトリを連携してください。",
+				"autoDeployHosting": "変更を自動公開",
+				"autoDeployHostingHint": "保存された変更はサイト自身の履歴にコミットされ、数秒後にそのアドレスへ再公開されます。",
+				"sourceLabel": "ソース",
+				"trigger": {
+					"manual": "手動",
+					"auto": "自動公開",
+					"push": "プッシュ",
+					"rollback": "ロールバック"
+				},
 				"rollback": "ロールバック",
 				"rollingBack": "ロールバック中…",
 				"rollbackOf": "{{sha}}からのロールバック",
@@ -1553,9 +1562,8 @@
 				"emptyCreate": "最初のページを作成",
 				"updated": "更新: {{when}}",
 				"kind": {
-					"dynamic": "動的",
-					"collection": "コレクション",
-					"static": "静的"
+					"template": "キット由来",
+					"custom": "自作マークアップ"
 				},
 				"preview": "プレビューで開く",
 				"previewUnavailable": "プレビューホストはまだ利用できません。",
@@ -1578,7 +1586,8 @@
 					"landing": "CTA 付きランディング",
 					"contacts": "サイトフォーム付きのお問い合わせ"
 				},
-				"addToMenu": "サイトのメニューに追加"
+				"addToMenu": "サイトのメニューに追加",
+				"inMenu": "メニュー内"
 			},
 			"hosting": {
 				"title": "公開アドレス",
@@ -1788,11 +1797,11 @@
 				"addPlaceholder": "pt-BR",
 				"add": "追加",
 				"defaultLabel": "既定の言語",
-				"defaultHint": "「{locale}」は「/」で配信され、ほかは「/<言語>/」の下になります。",
-				"removeLabel": "{locale} を削除",
+				"defaultHint": "「{{locale}}」は「/」で配信され、ほかは「/<言語>/」の下になります。",
+				"removeLabel": "{{locale}} を削除",
 				"tagInvalid": "「en」「pt-BR」「zh-Hans-CN」のような言語コードを使ってください。",
 				"tagDuplicate": "この言語はすでに登録されています。",
-				"tagLimit": "1つのサイトは最大 {max} 言語までです。",
+				"tagLimit": "1つのサイトは最大 {{max}} 言語までです。",
 				"save": "言語を保存",
 				"saving": "保存中…",
 				"reset": "変更を破棄",
@@ -1914,6 +1923,159 @@
 				"download": "ダウンロード",
 				"delete": "削除",
 				"deleteConfirm": "ファイルを削除しますか？"
+			}
+		},
+		"wizard": {
+			"title": "既存のサイトを移行する",
+			"entry": "既存のサイトを移行する",
+			"entryHint": "サイトの作成直後に、ウィザードが別のアドレスにあるページをこのサイトへ移します。",
+			"sourceNote": "移行元サイトの robots.txt を尊重し、選択したページだけを書き込みます。",
+			"running": "ページを移動しています…",
+			"doneTitle": "移行が完了しました",
+			"next": "続ける",
+			"back": "戻る",
+			"again": "さらに移行する",
+			"openStudio": "スタジオで開く",
+			"step": {
+				"source": "移行元",
+				"found": "見つかったページ",
+				"move": "移行",
+				"done": "完了"
+			}
+		},
+		"studio": {
+			"history": {
+				"title": "バージョン履歴",
+				"hint": "すべての公開からサイトのバージョンです。ロールバックはそのコミットを再度公開します。ワークスペースは自分の履歴を保ちます。",
+				"loadFailed": "履歴を読み込めませんでした",
+				"retry": "再試行",
+				"publishedNow": "現在公開中",
+				"confirmTitle": "このバージョンに戻しますか？",
+				"confirmBody": "サイトの公開アドレスがコミット {{sha}} に移動し、ワークスペースはより新しいコミットを残します。この公開は履歴に新しいバージョンとして残ります。"
+			},
+			"turn": {
+				"changes": "変更を反映しました",
+				"published": "公開済み",
+				"publishing": "公開中…",
+				"waiting": "公開待ち",
+				"dismiss": "閉じる"
+			},
+			"form": {
+				"title": "ページ上のフォーム",
+				"loading": "フォームを読み込んでいます…",
+				"loadFailed": "このサイトからフォームを読み込めませんでした。",
+				"notFound": "ページはサイトに存在しないフォームを描画しています。再公開してブロックを外してください。",
+				"hint": "変更はサイトのワークスペースに保存され、自動的に公開されます。",
+				"badKey": "フィールドキーは小文字の語にしてください。honeypot と lead_seconds は予約済みです。",
+				"emptyLabel": "すべてのフィールドに見出しが必要です。",
+				"allLeads": "すべての送信",
+				"destinationNote": "宛先の保存により新しいトークンが発行される場合があります。",
+				"errorFields": "サイトがこのフィールドを拒否しました。",
+				"errorNotReady": "サイトはまだ準備できていません。",
+				"saveFailed": "サイトがこの変更を拒否しました。"
+			},
+			"tab": {
+				"studio": "スタジオ",
+				"settings": "設定",
+				"dev": "開発者向け"
+			},
+			"header": {
+				"copy": "アドレスをコピー",
+				"publish": "公開",
+				"publishing": "公開中…",
+				"failed": "公開に失敗しました",
+				"published": "公開済み",
+				"changes": "未公開の変更があります",
+				"never": "まだ公開されていません"
+			},
+			"chat": {
+				"title": "アシスタント",
+				"new": "新しいチャット",
+				"pick": "履歴",
+				"untitled": "無題"
+			},
+			"pages": {
+				"create": "新しいページ",
+				"empty": "ページはまだありません — 最初の一ページを作成",
+				"refresh": "更新",
+				"editableHint": "{{route}} — プレビューのテキストをクリックして編集",
+				"customHint": "{{route}} — 自作マークアップ、編集はエージェントへ"
+			},
+			"preview": {
+				"label": "プレビュー",
+				"starting": "プレビューを起動中…",
+				"envStopped": "環境が停止しています",
+				"envStoppedHint": "サイトの環境が起動するまで dev サーバーは応答しません。",
+				"startEnv": "起動",
+				"retry": "再試行"
+			},
+			"inline": {
+				"title": "ページ上で編集",
+				"close": "閉じる",
+				"loading": "フィールドを読み込み中…",
+				"loadFailed": "サイトからこのフィールドを読めませんでした。",
+				"save": "保存",
+				"saving": "保存中…",
+				"saveFailed": "サイトが変更を拒否しました。",
+				"notEditable": "このマーカーは書き込むコンテンツエントリがありません。",
+				"noKit": "ページキットがありません。設定で再適用してください。",
+				"valueLabel": "値",
+				"urlPlaceholder": "/images/hero.png",
+				"image": {
+					"library": "ライブラリから",
+					"upload": "アップロード",
+					"generate": "生成",
+					"clear": "解除",
+					"empty": "ライブラリは空です。",
+					"uploading": "アップロード中…"
+				},
+				"list": {
+					"empty": "まだ何もありません。",
+					"add": "項目を追加",
+					"remove": "削除",
+					"hint": "ブロック全体の追加はレイアウトの変更です。チャットでエージェントに依頼してください。",
+					"item": "項目 {{index}}"
+				},
+				"required": {
+					"title": "このページでは空",
+					"fill": "入力する"
+				},
+				"chat": "構造の変更はチャットから行います。"
+			}
+		},
+		"settings": {
+			"newPage": "新しいページ",
+			"waitingForWorkspace": "ワークスペースはまだ準備中です",
+			"tab": {
+				"design": "デザイン",
+				"domain": "ドメイン",
+				"languages": "言語",
+				"forms": "フォーム"
+			}
+		},
+		"dev": {
+			"commit": "コミット",
+			"commitDefaultMessage": "サイトの更新",
+			"commitHint": "ワークスペースの変更を手動でコミット",
+			"commitNothing": "コミットする変更はありません",
+			"commitPlaceholder": "コミットメッセージ",
+			"duplicateHint": "専用のワークスペースを持つサイトのコピー",
+			"kitApplied": "キットを適用しました",
+			"kitApply": "キットを適用",
+			"kitHint": "Astro キットのページ、コレクション、フォームをワークスペースに読み込みます",
+			"kitSkipped": "キットはすでに適用済みです",
+			"startEnvironment": "環境を起動",
+			"waitingForWorkspace": "ワークスペースの準備ができるとパネルが表示されます",
+			"tab": {
+				"content": "コンテンツ",
+				"pages": "ページ",
+				"images": "画像",
+				"import": "インポート",
+				"deploy": "デプロイ",
+				"repo": "リポジトリ",
+				"ai": "AI ファイル",
+				"kit": "キット",
+				"danger": "危険な操作"
 			}
 		}
 	},

@@ -67,6 +67,22 @@ const (
 	DeployStatusFailed  = "failed"
 )
 
+// Deploy triggers — what asked for the build (sites studio plan, stage 2).
+// Mirrors the site_deploys."trigger" CHECK constraint of migration 000153
+// exactly; every ledger row is written with one of them explicitly, so a
+// missing value is a bug rather than a silent default.
+//
+// The ledger's "who started it" answer: the journal shows 'manual' rows as the
+// owner's publishes, 'auto' as the studio's own republish after an edit, 'push'
+// as a GitHub mirror arriving from outside and 'rollback' as a restore of an
+// older version.
+const (
+	DeployTriggerManual   = "manual"
+	DeployTriggerAuto     = "auto"
+	DeployTriggerPush     = "push"
+	DeployTriggerRollback = "rollback"
+)
+
 // Site is one website of a project. The Git repository is the source of
 // truth; the environment is a disposable workspace (its volume survives
 // restarts but not a host migration — after a loss the site is recreated by
@@ -213,7 +229,12 @@ type SiteDeploy struct {
 	// back to (slice G, decision 5) — nil on every regular publish and
 	// auto-deploy. SET NULL in the migration so the journal outlives the row
 	// it points at.
-	RollbackOf   *uuid.UUID
+	RollbackOf *uuid.UUID
+	// Trigger says what asked for this build (migration 000153): 'manual',
+	// 'auto', 'push' or 'rollback'. The studio's journal shows it as the row's
+	// source, so an owner can tell their own «Опубликовать» from a publish the
+	// pipeline ran after an edit.
+	Trigger      string
 	Status       string
 	ErrorMessage *string
 	CreatedBy    *uuid.UUID

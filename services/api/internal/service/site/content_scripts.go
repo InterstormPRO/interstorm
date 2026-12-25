@@ -583,16 +583,29 @@ console.log(JSON.stringify({ path: path.relative(process.cwd(), target).split(pa
 
 // previewDevScript brings the site's astro dev server up inside the
 // environment for the CMS preview (growth-plan slice J): when port 4321 is
-// not answering it launches `astro dev` detached (PACA_PREVIEW=1 marks the
-// run so the injected integration knows it serves the preview), then polls
-// until the server responds. Prints {"ready":true} when it came up and
-// {"ready":false,"log":"<tail>"} when it didn't — the service maps the
-// latter to ErrPreviewFailed.
+// not answering it makes sure the project has its dependencies and then
+// launches `astro dev` detached (PACA_PREVIEW=1 marks the run so the injected
+// integration knows it serves the preview), polling until the server responds.
+// Prints {"ready":true} when it came up, {"ready":false,"installing":true}
+// while a dependency install it started is still running, and
+// {"ready":false,"log":"<tail>"} when the server did not come up — the service
+// maps the last one to ErrPreviewFailed.
+//
+// The dependency step is what makes a freshly provisioned site previewable at
+// all: `npm create astro --install` logs a failed install as a warning and
+// still exits 0, so the workspace can reach "ready" without node_modules, and
+// an astro that npx fetches for itself cannot resolve the project's own
+// imports — the dev server dies mid-boot and the studio shows an empty frame.
 const previewDevScript = `import net from 'node:net';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const LOG = '/tmp/paca-preview.log';
 const MARKER = '/tmp/paca-preview.pid';
+const INSTALL_LOG = '/tmp/paca-preview-install.log';
+const INSTALL_PID = '/tmp/paca-preview-install.pid';
+const ASTRO_BIN = path.join(process.cwd(), 'node_modules', '.bin', 'astro');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function probe() {
   return new Promise((resolve) => {
@@ -605,10 +618,52 @@ function probe() {
   });
 }
 
+// isRunning reports whether the process the pid file names is still alive. A
+// helper spawned by an earlier call outlives this one, and the caller is meant
+// to call again — so this is how a second install is refused. EPERM means the
+// pid exists but belongs to someone else, which is still "running".
+function isRunning(pidFile) {
+  let pid = 0;
+  try { pid = Number(fs.readFileSync(pidFile, 'utf8').trim()); } catch { return false; }
+  if (!pid) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+
+function tail(file, n) {
+  try { return fs.readFileSync(file, 'utf8').slice(-n); } catch { return ''; }
+}
+
 if (!(await probe())) {
-  fs.rmSync(MARKER, { force: true });
   const { spawn } = await import('node:child_process');
-  const child = spawn('setsid', ['nohup', 'npx', 'astro', 'dev', '--host', '0.0.0.0', '--port', '4321'], {
+
+  if (!fs.existsSync(ASTRO_BIN) && !isRunning(INSTALL_PID)) {
+    const installing = spawn('setsid', ['nohup', 'npm', 'install', '--no-fund', '--no-audit'], {
+      cwd: process.cwd(),
+      detached: true,
+      stdio: ['ignore', fs.openSync(INSTALL_LOG, 'a'), fs.openSync(INSTALL_LOG, 'a')],
+    });
+    installing.unref();
+    fs.writeFileSync(INSTALL_PID, String(installing.pid));
+  }
+
+  const installDeadline = Date.now() + 30000;
+  while (!fs.existsSync(ASTRO_BIN) && Date.now() < installDeadline) await sleep(2000);
+  if (!fs.existsSync(ASTRO_BIN)) {
+    console.log(JSON.stringify({
+      ready: false,
+      installing: isRunning(INSTALL_PID),
+      log: tail(INSTALL_LOG, 1200),
+    }));
+    process.exit(0);
+  }
+
+  // npm links the binaries before it finishes writing the tree, and a dev
+  // server launched inside that window reads a half-installed node_modules.
+  const installEnd = Date.now() + 10000;
+  while (isRunning(INSTALL_PID) && Date.now() < installEnd) await sleep(1000);
+
+  fs.rmSync(MARKER, { force: true });
+  const child = spawn('setsid', ['nohup', ASTRO_BIN, 'dev', '--host', '0.0.0.0', '--port', '4321'], {
     cwd: process.cwd(),
     detached: true,
     stdio: ['ignore', fs.openSync(LOG, 'a'), fs.openSync(LOG, 'a')],
@@ -618,29 +673,27 @@ if (!(await probe())) {
   fs.writeFileSync(MARKER, String(child.pid));
 }
 
-const deadline = Date.now() + 90000;
+const deadline = Date.now() + 60000;
 while (Date.now() < deadline) {
   if (await probe()) {
     console.log(JSON.stringify({ ready: true }));
     process.exit(0);
   }
-  await new Promise((r) => setTimeout(r, 2000));
+  await sleep(2000);
 }
-let log = '';
-try {
-  log = fs.readFileSync(LOG, 'utf8').slice(-2000);
-} catch {}
-console.log(JSON.stringify({ ready: false, log }));
+console.log(JSON.stringify({ ready: false, log: tail(LOG, 2000) }));
 `
 
 // previewInjectScript writes the click-to-edit runtime into the project and
 // wires it into the Astro config — idempotently and defensively (ported from
 // astroadmin's integration, decision 7: no second UI, Paca's editor drives
-// it). The runtime only acts inside the preview iframe (PACA_PREVIEW=1):
-// it turns clicks on data-paca-field elements into fieldFocus postMessages,
-// highlights fields the editor focuses and restores the scroll. A config it
-// cannot patch safely stays untouched — the preview still runs, only the
-// click-to-edit runtime is missing. Prints one JSON object on stdout.
+// it). The runtime only acts inside the preview iframe (PACA_PREVIEW=1): a
+// click on a data-paca-field node posts fieldFocus with the field's kind, its
+// current value and its box, the box is reported again as the page scrolls, a
+// click on anything else posts fieldBlur, and an unmarked link still simply
+// navigates. A config it cannot patch safely stays untouched — the preview
+// still runs, only the click-to-edit runtime is missing. Prints one JSON
+// object on stdout.
 const previewInjectScript = `import fs from 'node:fs';
 import path from 'node:path';
 
@@ -653,51 +706,166 @@ const dir = process.cwd();
 const RUNTIME = [
   '(function () {',
   '  if (window.parent === window) return;',
+  '',
+  "  // The kit's empty picture slots are preview-only: a visitor sees a page",
+  '  // without the box, the studio sees a target to drop an image into.',
+  '  document.documentElement.classList.add("paca-preview");',
+  '',
   '  var currentHighlight = null;',
   '  var highlightTimer = null;',
+  '  var activeEl = null;',
   '  var affordance = document.createElement("style");',
   '  affordance.textContent = "[data-paca-field]{cursor:pointer}" +',
   '    "[data-paca-field]:hover{outline:2px dashed rgba(59,130,246,.7);outline-offset:3px}" +',
+  "  // A form is one object to the studio, not its inputs: the outline says the",
+  '  // block answers to a click, and the click handler stops the page from typing',
+  '  // into it or sending a real lead out of the preview.',
+  '    "[data-paca-form]{cursor:pointer}" +',
+  '    "[data-paca-form]:hover{outline:2px dashed rgba(168,85,247,.7);outline-offset:3px}" +',
   '    ".paca-highlight{outline:2px solid #3b82f6;outline-offset:3px}";',
   '  document.head.appendChild(affordance);',
-  '  window.parent.postMessage({ type: "pageNavigation", pathname: window.location.pathname }, "*");',
+  '',
+  '  function post(message) {',
+  '    message.source = "paca-preview";',
+  '    message.page = window.location.pathname;',
+  '    try { window.parent.postMessage(message, "*"); } catch (e) {}',
+  '  }',
+  '',
+  '  function rectOf(el) {',
+  '    try {',
+  '      var r = el.getBoundingClientRect();',
+  '      return { x: r.left, y: r.top, width: r.width, height: r.height };',
+  '    } catch (e) {',
+  '      return null;',
+  '    }',
+  '  }',
+  '',
+  '  // The value the editor opens with. A picture carries its url in src, and an',
+  '  // empty slot carries none - which is what tells the editor to offer one.',
+  '  function valueOf(el) {',
+  '    var kind = el.getAttribute("data-paca-kind") || "text";',
+  '    if (kind === "image") return el.getAttribute("src") || "";',
+  '    return (el.textContent || "").trim();',
+  '  }',
+  '',
+  '  post({ type: "pageNavigation", pathname: window.location.pathname });',
+  '',
   '  var NAVIGATING_LINK = "a[href], area[href]";',
   '  document.addEventListener("click", function (event) {',
   '    var target = event.target;',
   '    if (!target || typeof target.closest !== "function") return;',
-  '    if (target.closest(NAVIGATING_LINK)) return;',
+  "    // A marked node is the studio's, even when it is a link: the brand and the",
+  '    // menu items are content, and clicking one opens its editor instead of',
+  '    // leaving the page the owner is working on.',
+  "    // A form is checked first and wins: its inputs carry no field markers, and",
+  '    // stopping the click keeps a click inside the preview from typing into a',
+  '    // real form or sending a real lead somewhere.',
+  '    var form = target.closest("[data-paca-form]");',
+  '    if (form) {',
+  '      event.preventDefault();',
+  '      activeEl = form;',
+  '      post({',
+  '        type: "formFocus",',
+  '        form: form.getAttribute("data-paca-form"),',
+  '        rect: rectOf(form)',
+  '      });',
+  '      return;',
+  '    }',
   '    var el = target.closest("[data-paca-field]");',
-  '    if (!el) return;',
-  '    window.parent.postMessage({ type: "fieldFocus", field: el.getAttribute("data-paca-field") }, "*");',
+  '    if (el) {',
+  '      event.preventDefault();',
+  '      activeEl = el;',
+  '      post({',
+  '        type: "fieldFocus",',
+  '        field: el.getAttribute("data-paca-field"),',
+  '        kind: el.getAttribute("data-paca-kind") || "text",',
+  '        value: valueOf(el),',
+  '        rect: rectOf(el)',
+  '      });',
+  '      return;',
+  '    }',
+  '    if (target.closest(NAVIGATING_LINK)) return;',
+  '    if (activeEl) {',
+  '      activeEl = null;',
+  '      post({ type: "fieldBlur" });',
+  '    }',
   '  });',
+  '',
+  "  // The popover lives in the parent, pinned to the field's box. Scrolling the",
+  '  // page - or the frame being resized - moves that box, so the runtime keeps',
+  '  // reporting it, throttled to what the eye can follow.',
+  '  var rectTimer = null;',
+  '  function reportRect() {',
+  '    if (!activeEl || !document.body || !document.body.contains(activeEl)) return;',
+  '    var form = activeEl.getAttribute("data-paca-form");',
+  '    if (form !== null) {',
+  '      post({ type: "formRect", form: form, rect: rectOf(activeEl) });',
+  '      return;',
+  '    }',
+  '    post({',
+  '      type: "fieldRect",',
+  '      field: activeEl.getAttribute("data-paca-field"),',
+  '      rect: rectOf(activeEl)',
+  '    });',
+  '  }',
+  '  function onFrameMoved() {',
+  '    if (rectTimer) return;',
+  '    rectTimer = window.setTimeout(function () {',
+  '      rectTimer = null;',
+  '      reportRect();',
+  '    }, 80);',
+  '  }',
+  '  window.addEventListener("scroll", onFrameMoved, true);',
+  '  window.addEventListener("resize", onFrameMoved);',
+  '',
   '  function highlightEl(el) {',
   '    if (currentHighlight) currentHighlight.classList.remove("paca-highlight");',
   '    if (highlightTimer) clearTimeout(highlightTimer);',
   '    el.scrollIntoView({ behavior: "smooth", block: "center" });',
   '    el.classList.add("paca-highlight");',
   '    currentHighlight = el;',
+  '    activeEl = el;',
   '    highlightTimer = setTimeout(function () {',
   '      el.classList.remove("paca-highlight");',
   '      if (currentHighlight === el) currentHighlight = null;',
   '      highlightTimer = null;',
   '    }, 1500);',
   '  }',
+  '',
+  '  function findField(name) {',
+  '    var els = document.querySelectorAll("[data-paca-field]");',
+  '    for (var i = 0; i < els.length; i++) {',
+  '      if (els[i].getAttribute("data-paca-field") === name) return els[i];',
+  '    }',
+  '    return null;',
+  '  }',
+  '',
   '  window.addEventListener("message", function (event) {',
   '    var data = event.data || {};',
   '    if (data.type === "restoreScroll") { window.scrollTo(0, data.scrollY); return; }',
+  '    // The studio reloads the frame after an agent turn or a publish instead of',
+  '    // throwing the page state away: a bare location.reload() would lose the',
+  "    // scroll and the route the user was looking at, and reassigning the iframe's",
+  '    // src from the parent always lands back on "/".',
+  '    if (data.type === "paca:reload") { window.location.reload(); return; }',
   '    if (data.type === "highlightField") {',
   '      var field = data.field;',
   '      if (typeof field !== "string" || field === "") return;',
-  '      var els = document.querySelectorAll("[data-paca-field]");',
-  '      var el = null;',
-  '      for (var i = 0; i < els.length; i++) {',
-  '        if (els[i].getAttribute("data-paca-field") === field) { el = els[i]; break; }',
-  '      }',
+  '      var el = findField(field);',
   '      if (el) highlightEl(el);',
+  '      return;',
+  '    }',
+  '    if (data.type === "clearField") {',
+  '      activeEl = null;',
+  '      if (currentHighlight) {',
+  '        currentHighlight.classList.remove("paca-highlight");',
+  '        currentHighlight = null;',
+  '      }',
   '    }',
   '  });',
   '})();',
 ].join('\n');
+
 
 // The Astro integration: injects the runtime into every page, but only in
 // the preview run (PACA_PREVIEW=1) — a developer's own astro dev stays
@@ -1557,6 +1725,7 @@ const dir = process.cwd();
 const MARK = 'paca:site-kit';
 const KIT = 'src/paca-kit';
 const SITE_BASE = 'src/content/site';
+const PAGES_BASE = 'src/content/pages';
 const SPREAD = '...pacaCollections';
 const BEGIN = '/* ' + MARK + ' begin */';
 const END = '/* ' + MARK + ' end */';
@@ -1696,7 +1865,62 @@ const collectionsMjs = [
   '  }),',
   '});',
   '',
-  'export const pacaCollections = { site: siteCollection };',
+  'const featureItem = z.object({',
+  "  title: z.string().optional().describe('Feature title'),",
+  "  text: z.string().optional().describe('Feature description'),",
+  "  image: z.string().optional().describe('Feature picture url, e.g. /images/one.png'),",
+  '});',
+  '',
+  'const faqItem = z.object({',
+  "  q: z.string().describe('Question'),",
+  "  a: z.string().describe('Answer'),",
+  '});',
+  '',
+  "// One page block. The discriminator is what lets the studio tell a",
+  "// paragraph from a gallery, and every text node the kit renders for a block",
+  "// carries a data-paca-field marker - that is what inline editing writes back.",
+  "const section = z.discriminatedUnion('type', [",
+  "  z.object({ type: z.literal('text'), heading: z.string().optional().describe('Section heading'), body: z.string().optional().describe('Paragraph') }),",
+  "  z.object({ type: z.literal('features'), heading: z.string().optional().describe('Section heading'), items: z.array(featureItem).default([]).describe('Feature cards') }),",
+  "  z.object({ type: z.literal('imageText'), heading: z.string().optional().describe('Section heading'), body: z.string().optional().describe('Paragraph'), image: z.string().optional().describe('Picture url'), reverse: z.boolean().optional().describe('Picture on the right') }),",
+  "  z.object({ type: z.literal('cta'), heading: z.string().optional().describe('Call to action heading'), body: z.string().optional().describe('Call to action text'), label: z.string().optional().describe('Button text'), href: z.string().optional().describe('Button link'), form: z.string().optional().describe('Lead form slug the button opens') }),",
+  "  z.object({ type: z.literal('faq'), heading: z.string().optional().describe('Section heading'), items: z.array(faqItem).default([]).describe('Questions and answers') }),",
+  "  z.object({ type: z.literal('form'), heading: z.string().optional().describe('Section heading'), body: z.string().optional().describe('Line above the form'), form: z.string().describe('Which named form to render') }),",
+  ']);',
+  '',
+  'const hero = z.object({',
+  "  eyebrow: z.string().optional().describe('Small line above the headline'),",
+  "  title: z.string().optional().describe('Headline'),",
+  "  text: z.string().optional().describe('Paragraph under the headline'),",
+  "  image: z.string().optional().describe('Hero picture url, e.g. /images/hero.png'),",
+  '  cta: z.object({',
+  "    label: z.string().optional().describe('Button text'),",
+  "    href: z.string().optional().describe('Button link'),",
+  "    form: z.string().optional().describe('Lead form slug the button opens'),",
+  "  }).optional().describe('Hero button'),",
+  '});',
+  '',
+  "// The pages collection is what the studio edits without touching code: one",
+  "// JSON per route, home.json answering the site root, rendered by the kit's",
+  "// SitePage component and routed by its [...route].astro. A page the owner",
+  "// wrote by hand in src/pages stays a plain file and is simply not editable",
+  "// this way.",
+  'const pagesCollection = defineCollection({',
+  "  loader: glob({ pattern: '**/*.json', base: './src/content/pages' }),",
+  '  schema: z.object({',
+  "    title: z.string().describe('Page title: the heading and the tab title'),",
+  "    description: z.string().optional().describe('Meta description'),",
+  "    hero: hero.optional().describe('Opening block'),",
+  "    sections: z.array(section).optional().describe('Page blocks, in order'),",
+  '    seo: z.object({',
+  "      title: z.string().optional().describe('Title tag override'),",
+  "      description: z.string().optional().describe('Meta description override'),",
+  "      ogImage: z.string().optional().describe('Social card image url'),",
+  "    }).optional().describe('Search and social metadata'),",
+  '  }),',
+  '});',
+  '',
+  'export const pacaCollections = { site: siteCollection, pages: pagesCollection };',
   '',
 ].join('\n');
 
@@ -1785,8 +2009,45 @@ const kitCss = [
   '.paca-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }',
   '.paca-form__actions { display: flex; align-items: center; gap: 12px; }',
   '.paca-form__status { margin: 0; font-size: 15px; }',
+  '.paca-page { display: grid; gap: 56px; }',
+  '.paca-page__title { margin: 0; font-size: clamp(30px, 4.4vw, 44px); line-height: 1.15; }',
+  '.paca-hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 40px; align-items: center; }',
+  '.paca-hero__eyebrow { margin: 0 0 10px; font-size: 13px; letter-spacing: .08em;',
+  '  text-transform: uppercase; color: var(--paca-brand, #2563eb); font-weight: 600; }',
+  '.paca-hero__title { margin: 0 0 14px; font-size: clamp(32px, 5vw, 52px); line-height: 1.1; }',
+  '.paca-hero__text { margin: 0; font-size: 18px; }',
+  '.paca-hero__actions { margin: 22px 0 0; display: flex; gap: 12px; flex-wrap: wrap; }',
+  '.paca-hero__image, .paca-split__image { width: 100%; height: auto; border-radius: 16px;',
+  '  display: block; object-fit: cover; background: var(--paca-surface, #f4f4f5); }',
+  '.paca-section { display: grid; gap: 20px; }',
+  '.paca-section__heading { margin: 0; font-size: clamp(24px, 3.4vw, 34px); line-height: 1.2; }',
+  '.paca-section__body { margin: 0; white-space: pre-line; }',
+  '.paca-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }',
+  '.paca-card { background: var(--paca-surface, #f4f4f5); border: 1px solid var(--paca-kit-line);',
+  '  border-radius: 16px; padding: 20px; display: grid; gap: 10px; align-content: start; }',
+  '.paca-card__image { width: 100%; height: auto; border-radius: 12px; display: block; object-fit: cover; }',
+  '.paca-card__title { margin: 0; font-size: 19px; }',
+  '.paca-card__text { margin: 0; }',
+  '.paca-split { grid-template-columns: 1fr 1fr; align-items: center; }',
+  '.paca-split--reverse .paca-split__image { order: -1; }',
+  '.paca-cta { text-align: center; gap: 14px; }',
+  '.paca-cta__actions { margin: 6px 0 0; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }',
+  '.paca-faq { gap: 14px; }',
+  '.paca-faq__item { border: 1px solid var(--paca-kit-line); border-radius: 14px; padding: 16px 18px; }',
+  '.paca-faq__q { margin: 0 0 8px; font-weight: 600; }',
+  '.paca-faq__a { margin: 0; }',
+  // An empty picture field is only a target inside the preview: a visitor sees
+  // nothing where the studio offers a slot to drop an image.
+  '.paca-slot { display: none; }',
+  '.paca-header .paca-slot, .paca-footer .paca-slot { min-height: 30px; }',
+  '.paca-preview .paca-slot {',
+  '  display: flex; align-items: center; justify-content: center; min-height: 160px;',
+  '  border: 1px dashed var(--paca-kit-line); border-radius: 16px;',
+  '  background: var(--paca-surface, #f4f4f5); color: var(--paca-text, #18181b); opacity: .7;',
+  '}',
   '@media (max-width: 640px) {',
   '  .paca-header__inner { padding: 12px 16px; }',
+  '  .paca-hero, .paca-split { grid-template-columns: 1fr; }',
   '  .paca-nav { margin-left: 0; width: 100%; gap: 14px; }',
   '  .paca-main { padding: 24px 16px 56px; }',
   '}',
@@ -1903,20 +2164,35 @@ const headerAstro = [
   'const menu = Array.isArray(site.menu) ? site.menu : [];',
   'const cta = site.cta && site.cta.label ? site.cta : null;',
   "const brand = site.name || '';",
+  "// The settings collection holds one entry, always named site, so every",
+  "// marker here is site/site/<path> - the address the studio writes back to.",
+  "const field = (name) => 'site/site/' + name;",
   '---',
   '<header class="paca-header">',
   '  <div class="paca-header__inner">',
   '    <a class="paca-brand" href={site.home || "/"}>',
-  '      {site.logo ? <img class="paca-brand__logo" src={site.logo} alt={brand} /> : null}',
-  '      {brand ? <span>{brand}</span> : null}',
+  '      {site.logo ? (',
+  '        <img class="paca-brand__logo" src={site.logo} alt={brand}',
+  '          data-paca-field={field("logo")} data-paca-kind="image" />',
+  '      ) : (',
+  '        <span class="paca-slot" data-paca-field={field("logo")} data-paca-kind="image"></span>',
+  '      )}',
+  '      {brand ? (',
+  '        <span data-paca-field={field("name")} data-paca-kind="text">{brand}</span>',
+  '      ) : (',
+  '        <span class="paca-slot" data-paca-field={field("name")} data-paca-kind="text"></span>',
+  '      )}',
   '    </a>',
   '    {menu.length ? (',
   '      <nav class="paca-nav" aria-label="Main">',
-  '        {menu.map((item) => <a href={item.href}>{item.label}</a>)}',
+  '        {menu.map((item, i) => (',
+  '          <a href={item.href} data-paca-field={field("menu." + i + ".label")} data-paca-kind="text">{item.label}</a>',
+  '        ))}',
   '      </nav>',
   '    ) : null}',
   '    {cta ? (',
-  '      <Button href={cta.form ? "" : (cta.href || "")} form={cta.form || ""}>{cta.label}</Button>',
+  '      <Button href={cta.form ? "" : (cta.href || "")} form={cta.form || ""}',
+  '        attrs={{ "data-paca-field": field("cta.label"), "data-paca-kind": "text" }}>{cta.label}</Button>',
   '    ) : null}',
   '  </div>',
   '</header>',
@@ -1932,22 +2208,44 @@ const footerAstro = [
   'const contacts = site.contacts || {};',
   'const year = new Date().getFullYear();',
   "const legal = site.legal || (site.name ? site.name + ' © ' + year : '');",
+  "const field = (name) => 'site/site/' + name;",
   '---',
   '<footer class="paca-footer">',
   '  <div class="paca-footer__inner">',
-  '    {contacts.email || contacts.phone || contacts.address ? (',
-  '      <div class="paca-footer__contacts">',
-  '        {contacts.email ? <a href={"mailto:" + contacts.email}>{contacts.email}</a> : null}',
-  '        {contacts.phone ? <a href={"tel:" + contacts.phone}>{contacts.phone}</a> : null}',
-  '        {contacts.address ? <span>{contacts.address}</span> : null}',
-  '      </div>',
-  '    ) : null}',
+  // An empty contact line still gets a node: a visitor sees nothing where the
+  // studio offers a slot to fill. The ternaries are spelled out here rather than
+  // factored into a helper because Astro's frontmatter fence is plain TypeScript
+  // and does not parse JSX — a helper returning an element there breaks the build.
+  '    <div class="paca-footer__contacts">',
+  '      {contacts.email ? (',
+  '        <a href={"mailto:" + contacts.email} data-paca-field={field("contacts.email")} data-paca-kind="text">{contacts.email}</a>',
+  '      ) : (',
+  '        <span class="paca-slot" data-paca-field={field("contacts.email")} data-paca-kind="text"></span>',
+  '      )}',
+  '      {contacts.phone ? (',
+  '        <a href={"tel:" + contacts.phone} data-paca-field={field("contacts.phone")} data-paca-kind="text">{contacts.phone}</a>',
+  '      ) : (',
+  '        <span class="paca-slot" data-paca-field={field("contacts.phone")} data-paca-kind="text"></span>',
+  '      )}',
+  '      {contacts.address ? (',
+  '        <span data-paca-field={field("contacts.address")} data-paca-kind="multiline">{contacts.address}</span>',
+  '      ) : (',
+  '        <span class="paca-slot" data-paca-field={field("contacts.address")} data-paca-kind="multiline"></span>',
+  '      )}',
+  '    </div>',
   '    {socials.length ? (',
   '      <nav class="paca-footer__socials" aria-label="Social links">',
-  '        {socials.map((item) => <a href={item.href} rel="noopener noreferrer" target="_blank">{item.label}</a>)}',
+  '        {socials.map((item, i) => (',
+  '          <a href={item.href} rel="noopener noreferrer" target="_blank"',
+  '            data-paca-field={field("socials." + i + ".label")} data-paca-kind="text">{item.label}</a>',
+  '        ))}',
   '      </nav>',
   '    ) : null}',
-  '    {legal ? <div class="paca-footer__legal">{legal}</div> : null}',
+  '    {legal ? (',
+  '      <div class="paca-footer__legal" data-paca-field={field("legal")} data-paca-kind="multiline">{legal}</div>',
+  '    ) : (',
+  '      <div class="paca-footer__legal paca-slot" data-paca-field={field("legal")} data-paca-kind="multiline"></div>',
+  '    )}',
   '  </div>',
   '</footer>',
   '',
@@ -1965,14 +2263,15 @@ const buttonAstro = [
   "  form = '',",
   "  type = 'button',",
   "  className = '',",
+  "  attrs = {},",
   '} = Astro.props;',
   "const classes = ['paca-btn', 'paca-btn--' + variant, 'paca-btn--' + size, className].filter(Boolean).join(' ').trim();",
   'const openForm = form || undefined;',
   '---',
   '{href ? (',
-  '  <a class={classes} href={href} data-open-form={openForm}><slot /></a>',
+  '  <a class={classes} href={href} data-open-form={openForm} {...attrs}><slot /></a>',
   ') : (',
-  '  <button class={classes} type={type === "submit" ? "submit" : "button"} data-open-form={openForm}><slot /></button>',
+  '  <button class={classes} type={type === "submit" ? "submit" : "button"} data-open-form={openForm} {...attrs}><slot /></button>',
   ')}',
   '<script>',
   GEN,
@@ -2022,7 +2321,11 @@ const leadFormAstro = [
   '{def ? (',
   '  <section class="paca-form-wrap" id={anchor}>',
   '    {title ? <h2 class="paca-form__title">{title}</h2> : null}',
-  '    <form class="paca-form" data-paca-lead-form={def.slug} data-webhook={def.webhook} data-token={def.token}',
+  // data-paca-lead-form is what the submit handler binds to; data-paca-form is the
+  // studio's marker (stage 4) - two names because one is page behaviour and the
+  // other is an address the preview reports on a click.
+  '    <form class="paca-form" data-paca-lead-form={def.slug} data-paca-form={def.slug}',
+  '      data-webhook={def.webhook} data-token={def.token}',
   '      data-success={def.successText || LABELS.success} novalidate>',
   '      {def.fields.map(function (field) {',
   "        const fid = 'paca-' + def.slug + '-' + field.key;",
@@ -2104,8 +2407,342 @@ const leadFormAstro = [
 
 const kitDir = path.join(dir, KIT);
 fs.mkdirSync(kitDir, { recursive: true });
+// Entries are the owner's and the CMS's, never the kit's, so an empty folder
+// is the whole seed - and a glob loader with no base directory is a build
+// warning the owner cannot read.
+fs.mkdirSync(path.join(dir, PAGES_BASE), { recursive: true });
+// The template page and its two parts. A page in the collection is data;
+// these three files are the product's own shape for it, and every node they
+// render carries the marker the studio's inline editor writes back to.
+const pageHeroAstro = [
+  "---",
+  GEN,
+  "import Button from './Button.astro';",
+  '',
+  "// The opening block of a template page. Every text and picture node carries a",
+  "// data-paca-field marker: it is the address the studio writes back to, so a",
+  "// restyle may change classes and markup but must never drop one.",
+  "const { hero = {}, pageId = '' } = Astro.props;",
+  "const field = (name) => 'pages/' + pageId + '/' + name;",
+  "const cta = hero.cta || null;",
+  "const label = cta ? (cta.label || '') : '';",
+  "---",
+  "{(hero.eyebrow || hero.title || hero.text || hero.image || (cta && label)) ? (",
+  "  <section class=\"paca-hero\">",
+  "    <div class=\"paca-hero__body\">",
+  "      {hero.eyebrow ? (",
+  "        <p class=\"paca-hero__eyebrow\" data-paca-field={field('hero.eyebrow')} data-paca-kind=\"text\">{hero.eyebrow}</p>",
+  "      ) : null}",
+  "      {hero.title ? (",
+  "        <h1 class=\"paca-hero__title\" data-paca-field={field('hero.title')} data-paca-kind=\"text\">{hero.title}</h1>",
+  "      ) : null}",
+  "      {hero.text ? (",
+  "        <p class=\"paca-hero__text\" data-paca-field={field('hero.text')} data-paca-kind=\"multiline\">{hero.text}</p>",
+  "      ) : null}",
+  "      {cta && label ? (",
+  "        <p class=\"paca-hero__actions\">",
+  "          <Button href={cta.form ? '' : (cta.href || '')} form={cta.form || ''}",
+  "            attrs={{ 'data-paca-field': field('hero.cta.label'), 'data-paca-kind': 'text' }}>{label}</Button>",
+  "        </p>",
+  "      ) : null}",
+  "    </div>",
+  "    {hero.image ? (",
+  "      <img class=\"paca-hero__image\" src={hero.image} alt=\"\"",
+  "        data-paca-field={field('hero.image')} data-paca-kind=\"image\" />",
+  "    ) : (",
+  "      <span class=\"paca-slot\" data-paca-field={field('hero.image')} data-paca-kind=\"image\"></span>",
+  "    )}",
+  "  </section>",
+  ") : null}",
+  '',
+].join('\n');
+const pageSectionAstro = [
+  "---",
+  GEN,
+  "// One block of a template page. Its shape comes from the discriminated union",
+  "// in collections.mjs, so the branch a block takes is known here and a type the",
+  "// kit does not know renders nothing instead of guessing.",
+  "import Button from './Button.astro';",
+  "import LeadForm from './LeadForm.astro';",
+  '',
+  "const { section = {}, pageId = '', index = 0 } = Astro.props;",
+  "const at = 'sections.' + index;",
+  "const field = (name) => 'pages/' + pageId + '/' + at + '.' + name;",
+  "const items = Array.isArray(section.items) ? section.items : [];",
+  "---",
+  "{section.type === 'text' ? (",
+  "  <section class=\"paca-section\">",
+  "    {section.heading ? <h2 class=\"paca-section__heading\" data-paca-field={field('heading')} data-paca-kind=\"text\">{section.heading}</h2> : null}",
+  "    {section.body ? <p class=\"paca-section__body\" data-paca-field={field('body')} data-paca-kind=\"multiline\">{section.body}</p> : null}",
+  "  </section>",
+  ") : section.type === 'features' ? (",
+  "  <section class=\"paca-section\">",
+  "    {section.heading ? <h2 class=\"paca-section__heading\" data-paca-field={field('heading')} data-paca-kind=\"text\">{section.heading}</h2> : null}",
+  "    {items.length ? (",
+  "      <div class=\"paca-grid\">",
+  "        {items.map(function (item, i) {",
+  "          return (",
+  "            <div class=\"paca-card\">",
+  "              {item.image ? <img class=\"paca-card__image\" src={item.image} alt=\"\" data-paca-field={field('items.' + i + '.image')} data-paca-kind=\"image\" /> : null}",
+  "              {item.title ? <h3 class=\"paca-card__title\" data-paca-field={field('items.' + i + '.title')} data-paca-kind=\"text\">{item.title}</h3> : null}",
+  "              {item.text ? <p class=\"paca-card__text\" data-paca-field={field('items.' + i + '.text')} data-paca-kind=\"multiline\">{item.text}</p> : null}",
+  "            </div>",
+  "          );",
+  "        })}",
+  "      </div>",
+  "    ) : null}",
+  "  </section>",
+  ") : section.type === 'imageText' ? (",
+  "  <section class={\"paca-section paca-split\" + (section.reverse ? ' paca-split--reverse' : '')}>",
+  "    <div class=\"paca-split__body\">",
+  "      {section.heading ? <h2 class=\"paca-section__heading\" data-paca-field={field('heading')} data-paca-kind=\"text\">{section.heading}</h2> : null}",
+  "      {section.body ? <p class=\"paca-section__body\" data-paca-field={field('body')} data-paca-kind=\"multiline\">{section.body}</p> : null}",
+  "    </div>",
+  "    {section.image ? (",
+  "      <img class=\"paca-split__image\" src={section.image} alt=\"\" data-paca-field={field('image')} data-paca-kind=\"image\" />",
+  "    ) : (",
+  "      <span class=\"paca-slot paca-split__image\" data-paca-field={field('image')} data-paca-kind=\"image\"></span>",
+  "    )}",
+  "  </section>",
+  ") : section.type === 'cta' ? (",
+  "  <section class=\"paca-section paca-cta\">",
+  "    {section.heading ? <h2 class=\"paca-section__heading\" data-paca-field={field('heading')} data-paca-kind=\"text\">{section.heading}</h2> : null}",
+  "    {section.body ? <p class=\"paca-section__body\" data-paca-field={field('body')} data-paca-kind=\"multiline\">{section.body}</p> : null}",
+  "    {section.label ? (",
+  "      <p class=\"paca-cta__actions\">",
+  "        <Button href={section.form ? '' : (section.href || '')} form={section.form || ''} size=\"lg\"",
+  "          attrs={{ 'data-paca-field': field('label'), 'data-paca-kind': 'text' }}>{section.label}</Button>",
+  "      </p>",
+  "    ) : null}",
+  "  </section>",
+  ") : section.type === 'faq' ? (",
+  "  <section class=\"paca-section paca-faq\">",
+  "    {section.heading ? <h2 class=\"paca-section__heading\" data-paca-field={field('heading')} data-paca-kind=\"text\">{section.heading}</h2> : null}",
+  "    {items.map(function (item, i) {",
+  "      return (",
+  "        <div class=\"paca-faq__item\">",
+  "          <p class=\"paca-faq__q\" data-paca-field={field('items.' + i + '.q')} data-paca-kind=\"text\">{item.q}</p>",
+  "          <p class=\"paca-faq__a\" data-paca-field={field('items.' + i + '.a')} data-paca-kind=\"multiline\">{item.a}</p>",
+  "        </div>",
+  "      );",
+  "    })}",
+  "  </section>",
+  ") : section.type === 'form' ? (",
+  "  <section class=\"paca-section\">",
+  "    {section.heading ? <h2 class=\"paca-section__heading\" data-paca-field={field('heading')} data-paca-kind=\"text\">{section.heading}</h2> : null}",
+  "    {section.body ? <p class=\"paca-section__body\" data-paca-field={field('body')} data-paca-kind=\"multiline\">{section.body}</p> : null}",
+  "    {section.form ? <LeadForm form={section.form} /> : null}",
+  "  </section>",
+  ") : null}",
+  '',
+].join('\n');
+const sitePageAstro = [
+  "---",
+  GEN,
+  "// The template every page in src/content/pages is rendered with. The studio",
+  "// edits the JSON, the markers below are what an edit travels back to, and the",
+  "// route file src/pages/[...route].astro hands the entry in. Editing this file",
+  "// by hand is allowed - keeping the markers is the only rule.",
+  "import SiteLayout from './SiteLayout.astro';",
+  "import PageHero from './PageHero.astro';",
+  "import PageSection from './PageSection.astro';",
+  '',
+  "const { entry } = Astro.props;",
+  "const data = entry && entry.data ? entry.data : {};",
+  "const pageId = entry && entry.id ? entry.id : '';",
+  "const field = (name) => 'pages/' + pageId + '/' + name;",
+  "const sections = Array.isArray(data.sections) ? data.sections : [];",
+  "const seo = data.seo || {};",
+  "const hero = data.hero || {};",
+  "const heading = data.title || '';",
+  "const title = seo.title || heading;",
+  "const description = seo.description || data.description || '';",
+  "---",
+  "<SiteLayout title={title} description={description} ogImage={seo.ogImage || undefined}>",
+  "  <article class=\"paca-page\">",
+  "    {hero.title ? null : (",
+  "      <h1 class=\"paca-page__title\" data-paca-field={field('title')} data-paca-kind=\"text\">{heading}</h1>",
+  "    )}",
+  "    <PageHero hero={hero} pageId={pageId} />",
+  "    {sections.map(function (section, i) {",
+  "      return <PageSection section={section} pageId={pageId} index={i} />;",
+  "    })}",
+  "  </article>",
+  "</SiteLayout>",
+  '',
+].join('\n');
+
+// The route the kit owns. The shadowed set is baked in here, read off the
+// tree as it stands, so the catch-all never competes with an owner's page.
+function routeAstroFor(shadowed) {
+const lines = [
+  "---",
+  GEN,
+  "// The route the kit owns: one page per entry of the pages collection. Do not",
+  "// edit it by hand - re-applying the kit rewrites it, and the studio's inline",
+  "// editor is what changes the pages themselves.",
+  "import SitePage from '../paca-kit/SitePage.astro';",
+  "import { getCollection } from 'astro:content';",
+  '',
+  "// Everything the route collection needs is declared inside the function: Astro",
+  "// hoists an export out of the frontmatter into the module scope, so a const",
+  "// written next to it lives in the render body and reads as undefined here.",
+  "export async function getStaticPaths() {",
+  "  // Routes the site's own files in src/pages already answer. The catch-all stays",
+  "  // out of their way: two files claiming one route is a build error the owner",
+  "  // cannot read, and the owner's page always wins.",
+  "  const SHADOWED = new Set(" + JSON.stringify(shadowed) + ");",
+  "  const routeOf = (id) => {",
+  "    const segs = String(id).split('/').filter(function (s) { return s !== '' && s !== 'index'; });",
+  "    return '/' + segs.join('/');",
+  "  };",
+  "  let entries = [];",
+  "  try {",
+  "    entries = await getCollection('pages');",
+  "  } catch (e) {",
+  "    entries = [];",
+  "  }",
+  "  return entries",
+  "    .filter(function (entry) {",
+  "      if (!entry || entry.id === 'home' || entry.id === 'index') return false;",
+  "      return !SHADOWED.has(routeOf(entry.id));",
+  "    })",
+  "    .map(function (entry) {",
+  "      return { params: { route: entry.id }, props: { entry } };",
+  "    });",
+  "}",
+  '',
+  "const { entry } = Astro.props;",
+  "---",
+  "<SitePage entry={entry} />",
+  '',
+].join('\n');
+return lines;
+}
+const indexAstro = [
+  "---",
+  GEN,
+  "// The kit's copy of the site root: written only where the site had no index",
+  "// page of its own, and only once the pages collection carries home.json.",
+  "import SitePage from '../paca-kit/SitePage.astro';",
+  "import { getEntry } from 'astro:content';",
+  '',
+  "let entry = null;",
+  "try {",
+  "  entry = await getEntry('pages', 'home');",
+  "} catch (e) {",
+  "  entry = null;",
+  "}",
+  "---",
+  "{entry ? <SitePage entry={entry} /> : null}",
+  '',
+].join('\n');
+
+// The studio's field catalogue and the rules an agent works by. Both belong
+// to the kit, not to the site, so a re-apply owns them outright.
+// The studio's inline editor reads this file: every marker the kit
+// renders names a path here, and the path carries the label and the kind
+// the editor needs to present it. A field an owner page draws by hand is
+// simply not listed, and the studio leaves it alone.
+const MANIFEST = {
+  version: 1,
+  fields: {
+    'pages/title': { kind: 'text', label: { ru: 'Заголовок страницы', en: 'Page title' }, required: true },
+    'pages/description': { kind: 'multiline', label: { ru: 'Краткое описание', en: 'Meta description' } },
+    'pages/hero.eyebrow': { kind: 'text', label: { ru: 'Надзаголовок', en: 'Eyebrow line' } },
+    'pages/hero.title': { kind: 'text', label: { ru: 'Главный заголовок', en: 'Headline' } },
+    'pages/hero.text': { kind: 'multiline', label: { ru: 'Текст под заголовком', en: 'Text under the headline' } },
+    'pages/hero.image': { kind: 'image', label: { ru: 'Картинка обложки', en: 'Hero picture' } },
+    'pages/hero.cta.label': { kind: 'text', label: { ru: 'Текст кнопки', en: 'Button label' } },
+    'pages/hero.cta.href': { kind: 'text', label: { ru: 'Ссылка кнопки', en: 'Button link' } },
+    'pages/sections': { kind: 'list', label: { ru: 'Блоки страницы', en: 'Page blocks' } },
+    'pages/sections.*.heading': { kind: 'text', label: { ru: 'Заголовок блока', en: 'Section heading' } },
+    'pages/sections.*.body': { kind: 'multiline', label: { ru: 'Текст блока', en: 'Section text' } },
+    'pages/sections.*.image': { kind: 'image', label: { ru: 'Картинка блока', en: 'Section picture' } },
+    'pages/sections.*.label': { kind: 'text', label: { ru: 'Текст кнопки', en: 'Button label' } },
+    'pages/sections.*.href': { kind: 'text', label: { ru: 'Ссылка кнопки', en: 'Button link' } },
+    'pages/sections.*.items': { kind: 'list', label: { ru: 'Элементы блока', en: 'Block items' } },
+    'pages/sections.*.items.*.title': { kind: 'text', label: { ru: 'Заголовок', en: 'Title' } },
+    'pages/sections.*.items.*.text': { kind: 'multiline', label: { ru: 'Текст', en: 'Text' } },
+    'pages/sections.*.items.*.image': { kind: 'image', label: { ru: 'Картинка', en: 'Picture' } },
+    'pages/sections.*.items.*.q': { kind: 'text', label: { ru: 'Вопрос', en: 'Question' } },
+    'pages/sections.*.items.*.a': { kind: 'multiline', label: { ru: 'Ответ', en: 'Answer' } },
+    'pages/seo.title': { kind: 'text', label: { ru: 'Title для поиска', en: 'Search title' } },
+    'pages/seo.description': { kind: 'multiline', label: { ru: 'Описание для поиска', en: 'Search description' } },
+    'pages/seo.ogImage': { kind: 'image', label: { ru: 'Картинка для соцсетей', en: 'Social card image' } },
+    'site/name': { kind: 'text', label: { ru: 'Название сайта', en: 'Site name' }, required: true },
+    'site/description': { kind: 'multiline', label: { ru: 'Описание сайта', en: 'Site description' } },
+    'site/logo': { kind: 'image', label: { ru: 'Логотип', en: 'Logo' } },
+    'site/home': { kind: 'text', label: { ru: 'Ссылка логотипа', en: 'Brand link' } },
+    'site/menu': { kind: 'list', label: { ru: 'Пункты меню', en: 'Menu items' } },
+    'site/menu.*.label': { kind: 'text', label: { ru: 'Пункт меню', en: 'Menu label' } },
+    'site/menu.*.href': { kind: 'text', label: { ru: 'Адрес пункта', en: 'Menu address' } },
+    'site/cta.label': { kind: 'text', label: { ru: 'Текст кнопки в шапке', en: 'Header button label' } },
+    'site/cta.href': { kind: 'text', label: { ru: 'Ссылка кнопки в шапке', en: 'Header button link' } },
+    'site/contacts.email': { kind: 'text', label: { ru: 'Эл. почта', en: 'Email' } },
+    'site/contacts.phone': { kind: 'text', label: { ru: 'Телефон', en: 'Phone' } },
+    'site/contacts.address': { kind: 'multiline', label: { ru: 'Адрес', en: 'Address' } },
+    'site/socials': { kind: 'list', label: { ru: 'Соцсети', en: 'Social links' } },
+    'site/socials.*.label': { kind: 'text', label: { ru: 'Сеть', en: 'Network' } },
+    'site/socials.*.href': { kind: 'text', label: { ru: 'Профиль', en: 'Profile url' } },
+    'site/legal': { kind: 'multiline', label: { ru: 'Юридическая строка', en: 'Legal line' } },
+    'site/ogImage': { kind: 'image', label: { ru: 'Картинка по умолчанию', en: 'Default social image' } },
+  },
+};
+
+const readmeMd = [
+  "# Site kit",
+  "",
+  "This folder belongs to Interstorm PRO. Re-applying the kit from the site's",
+  "«For developer» tab rewrites every file here, so a hand edit inside it is lost;",
+  "the site's own pages, entries and styles live outside it and are never touched.",
+  "",
+  "## Editing a page without code",
+  "",
+  "The pages a visitor reaches are described by JSON in 'src/content/pages' - one",
+  "file per route, 'home.json' answering the site root. 'src/pages/[...route].astro'",
+  "renders them through 'SitePage.astro'. The site menu, contacts and the brand",
+  "line live in 'src/content/site/site.json'.",
+  "",
+  "Both files are what the studio edits inline, and 'kit.manifest.json' is the list",
+  "of fields it knows: a path, its kind (text, multiline, image, list) and a label",
+  "in Russian and English.",
+  "",
+  "## The markers are the contract",
+  "",
+  "Every text and picture node the kit renders carries",
+  "",
+  "    data-paca-field=\"<collection>/<entry>/<path>\"",
+  "    data-paca-kind=\"text|multiline|image\"",
+  "",
+  "The studio finds a field by the first attribute and writes the edit to the path",
+  "in the second. Restyle the kit freely - change classes, wrap a node in another",
+  "element, reorder blocks - but keep both attributes on the node that shows the",
+  "text, or the field stops being editable and nothing else will tell you.",
+  "",
+  "## What an agent should do",
+  "",
+  "- Put new copy into a collection entry, never into a page file, so the owner can",
+  "  edit it in the studio afterwards.",
+  "- Build a new page as 'src/content/pages/<route>.json'; add it to the header in",
+  "  'src/content/site/site.json' under 'menu' when it should be reachable.",
+  "- Reach for a plain 'src/pages/<route>.astro' only when the page needs markup",
+  "  the section blocks cannot express. Such a page is the owner's: the studio lists",
+  "  it as custom and edits it through chat instead.",
+  "- A route an owner file already answers is skipped by the generated catch-all.",
+  "  Deleting that file is what lets the collection take the route over - and it is",
+  "  the owner's call, not a cleanup.",
+  "- Keep 'kit.manifest.json' and this file in step with the components: a field the",
+  "  kit renders but the manifest does not list has no label in the studio.",
+  "- Images go to 'public' and are addressed as '/images/<name>'; the studio writes",
+  "  the url into the field, it does not upload into a page.",  '',
+  '',
+].join('\n');
 const kitFiles = {
   'collections.mjs': collectionsMjs,
+  'PageHero.astro': pageHeroAstro,
+  'PageSection.astro': pageSectionAstro,
+  'SitePage.astro': sitePageAstro,
   'collections.d.mts': collectionsDts,
   'site-kit.css': kitCss,
   'SiteHead.astro': headAstro,
@@ -2141,6 +2778,92 @@ const formsBody = JSON.stringify({ forms: forms }, null, 2) + '\n';
 const formsPath = path.join(kitDir, 'forms.json');
 if (!fs.existsSync(formsPath) || fs.readFileSync(formsPath, 'utf8') !== formsBody) {
   fs.writeFileSync(formsPath, formsBody);
+}
+
+// --- 1b. the manifest, the agent README and the generated route ---
+// Both files describe the kit rather than the site, so they are rewritten when
+// they drift and never read back: the owner has no reason to edit either.
+const manifestBody = JSON.stringify(MANIFEST, null, 2) + '\n';
+const manifestPath = path.join(kitDir, 'kit.manifest.json');
+if (!fs.existsSync(manifestPath) || fs.readFileSync(manifestPath, 'utf8') !== manifestBody) {
+  fs.writeFileSync(manifestPath, manifestBody);
+}
+const readmePath = path.join(kitDir, 'README.md');
+if (!fs.existsSync(readmePath) || fs.readFileSync(readmePath, 'utf8') !== readmeMd) {
+  fs.writeFileSync(readmePath, readmeMd);
+}
+
+// Which routes the site's own files already answer. A page the kit would render
+// under one of them is invisible on the site, so the catch-all skips it - and
+// the inventory below skips it the same way, which is what keeps the two lists
+// telling one story.
+function ownerRouteList() {
+  const root = path.join(dir, 'src', 'pages');
+  const out = [];
+  (function walk(current) {
+    let items;
+    try {
+      items = fs.readdirSync(current, { withFileTypes: true });
+    } catch (e) {
+      return;
+    }
+    for (const item of items) {
+      if (item.name.charAt(0) === '.') continue;
+      const full = path.join(current, item.name);
+      if (item.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      const ext = path.extname(item.name).toLowerCase();
+      if (['.astro', '.md', '.mdx', '.html'].indexOf(ext) < 0) continue;
+      const rel = path.relative(root, full).split(path.sep).join('/');
+      if (rel.indexOf('[') >= 0) continue;
+      let body = '';
+      try {
+        body = fs.readFileSync(full, 'utf8');
+      } catch (e) {
+        continue;
+      }
+      if (isOwned(body)) continue;
+      const noExt = rel.slice(0, rel.length - path.extname(rel).length);
+      const segs = noExt.split('/').filter(function (s) { return s !== '' && s !== 'index'; });
+      out.push('/' + segs.join('/'));
+    }
+  })(root);
+  return out;
+}
+
+const shadowed = ownerRouteList().filter(function (r) { return r !== '/'; });
+const routeBody = routeAstroFor(shadowed);
+const pagesDir = path.join(dir, 'src', 'pages');
+fs.mkdirSync(pagesDir, { recursive: true });
+const routeFile = path.join(pagesDir, '[...route].astro');
+let routeState = 'kept';
+if (!fs.existsSync(routeFile) || fs.readFileSync(routeFile, 'utf8') !== routeBody) {
+  fs.writeFileSync(routeFile, routeBody);
+  routeState = 'written';
+}
+
+// The site root: the kit only ever writes it where the site has no index page
+// of its own and the collection carries home.json, so a starter's page or an
+// owner's page is never displaced by a route nobody asked for.
+const hasHomeEntry = fs.existsSync(path.join(dir, PAGES_BASE, 'home.json'));
+const indexFile = path.join(pagesDir, 'index.astro');
+let indexOwned = false;
+try {
+  indexOwned = fs.existsSync(indexFile) && isOwned(fs.readFileSync(indexFile, 'utf8'));
+} catch (e) {
+  indexOwned = false;
+}
+let indexState = 'skipped';
+if (hasHomeEntry && !fs.existsSync(indexFile)) {
+  fs.writeFileSync(indexFile, indexAstro);
+  indexState = 'written';
+} else if (hasHomeEntry && indexOwned && fs.readFileSync(indexFile, 'utf8') !== indexAstro) {
+  fs.writeFileSync(indexFile, indexAstro);
+  indexState = 'written';
+} else if (indexOwned) {
+  indexState = 'stale';
 }
 
 // --- 2. the settings entry: created once, then the owner owns it ---
@@ -2213,6 +2936,9 @@ console.log(JSON.stringify({
   forms: forms.length,
   siteJson: siteJsonState,
   siteCollection: wired,
+  routeFile: routeState,
+  indexFile: indexState,
+  shadowed,
   config: configRel || '',
 }));
 `
@@ -2455,15 +3181,15 @@ console.log(JSON.stringify({ ok: true, htmlPath, assets: written, replaced }));
 // their input as base64 JSON argv, the shape kit.mjs already carries.
 // -------------------------------------------------------------------------
 
-// pagesScript inventories the site's routes: it walks src/pages, maps every
-// file to its route (index collapses into its folder, [param] becomes
-// :param, [...rest] becomes *), classifies it — dynamic when the route
-// carries a parameter, collection when the file pulls astro:content or
-// getStaticPaths, static otherwise — and pulls a title and description from
-// the frontmatter or, failing that, from a literal <title> or title="..." in
-// the markup. The locales arrive in the input and mark the first route
-// segment that belongs to one. Read-only, like images-list: nothing here
-// writes, and a missing src/pages answers with an empty list.
+// pagesScript inventories the site's routes in two halves. The pages collection
+// under src/content/pages is the first: an entry there is data the kit renders,
+// so the row is a template page, it names its entry and the studio can edit it
+// inline. The site's own files under src/pages are the second: an owner's page,
+// listed with the title it declares and never editable that way. A route the two
+// halves would fight over belongs to the owner's file, which is why the entry
+// behind it is left out rather than listed as a page no visitor ever reaches.
+// Read-only, like images-list: nothing here writes, and a workspace with neither
+// directory answers with an empty list.
 const pagesScript = `import fs from 'node:fs';
 import path from 'node:path';
 
@@ -2483,22 +3209,51 @@ const locales = (Array.isArray(input.locales) ? input.locales : [])
 
 const dir = process.cwd();
 const PAGES = path.join(dir, 'src', 'pages');
+const COLL = path.join(dir, 'src', 'content', 'pages');
+const SETTINGS = path.join(dir, 'src', 'content', 'site', 'site.json');
+const MARK = 'paca:site-kit';
 const EXTS = ['.astro', '.md', '.mdx', '.html'];
 
-function walk(current, found) {
-  let entries;
+// A page file the kit wrote is chrome rather than content: the entry behind it
+// is what the studio lists and what an inline edit writes back to, so the file
+// itself never shows up as a second row for the same route.
+function isKitFile(text) {
+  return text.slice(0, 400).indexOf(MARK) >= 0;
+}
+
+function walkFiles(current, out) {
+  let found;
   try {
-    entries = fs.readdirSync(current, { withFileTypes: true });
+    found = fs.readdirSync(current, { withFileTypes: true });
   } catch {
     return;
   }
-  for (const ent of entries) {
+  for (const ent of found) {
     if (ent.name.startsWith('.')) continue;
     const full = path.join(current, ent.name);
     if (ent.isDirectory()) {
-      walk(full, found);
-    } else if (ent.isFile() && EXTS.includes(path.extname(ent.name).toLowerCase())) {
-      found.push(full);
+      walkFiles(full, out);
+    } else if (EXTS.includes(path.extname(ent.name).toLowerCase())) {
+      out.push(full);
+    }
+  }
+}
+
+function walkEntries(current, base, out) {
+  let found;
+  try {
+    found = fs.readdirSync(current, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const ent of found) {
+    if (ent.name.startsWith('.')) continue;
+    const full = path.join(current, ent.name);
+    if (ent.isDirectory()) {
+      walkEntries(full, base, out);
+    } else if (ent.name.endsWith('.json')) {
+      const rel = path.relative(base, full).split(path.sep).join('/');
+      out.push({ id: rel.slice(0, rel.length - 5), full });
     }
   }
 }
@@ -2517,6 +3272,14 @@ function routeOf(relNoExt) {
   return '/' + mapped.join('/');
 }
 
+// A collection entry addresses itself by file name: home.json is the site root,
+// a folder nests, index.json collapses into its folder.
+function routeOfEntry(id) {
+  if (id === 'home') return '/';
+  const segs = String(id).split('/').filter(function (s) { return s !== '' && s !== 'index'; });
+  return '/' + segs.join('/');
+}
+
 function localeOf(relNoExt) {
   const first = (relNoExt.split('/')[0] || '').toLowerCase();
   return locales.includes(first) ? first : '';
@@ -2530,10 +3293,9 @@ function stripQuotes(v) {
   return t;
 }
 
-// The title and the description, in the order a site is most likely to
-// declare them: the frontmatter first (astro's exported consts, markdown's
-// yaml keys), then a literal <title> or a title="..." attribute — the
-// attribute's leading [\s<] keeps data-title="..." from reading as one.
+// The title and the description of an owner's file, in the order a site is most
+// likely to declare them: the frontmatter first, then a literal tag. A template
+// page carries both as data instead and needs none of this.
 function metaFromBody(body) {
   let title = '';
   let description = '';
@@ -2571,46 +3333,111 @@ function metaFromBody(body) {
   return { title, description };
 }
 
-function kindOf(rel, body) {
-  if (rel.includes('[')) return 'dynamic';
-  if (/astro:content|getCollection|getStaticPaths/.test(body)) return 'collection';
-  return 'static';
-}
+// The header's menu decides which routes a visitor can actually reach, so the
+// studio marks it on the row rather than making the owner open the settings.
+const menuHrefs = {};
+try {
+  const settings = JSON.parse(fs.readFileSync(SETTINGS, 'utf8'));
+  for (const item of (Array.isArray(settings.menu) ? settings.menu : [])) {
+    if (item && typeof item.href === 'string') menuHrefs[item.href] = true;
+  }
+} catch {}
 
-const found = [];
-walk(PAGES, found);
-const pages = [];
-for (const full of found) {
+// --- the routes the site's own files answer ---
+const discovered = [];
+walkFiles(PAGES, discovered);
+const owners = [];
+for (const full of discovered) {
   const rel = path.relative(PAGES, full).split(path.sep).join('/');
-  const relNoExt = rel.slice(0, rel.length - path.extname(rel).length);
   let body = '';
   try {
     body = fs.readFileSync(full, 'utf8');
   } catch {}
-  const st = fs.statSync(full);
-  const meta = metaFromBody(body);
+  if (isKitFile(body)) continue;
+  const ext = path.extname(rel).toLowerCase();
+  owners.push({ rel, route: routeOf(rel.slice(0, rel.length - ext.length)), body });
+}
+const ownerRoutes = {};
+for (const owner of owners) ownerRoutes[owner.route] = owner.rel;
+
+const pages = [];
+
+// --- 1. the collection: the pages the studio edits inline ---
+const entries = [];
+walkEntries(COLL, COLL, entries);
+for (const ent of entries) {
+  const route = routeOfEntry(ent.id);
+  // Hidden behind an owner's file: the entry is real content, but it is not
+  // what a visitor of this route sees, so listing it would promise an edit that
+  // changes nothing.
+  if (ownerRoutes[route]) continue;
+  let raw = '';
+  let st = null;
+  try {
+    raw = fs.readFileSync(ent.full, 'utf8');
+    st = fs.statSync(ent.full);
+  } catch {
+    continue;
+  }
+  let data = {};
+  try {
+    data = JSON.parse(raw) || {};
+  } catch {
+    continue;
+  }
+  if (!data || typeof data !== 'object') continue;
+  const seo = data.seo && typeof data.seo === 'object' ? data.seo : {};
+  const first = (ent.id.split('/')[0] || '').toLowerCase();
   pages.push({
-    route: routeOf(relNoExt),
-    file: 'src/pages/' + rel,
-    kind: kindOf(rel, body),
-    locale: localeOf(relNoExt),
-    title: meta.title,
-    description: meta.description,
+    route,
+    file: 'src/content/pages/' + ent.id + '.json',
+    kind: 'template',
+    entry: ent.id,
+    editable: true,
+    inMenu: menuHrefs[route] === true,
+    locale: locales.includes(first) ? first : '',
+    title: String(seo.title || data.title || ''),
+    description: String(seo.description || data.description || ''),
     updatedAt: st.mtime.toISOString(),
     size: st.size,
   });
 }
+
+// --- 2. the owner's files: listed, never edited inline ---
+for (const owner of owners) {
+  let st = null;
+  try {
+    st = fs.statSync(path.join(PAGES, owner.rel));
+  } catch {}
+  const meta = metaFromBody(owner.body);
+  const ext = path.extname(owner.rel).toLowerCase();
+  pages.push({
+    route: owner.route,
+    file: 'src/pages/' + owner.rel,
+    kind: 'custom',
+    entry: '',
+    editable: false,
+    inMenu: menuHrefs[owner.route] === true,
+    locale: localeOf(owner.rel.slice(0, owner.rel.length - ext.length)),
+    title: meta.title,
+    description: meta.description,
+    updatedAt: st ? st.mtime.toISOString() : '',
+    size: st ? st.size : 0,
+  });
+}
+
 pages.sort((a, b) => a.route.localeCompare(b.route) || a.file.localeCompare(b.file));
 console.log(JSON.stringify({ ok: true, pages }));
+
 `
 
-// pagesWriteScript lands one new page: the service validated the route and
-// the caps, this script refuses a file that is already there ('exists'),
-// writes the chosen template over the kit's SiteLayout — the import depth
-// follows the route's nesting — and optionally appends the page to the site
-// settings' menu, deduplicated by href. The primary form ('main') decides
-// whether the landing's CTA jumps to the form or the contacts page carries
-// one; without it both fall back to a plain link.
+// pagesWriteScript lands one new page as a pages-collection entry: the route is
+// the file name, the template decides which blocks it starts with, and both are
+// data the studio edits afterwards. It refuses a file that is already there
+// ('exists') and a route an owner's page already answers ('hidden') - writing an
+// entry nobody can reach would look like a page and behave like nothing. The
+// menu entry travels to src/content/site/site.json, deduplicated by href, and the
+// report says whether the kit's route file is in place to serve the new page.
 const pagesWriteScript = `import fs from 'node:fs';
 import path from 'node:path';
 
@@ -2631,6 +3458,7 @@ const title = typeof input.title === 'string' ? input.title.trim() : '';
 const description = typeof input.description === 'string' ? input.description.trim() : '';
 const template = input.template === 'landing' || input.template === 'contacts' ? input.template : 'page';
 const addToMenu = input.addToMenu === true;
+const locale = typeof input.locale === 'string' ? input.locale.toLowerCase() : '';
 if (!title) FAIL('bad-title');
 
 const SEG_RE = /^[a-z0-9][a-z0-9_-]*$/;
@@ -2644,66 +3472,168 @@ for (const s of segs) {
 }
 
 const dir = process.cwd();
-const fileRel = 'src/pages/' + route + '.astro';
-const fileFull = path.join(dir, fileRel);
-if (fs.existsSync(fileFull)) FAIL('exists');
+const entryRel = 'src/content/pages/' + route + '.json';
+const entryFull = path.join(dir, entryRel);
+if (fs.existsSync(entryFull)) FAIL('exists');
+
+// A new page is data, not markup: it lands in the pages collection and the kit's
+// SitePage renders it, which is what lets the studio edit every word of it after
+// the fact. The templates below are starting points in the same shape, so a page
+// born from one is never a wall of markup an owner has to read to change.
+const RU = locale.indexOf('ru') === 0;
+const W = RU
+  ? {
+      getStarted: 'Оставить заявку',
+      features: 'Что вы получаете',
+      featureOne: 'Быстрый старт',
+      featureOneText: 'Страница готова к правкам: кликните по тексту на превью и напишите свой.',
+      featureTwo: 'Свои слова',
+      featureTwoText: 'Заголовки, абзацы и картинки меняются в студии, без разработчика.',
+      featureThree: 'Общий стиль',
+      featureThreeText: 'Шапка, подвал и кнопки следуют настройкам сайта, а не одной странице.',
+      story: 'Расскажите о главном',
+      storyText: 'Здесь уместно абзац о том, чем вы занимаетесь. Кликните по тексту на превью, чтобы заменить его.',
+      form: 'Оставьте заявку',
+      formText: 'Мы ответим на почту или в мессенджер.',
+      contact: 'Как с нами связаться',
+      contactText: 'Заполните контакты в настройках сайта — они появятся в подвале и здесь.',
+      plainText: 'Напишите здесь то, что должен узнать посетитель. Клик по тексту на превью открывает редактор.',
+    }
+  : {
+      getStarted: 'Get in touch',
+      features: 'What you get',
+      featureOne: 'Ready to edit',
+      featureOneText: 'Click any text on the preview and write your own.',
+      featureTwo: 'Your own words',
+      featureTwoText: 'Headlines, paragraphs and pictures change in the studio, without a developer.',
+      featureThree: 'One shared style',
+      featureThreeText: 'The header, the footer and the buttons follow the site settings, not one page.',
+      story: 'Say what matters',
+      storyText: 'A paragraph about what you do belongs here. Click the text on the preview to replace it.',
+      form: 'Leave a request',
+      formText: 'We will answer by email or in your messenger.',
+      contact: 'How to reach us',
+      contactText: 'Fill in the contacts in the site settings and they appear here and in the footer.',
+      plainText: 'Write here what a visitor should know. A click on the preview opens the editor.',
+    };
 
 let hasMainForm = false;
 try {
   const parsed = JSON.parse(fs.readFileSync(path.join(dir, 'src', 'paca-kit', 'forms.json'), 'utf8'));
-  hasMainForm = (parsed && Array.isArray(parsed.forms) ? parsed.forms : []).some((f) => f && f.slug === 'main');
+  hasMainForm = (parsed.forms || []).some(function (f) { return f && f.slug === 'main'; });
 } catch {}
 
-const depth = '../'.repeat(segs.length);
-const lines = [
-  '---',
-  "import SiteLayout from '" + depth + "paca-kit/SiteLayout.astro';",
-  "import Button from '" + depth + "paca-kit/Button.astro';",
-];
-if (template === 'contacts' && hasMainForm) {
-  lines.push("import LeadForm from '" + depth + "paca-kit/LeadForm.astro';");
-}
-lines.push(
-  '',
-  'const title = ' + JSON.stringify(title) + ';',
-  'const description = ' + JSON.stringify(description) + ';',
-  '---',
-  '',
-);
-if (template === 'landing') {
-  lines.push(
-    '<SiteLayout title={title} description={description}>',
-    '  <h1>{title}</h1>',
-    '  {description ? <p>{description}</p> : null}',
-    hasMainForm
-      ? '  <Button form="main">Get in touch</Button>'
-      : '  <Button href="/">Get in touch</Button>',
-    '</SiteLayout>',
-    '',
-  );
-} else if (template === 'contacts') {
-  lines.push(
-    '<SiteLayout title={title} description={description}>',
-    '  <h1>{title}</h1>',
-    '  <p>' + (hasMainForm ? 'Reach us through the form below.' : 'Ask the site agent to fill this page in.') + '</p>',
-  );
-  if (hasMainForm) lines.push('  <LeadForm form="main" />');
-  lines.push('  <Button href="/">Home</Button>', '</SiteLayout>', '');
-} else {
-  lines.push(
-    '<SiteLayout title={title} description={description}>',
-    '  <h1>{title}</h1>',
-    '  <p>Edit this page, or ask the site agent to rewrite it for you.</p>',
-    '  <Button href="/">Home</Button>',
-    '</SiteLayout>',
-    '',
-  );
-}
-fs.mkdirSync(path.dirname(fileFull), { recursive: true });
-fs.writeFileSync(fileFull, lines.join('\n'));
+// The catch-all route the kit owns. Without it a collection entry is a file no
+// URL answers, which is worth reporting rather than hiding: the studio can then
+// say "apply the kit" instead of shipping an invisible page.
+let routeFile = 'missing';
+try {
+  if (fs.existsSync(path.join(dir, 'src', 'pages', '[...route].astro'))) routeFile = 'ok';
+} catch {}
 
-// The menu lives in the site settings, never in a hardcoded header: adding
-// the page is one entry in site.json, and an href already there is left be.
+function hero(cta) {
+  const out = { title: title };
+  if (description) out.text = description;
+  if (cta) out.cta = cta;
+  return out;
+}
+
+let doc;
+if (template === 'landing') {
+  doc = {
+    title: title,
+    description: description,
+    hero: hero(hasMainForm ? { label: W.getStarted, form: 'main' } : { label: W.getStarted, href: '/' }),
+    sections: [
+      {
+        type: 'features',
+        heading: W.features,
+        items: [
+          { title: W.featureOne, text: W.featureOneText },
+          { title: W.featureTwo, text: W.featureTwoText },
+          { title: W.featureThree, text: W.featureThreeText },
+        ],
+      },
+      { type: 'imageText', heading: W.story, body: W.storyText, image: '' },
+      hasMainForm
+        ? { type: 'form', heading: W.form, body: W.formText, form: 'main' }
+        : { type: 'cta', heading: W.form, body: W.formText, label: W.getStarted, href: '/' },
+    ],
+  };
+} else if (template === 'contacts') {
+  doc = {
+    title: title,
+    description: description,
+    sections: [
+      { type: 'text', heading: W.contact, body: W.contactText },
+    ],
+  };
+  if (hasMainForm) {
+    doc.sections.push({ type: 'form', heading: W.form, body: W.formText, form: 'main' });
+  }
+} else {
+  doc = {
+    title: title,
+    description: description,
+    sections: [
+      { type: 'text', heading: title, body: W.plainText },
+    ],
+  };
+}
+
+// An owner's file already answering this route would hide the new entry: the
+// page is written, the URL shows the other one, and nothing explains it. So the
+// route is refused here the way an existing entry is refused above.
+function ownerAnswers(want) {
+  const root = path.join(dir, 'src', 'pages');
+  const EXTS = ['.astro', '.md', '.mdx', '.html'];
+  let hit = '';
+  (function walk(current) {
+    if (hit) return;
+    let items;
+    try {
+      items = fs.readdirSync(current, { withFileTypes: true });
+    } catch (e) {
+      return;
+    }
+    for (const item of items) {
+      if (hit) return;
+      if (item.name.charAt(0) === '.') continue;
+      const full = path.join(current, item.name);
+      if (item.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (EXTS.indexOf(path.extname(item.name).toLowerCase()) < 0) continue;
+      const rel = path.relative(root, full).split(path.sep).join('/');
+      if (rel.indexOf('[') >= 0) continue;
+      let body = '';
+      try {
+        body = fs.readFileSync(full, 'utf8');
+      } catch (e) {
+        continue;
+      }
+      if (body.slice(0, 400).indexOf('paca:site-kit') >= 0) continue;
+      const noExt = rel.slice(0, rel.length - path.extname(rel).length);
+      const parts = noExt.split('/').filter(function (s) { return s !== '' && s !== 'index'; });
+      if ('/' + parts.join('/') === want) {
+        hit = 'src/pages/' + rel;
+        return;
+      }
+    }
+  })(root);
+  return hit;
+}
+
+const want = route === 'home' ? '/' : '/' + route;
+const shadow = ownerAnswers(want);
+if (shadow) FAIL('hidden');
+
+fs.mkdirSync(path.dirname(entryFull), { recursive: true });
+fs.writeFileSync(entryFull, JSON.stringify(doc, null, 2) + '\n');
+
+// The menu lives in the site settings, never in a hardcoded header: adding the
+// page is one entry in site.json, and an href already there is left be.
 let menu = 'off';
 if (addToMenu) {
   const siteEntry = path.join(dir, 'src', 'content', 'site', 'site.json');
@@ -2712,12 +3642,11 @@ if (addToMenu) {
   } else {
     try {
       const settings = JSON.parse(fs.readFileSync(siteEntry, 'utf8'));
-      const href = '/' + route;
       const items = Array.isArray(settings.menu) ? settings.menu : [];
-      if (items.some((item) => item && item.href === href)) {
+      if (items.some((item) => item && item.href === want)) {
         menu = 'skipped:exists';
       } else {
-        items.push({ label: title, href });
+        items.push({ label: title, href: want });
         settings.menu = items;
         fs.writeFileSync(siteEntry, JSON.stringify(settings, null, 2) + '\n');
         menu = 'added';
@@ -2728,8 +3657,18 @@ if (addToMenu) {
   }
 }
 
-const st = fs.statSync(fileFull);
-console.log(JSON.stringify({ ok: true, file: fileRel, size: st.size, updatedAt: st.mtime.toISOString(), menu }));
+const st = fs.statSync(entryFull);
+console.log(JSON.stringify({
+  ok: true,
+  file: entryRel,
+  entry: route,
+  route: want,
+  size: st.size,
+  updatedAt: st.mtime.toISOString(),
+  menu,
+  routeFile,
+}));
+
 `
 
 // contentScriptFiles maps every script filename to its contents — the

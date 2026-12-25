@@ -155,6 +155,12 @@ type Service interface {
 
 	// ListDeploys returns one page of a site's deploy ledger, newest first.
 	ListDeploys(ctx context.Context, projectID, siteID uuid.UUID, limit, offset int) ([]*SiteDeploy, error)
+	// GetPublishStatus is the studio header's read: the site's live address,
+	// whether the workspace has content the live site does not, and what the
+	// pipeline is doing now. The workspace's git state is read best-effort —
+	// an environment that cannot be reached leaves the git half empty instead
+	// of failing the read, because the header must still show the address.
+	GetPublishStatus(ctx context.Context, projectID, siteID uuid.UUID) (*PublishStatus, error)
 	// Publish builds the site in its environment (astro build) and ships the
 	// dist/ to the target, recording the attempt in the deploy ledger. The
 	// build+ship runs off the request path — Publish returns as soon as the
@@ -239,17 +245,23 @@ type Service interface {
 
 	// --- Pages (slice 3 — the route inventory and one new page's write) ---
 
-	// ListSitePages inventories the site's routes live: a walk of src/pages
-	// inside the site's environment, so pages created by hand, by an agent or
-	// by the panel all appear without a row to keep in sync. The site must be
-	// StatusReady — a workspace that isn't scaffolded has no pages.
+	// ListSitePages inventories the site's routes live: the kit's 'pages'
+	// collection plus the .astro files under src/pages the kit does not own,
+	// read inside the site's environment, so routes created by hand, by an
+	// agent or by the studio all appear without a row to keep in sync. The site
+	// must be StatusReady — a workspace that isn't scaffolded has no pages.
 	ListSitePages(ctx context.Context, projectID, siteID uuid.UUID) ([]SitePage, error)
-	// CreateSitePage lands one new page: the route becomes a file under
-	// src/pages over the site kit's layout, an existing route is refused
-	// rather than overwritten, and AddToMenu appends the page to the site
-	// settings' menu when the settings exist. The write auto-commits when the
-	// site has a Git repository linked.
+	// CreateSitePage lands one new page: the route becomes an entry in the
+	// kit's 'pages' collection, written in the site's default locale, an
+	// existing route is refused rather than overwritten, and AddToMenu appends
+	// the page to the site settings' menu when the settings exist. The entry
+	// auto-commits when the site has a Git repository linked.
 	CreateSitePage(ctx context.Context, projectID, siteID, actorID uuid.UUID, in SitePageInput) (*SitePage, error)
+	// GetKitManifest reads the kit's editable-field contract from
+	// src/paca-kit/kit.manifest.json inside the site's environment. A workspace
+	// whose kit carries no manifest answers an empty one rather than an error —
+	// the inline editor still works, it just labels fields by their path.
+	GetKitManifest(ctx context.Context, projectID, siteID uuid.UUID) (*KitManifest, error)
 
 	// --- Content (slice B — the CMS editor over the Astro collections) ---
 
@@ -294,11 +306,12 @@ type Service interface {
 	// library's thumbnails ride it (the browser has no route to the
 	// environment's filesystem).
 	GetSiteImageContent(ctx context.Context, projectID, siteID uuid.UUID, name string) (string, error)
-	// CommitSiteWorkspace commits and pushes the whole site workspace
-	// (growth-plan slice K): the landing half of "Править с ИИ" — an agent
-	// turn that edited files in the environment finalizes through it and the
-	// auto-deploy trigger picks the push up. Reports whether a commit landed.
-	CommitSiteWorkspace(ctx context.Context, projectID, siteID uuid.UUID, message string) (bool, error)
+	// CommitSiteWorkspace commits the whole site workspace (growth-plan slice
+	// K, studio stage 2): the landing half of "Править с ИИ" — an agent turn that
+	// edited files in the environment finalizes through it and the auto-deploy
+	// trigger picks the commit up. The answer is the workspace's own report:
+	// whether anything landed, and the commit's sha when it did.
+	CommitSiteWorkspace(ctx context.Context, projectID, siteID uuid.UUID, message string) (*WorkspaceCommit, error)
 
 	// --- Import by URL (slice L — decision 13) ---
 

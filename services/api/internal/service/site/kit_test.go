@@ -12,8 +12,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -238,6 +240,11 @@ func TestMainFormLabelFollowsTheLocale(t *testing.T) {
 
 func TestApplySiteKitWritesWorkspaceAndCommits(t *testing.T) {
 	envs := kitEnvs(func(string) (string, int, error) { return kitJSON, 0, nil })
+	// The kit wrote files, so the workspace commit that follows reports one.
+	envs.responses["WORKSPACE_SHA"] = func(string) (string, int, error) {
+		return "WORKSPACE_COMMITTED\nWORKSPACE_SHA=kit1234\nWORKSPACE_TS=" +
+			strconv.FormatInt(time.Now().Unix(), 10), 0, nil
+	}
 	svc, site, minter := kitService(t, envs)
 
 	res, err := svc.ApplySiteKit(context.Background(), site.ProjectID, site.ID)
@@ -265,16 +272,20 @@ func TestApplySiteKitWritesWorkspaceAndCommits(t *testing.T) {
 		t.Errorf("payload = %+v, want the site's name and the instance origin", in)
 	}
 	// The workspace write is committed like every other product-side edit, or the
-	// kit would vanish on the next clone.
+	// kit would vanish on the next clone. Stage 2 splits that into two execs: the
+	// commit is local and must not depend on a remote, the mirror push is its own.
 	commit, ok := execCarrying(envs, "kit: apply site kit")
 	if !ok {
 		t.Fatalf("the kit pass was never committed: %v", envs.snapshot())
 	}
-	if !strings.Contains(commit, "git push") {
-		t.Errorf("commit command does not push: %q", commit)
+	if strings.Contains(commit, "git push") {
+		t.Errorf("the commit must stand without a remote: %q", commit)
+	}
+	if _, ok := execCarrying(envs, "git push origin HEAD"); !ok {
+		t.Errorf("nothing reached the mirror after the kit commit: %v", envs.snapshot())
 	}
 	if minter.mints != 1 {
-		t.Errorf("mints = %d, want one credential for the kit commit", minter.mints)
+		t.Errorf("mints = %d, want one credential for the kit push", minter.mints)
 	}
 }
 
@@ -324,8 +335,15 @@ func TestApplySiteKitCarriesTheFormsRows(t *testing.T) {
 	}
 }
 
-func TestApplySiteKitSkipsCommitWithoutARepository(t *testing.T) {
+// Stage 2 inverted this case's name along with its meaning: what a site
+// without a repository skips is the mirror push, never the commit — the
+// workspace keeps its own history either way.
+func TestApplySiteKitCommitsWithoutARepository(t *testing.T) {
 	envs := kitEnvs(func(string) (string, int, error) { return kitJSON, 0, nil })
+	envs.responses["WORKSPACE_SHA"] = func(string) (string, int, error) {
+		return "WORKSPACE_COMMITTED\nWORKSPACE_SHA=kit1234\nWORKSPACE_TS=" +
+			strconv.FormatInt(time.Now().Unix(), 10), 0, nil
+	}
 	svc, site, minter := kitService(t, envs)
 	site.RepositoryID = nil
 
@@ -335,6 +353,14 @@ func TestApplySiteKitSkipsCommitWithoutARepository(t *testing.T) {
 	}
 	if !res.Applied {
 		t.Fatalf("result = %+v, want applied — a site without a repository still gets its chrome", res)
+	}
+	if _, ok := execCarrying(envs, "kit: apply site kit"); !ok {
+		t.Errorf("the kit was never committed: %v", envs.snapshot())
+	}
+	for _, script := range envs.snapshot() {
+		if strings.Contains(script, "git push") {
+			t.Errorf("a site with no mirror pushed anyway: %q", script)
+		}
 	}
 	if minter.mints != 0 {
 		t.Errorf("mints = %d, want no credential for a site that cannot push", minter.mints)

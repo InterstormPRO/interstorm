@@ -1607,6 +1607,11 @@ func (r *AgentRepository) ListConversations(ctx context.Context, in agentdom.Lis
 		b.args = append(b.args, in.TaskID.String())
 		b.whereClauses = append(b.whereClauses, "task_id = "+p)
 	}
+	if in.EnvironmentID != nil {
+		p := b.placeholder()
+		b.args = append(b.args, in.EnvironmentID.String())
+		b.whereClauses = append(b.whereClauses, "environment_id = "+p)
+	}
 	if len(in.Statuses) > 0 {
 		b.addInClause("status", in.Statuses)
 	}

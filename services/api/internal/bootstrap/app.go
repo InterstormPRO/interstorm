@@ -133,7 +133,10 @@ type App struct {
 	// through CreateSite, so an idle deployment spends one indexed claim per
 	// tick and nothing else.
 	siteProvisioningWorker *worker.SiteProvisioningWorker
-	log                    *slog.Logger
+	// siteService is held for one thing: the publish queue is in-process
+	// state, so Start reconciles it after a restart (stage 2).
+	siteService *sitesvc.Service
+	log         *slog.Logger
 }
 
 // New builds all dependencies and returns a ready-to-run App.
@@ -1046,6 +1049,7 @@ func New(cfg *config.Config) (*App, error) {
 	// publisher, so site.created/updated/deleted reach the activity log and
 	// ChannelRealtime (site.* topics — see events/topics.go).
 	siteService := sitesvc.New(siteRepo, environmentService).
+		WithLogger(log).
 		WithEncryptor(encryptor).
 		WithPublisher(publisher).
 		// The content pipeline (slice B): schema dumps and entry saves run
@@ -1225,7 +1229,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, automationRunPurger: automationRunPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, mailSyncWorker: mailSyncWorker, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, meetingProtocolWorker: meetingProtocolWorker, siteProvisioningWorker: siteProvisioningWorker, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, automationRunPurger: automationRunPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, mailSyncWorker: mailSyncWorker, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, meetingProtocolWorker: meetingProtocolWorker, siteProvisioningWorker: siteProvisioningWorker, siteService: siteService, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -1296,6 +1300,13 @@ func (a *App) Run() error {
 		a.meetingProtocolWorker.Start(context.Background())
 	}
 	a.siteProvisioningWorker.Start(context.Background())
+	// The publish queue is in-process state, so a restart has to rebuild it:
+	// close the ledger rows the old process abandoned and re-queue the sites
+	// whose workspace is ahead of what is live. Off the listen path — it execs
+	// into environments and must not hold the port.
+	if a.siteService != nil {
+		go a.siteService.ReconcilePublishQueue(context.Background())
+	}
 	gitCtx, stop := context.WithCancel(context.Background())
 	a.stopGitRouter = stop
 	go a.gitRouter.Run(gitCtx, 0)

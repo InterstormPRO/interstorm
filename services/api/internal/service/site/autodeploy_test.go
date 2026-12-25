@@ -199,14 +199,90 @@ func TestAutoDeployOnPush_OneBuildPerSite(t *testing.T) {
 	target := publishTarget(t, repo, site.ProjectID, "https://target.example/upload", "")
 	successfulDeploy(repo, site, &target.ID, "oldsha")
 
-	// A pass already in flight: the push burst skips instead of queueing.
-	svc.autoDeployInFlight.Store(site.ID, true)
-	defer svc.autoDeployInFlight.Delete(site.ID)
+	// A pass already in flight: the push burst skips instead of queueing. The
+	// slot is the publish queue's, so a studio write holds it just as a push
+	// build does.
+	if !svc.reserveSitePass(site.ID) {
+		t.Fatal("the slot should have been free")
+	}
+	defer svc.releaseSitePass(site.ID)
 	if err := svc.AutoDeployOnPush(context.Background(), repoID, "main", "abc"); err != nil {
 		t.Fatalf("err = %v", err)
 	}
 	if n := deployCount(repo); n != 1 {
 		t.Fatalf("ledger rows = %d, want 1 (only the source)", n)
+	}
+}
+
+// Stage 2 pushes every workspace commit to GitHub as a mirror, so the webhook
+// announces commits this instance built itself. Without this the header would
+// show two identical passes for one edit.
+func TestAutoDeployOnPush_SkipsAShaThatAlreadyShipped(t *testing.T) {
+	var gotArchive string
+	srv := distArchiveHandler(&gotArchive)
+	defer srv.Close()
+
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"npm run build": buildSuccessResponse("auto-tarball"),
+		},
+	}
+	svc, repo, site := contentReadySite(t, envs)
+	repoID := uuid.New()
+	site.RepositoryID = &repoID
+	site.AutoDeploy = true
+	target := publishTarget(t, repo, site.ProjectID, srv.URL, "")
+	successfulDeploy(repo, site, &target.ID, "cafe1234")
+
+	// The newest success carries exactly the pushed sha.
+	if err := svc.AutoDeployOnPush(context.Background(), repoID, "main", "cafe1234"); err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	// And so does an older row that is not the latest success.
+	older := successfulDeploy(repo, site, &target.ID, "old0000")
+	older.CreatedAt = time.Now().Add(-time.Hour)
+	if err := svc.AutoDeployOnPush(context.Background(), repoID, "main", "old0000"); err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	if n := deployCount(repo); n != 2 {
+		t.Fatalf("ledger rows = %d, want only the two seeded ones", n)
+	}
+
+	// A sha the ledger has never seen still builds.
+	if err := svc.AutoDeployOnPush(context.Background(), repoID, "main", "new9999"); err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	if n := deployCount(repo); n != 3 {
+		t.Fatalf("ledger rows = %d, want one new pass", n)
+	}
+	final := waitForDeployStatus(t, repo, latestAutoDeployID(repo, site.ID), sitedom.DeployStatusSuccess)
+	if final.Trigger != sitedom.DeployTriggerPush {
+		t.Fatalf("trigger = %q, want %q", final.Trigger, sitedom.DeployTriggerPush)
+	}
+}
+
+func TestAutoDeployOnPush_EmptyShaStillBuilds(t *testing.T) {
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"npm run build": buildSuccessResponse("auto-tarball"),
+		},
+	}
+	svc, repo, site := contentReadySite(t, envs)
+	repoID := uuid.New()
+	site.RepositoryID = &repoID
+	site.AutoDeploy = true
+	target := publishTarget(t, repo, site.ProjectID, "https://target.example/upload", "")
+	successfulDeploy(repo, site, &target.ID, "")
+
+	// An event that carries no commit: the dedupe has nothing to match, so the
+	// pass runs — the ledger's own sha stays empty rather than invented.
+	if err := svc.AutoDeployOnPush(context.Background(), repoID, "main", ""); err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	if n := deployCount(repo); n != 2 {
+		t.Fatalf("ledger rows = %d, want 2", n)
 	}
 }
 

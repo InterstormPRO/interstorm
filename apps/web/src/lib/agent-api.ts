@@ -1774,6 +1774,10 @@ export interface ListConversationsOptions {
 	agentIds?: string[];
 	statuses?: ConversationStatus[];
 	triggerTypes?: ConversationTriggerType[];
+	/** Conversations started against one environment. The site studio uses it
+	 *  as its chat history: every site owns a static environment, so its
+	 *  id is the stable link between a site and the chats that edit it. */
+	environmentId?: string;
 	/**
 	 * Inclusive/exclusive created_at range, as local calendar dates
 	 * ("YYYY-MM-DD") in the browser's own timezone — e.g. from the date
@@ -1816,6 +1820,7 @@ function buildConversationQueryParams(opts: ListConversationsOptions = {}) {
 		params.status = opts.statuses.join(",");
 	if (opts.triggerTypes && opts.triggerTypes.length > 0)
 		params.trigger_type = opts.triggerTypes.join(",");
+	if (opts.environmentId) params.environment_id = opts.environmentId;
 	if (opts.createdAfter)
 		params.created_after = localDateStartISO(opts.createdAfter);
 	if (opts.createdBefore)

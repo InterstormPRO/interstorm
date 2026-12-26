@@ -62,6 +62,25 @@ studio's own preview is proxied. See
   hands one out: `net.Listen` per port on Docker, the sandbox namespace's
   `NodePort` list on Kubernetes.
 
+**A failing request can be reported by mail.** Someone who hits an error used to be
+handed a GitHub issue link, which is dead weight on a self-hosted workspace. The report
+button and the toast action now open a form whose letter reaches the operator's mailbox:
+the browser keeps a ring buffer of console errors, unhandled rejections and failed
+requests keyed by their `X-Request-ID`, the API adds the matching window of its own
+server log, and the report lands in the `feedback_reports` queue (migration 000154) for
+a worker that mails it and retries whatever the server refused.
+
+- **Delivery is configured in the admin, not in the environment.** A singleton
+  `feedback_settings` row holds the SMTP server (STARTTLS, implicit TLS on 465, PLAIN and
+  LOGIN auth), the sender and the recipient list; a superadmin edits it on an Error
+  reports tab guarded by the new `settings.feedback:write` action, the password is sealed
+  with `ENCRYPTION_KEY` like every other stored secret, and a test letter proves the
+  settings before a real report depends on them. `GET /branding` publishes
+  `feedback_delivery_ready`, so the affordance only shows where mail can actually go out.
+- **Reports stay bounded.** Fields are validated and sanitised, the reporter snapshot is
+  taken server-side rather than trusted from the client, and a per-account hourly limit
+  keeps one broken screen from filling a mailbox.
+
 ### Changed
 
 - `AssignHostPort`/`AssignSSHPort` take an exclude list, and a create or restart

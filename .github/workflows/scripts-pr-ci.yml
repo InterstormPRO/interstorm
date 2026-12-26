@@ -11,6 +11,7 @@ on:
       - "scripts/install-interstorm-skills.sh"
       - "scripts/tests/test_external_valkey.py"
       - "scripts/tests/test_meetings_install.py"
+      - "scripts/tests/test_port_forward_config.py"
       - "docs/guides/install-skills.md"
       - "deploy/docker-compose.prod.yml"
       - "deploy/caddy/Caddyfile"
@@ -62,6 +63,18 @@ jobs:
           fetch-depth: 1
       - name: Check the meetings profile, .env keys, and local image pins
         run: python3 scripts/tests/test_meetings_install.py
+
+  port-forward-config:
+    name: Environment port-forward autoconfiguration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Check the free-range pick and .env backfill rules
+        run: python3 scripts/tests/test_port_forward_config.py
 
   # ---------------------------------------------------------------------------
   # 1. Lint — shellcheck (preinstalled on the runner image), fast feedback

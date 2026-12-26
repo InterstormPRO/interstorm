@@ -60,6 +60,20 @@ func (f *fakeProvEnvs) StartEnvironment(context.Context, uuid.UUID, uuid.UUID) (
 	return f.env, nil
 }
 
+// The port-forward methods exist only to satisfy siteEnvironmentAccess:
+// provisioning never publishes a port, that is the preview's job.
+func (f *fakeProvEnvs) ListPortForwards(context.Context, uuid.UUID, uuid.UUID, *string, int) ([]*environmentdom.EnvironmentPortForward, bool, int64, error) {
+	return nil, false, 0, nil
+}
+
+func (f *fakeProvEnvs) AddPortForward(context.Context, uuid.UUID, uuid.UUID, environmentdom.AddPortForwardInput) (*environmentdom.EnvironmentPortForward, error) {
+	return nil, nil
+}
+
+func (f *fakeProvEnvs) RestartEnvironment(context.Context, uuid.UUID, uuid.UUID) (*environmentdom.Environment, error) {
+	return f.env, nil
+}
+
 func (f *fakeProvEnvs) ExecInEnvironment(_ context.Context, _ uuid.UUID, _ uuid.UUID, cmd []string) (string, int, error) {
 	f.execs = append(f.execs, cmd)
 	if f.answer != nil {
@@ -656,6 +670,18 @@ func (w *waitEnvs) ListFolders(context.Context, uuid.UUID, uuid.UUID, environmen
 }
 
 func (w *waitEnvs) AddFolder(context.Context, uuid.UUID, uuid.UUID, environmentdom.AddFolderInput) (*environmentdom.EnvironmentFolder, error) {
+	return nil, nil
+}
+
+func (w *waitEnvs) ListPortForwards(context.Context, uuid.UUID, uuid.UUID, *string, int) ([]*environmentdom.EnvironmentPortForward, bool, int64, error) {
+	return nil, false, 0, nil
+}
+
+func (w *waitEnvs) AddPortForward(context.Context, uuid.UUID, uuid.UUID, environmentdom.AddPortForwardInput) (*environmentdom.EnvironmentPortForward, error) {
+	return nil, nil
+}
+
+func (w *waitEnvs) RestartEnvironment(context.Context, uuid.UUID, uuid.UUID) (*environmentdom.Environment, error) {
 	return nil, nil
 }
 

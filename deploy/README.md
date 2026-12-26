@@ -421,20 +421,29 @@ separate bastion-wide volume to lose. Leaving
 `SSH_BASTION_PORT_RANGE_START`/`_END` unset (the default) means no
 environment is ever assigned a port and nothing is ever published for it.
 
-**With port forwarding** (optional, off by default): lets a user expose
-any container port inside a running static environment (their own dev
+**With port forwarding** (on by default when Agent Runner is installed): lets a
+user expose any container port inside a running static environment (their own dev
 server, most commonly) at `<this-host>:<host_port>` — the exact same
 native-publish mechanism as SSH access above, just for a user-managed,
 one-to-many set of forwards a user adds from the environment's Connect
 page instead of a single auto-created port. See
 [`docs/ai-agent/environment-management.md`](../docs/ai-agent/environment-management.md)'s
-"Port Forwarding" section. Enabling it is the same shape as SSH access, a
-disjoint port range so the two can never collide:
+"Port Forwarding" section. `install.sh` and `upgrade.sh` pick the range for you —
+the first free 100-port window from 2300 up, skipping ports that already have a
+listener on the host (including Docker's published ports) and the SSH bastion
+range — and write it into `.env`, so nothing needs to be set here. To pin a range
+yourself (a router that only forwards fixed ports, say), set them beforehand or
+edit `.env` afterwards:
 
 ```bash
 PORT_FORWARD_RANGE_START=2300
 PORT_FORWARD_RANGE_END=2399
 ```
+
+An existing `.env` whose range key is present but empty is left alone: empty
+means "off", the same convention as the SSH range above. Turning it off also
+turns off the studio's built-in site preview, which is served from the
+environment's forwarded port.
 
 Adding or removing a forward on a running environment requires clicking
 "Restart" on its Connect page to apply — Docker has no way to add or
@@ -443,12 +452,38 @@ is stopped, recreated from its same persisted volume (no data lost), and
 started again with the updated set of published ports.
 
 `PORT_FORWARD_HOST` (the api service's own `${PUBLIC_HOSTNAME:-localhost}`
-in `docker-compose.dev.yml`, or an explicit host you set yourself in
-`docker-compose.prod.yml` — see that file's own comments) is passed to the
+in `docker-compose.dev.yml`, or the host `install.sh` derived from
+`SITE_ADDRESS`/`PUBLIC_URL` in production) is passed to the
 `agent-runner` service too, not just `api`: the agent itself is told each
 forward's real `<host>:<host_port>` address in-conversation, so if it
 starts a dev server on a forwarded port it can hand the user a working URL
 directly instead of the user having to look it up on the Connect page.
+Over an HTTPS install the site preview does not use this host:port address at
+all — it is proxied through the gateway on a `pv-<id>.<sites base domain>`
+host, so the forwarded ports never have to be exposed to the internet (see
+[Sites hosting](#sites-hosting)).
+
+#### Sites hosting
+
+Publishing a site and opening the studio's preview over HTTPS are the same
+mechanism: the API writes files or registers a route against the gateway
+container's Caddy admin API, and the gateway serves both. Nothing has to be set
+for a normal install: the base domain is read from `PUBLIC_URL` when
+`INTERSTORM_SITES_BASE_DOMAIN` is empty, and the admin URL and hosting directory
+already default to what this compose file provides:
+
+| Variable | Meaning |
+|---|---|
+| `INTERSTORM_SITES_BASE_DOMAIN` | Domain `{slug}.<base>` site addresses and `pv-<id>.<base>` preview hosts are minted under. Left empty it falls back to `PUBLIC_URL`'s host; a bare IP or `localhost` yields no base domain, and both features stay off |
+| `INTERSTORM_SITES_CADDY_ADMIN_URL` | Where the API pushes those routes; defaults to `http://gateway:2019`, the admin listener of the `gateway` service here. On Kubernetes the chart points it at a separate ClusterIP so a public LoadBalancer never exposes config writes |
+| `INTERSTORM_SITES_HOSTING_DIR` | Shared directory the API writes published files into and the gateway reads them from; defaults to `/var/www/sites`, the path of the `sites_hosting` volume both containers mount |
+
+`*.<base domain>` must resolve to this host and the certificate the gateway
+serves must cover the wildcard, or published sites and previews resolve but fail
+the TLS handshake. With `gateway.autoHttps` on, Caddy asks for the wildcard
+itself once the A/AAAA record exists; a manual setup needs a wildcard
+certificate in `deploy/caddy/`. Nothing has to be port-forwarded on the router:
+preview traffic arrives over the gateway's existing 443.
 
 **With external PostgreSQL** (suppress the bundled container):
 

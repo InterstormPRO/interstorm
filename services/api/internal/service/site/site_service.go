@@ -110,6 +110,13 @@ func validateSiteSlug(raw string) (string, error) {
 	if reservedSiteSlugs[slug] {
 		return "", sitedom.ErrSiteSlugInvalid
 	}
+	// The preview-proxy namespace belongs to the studio, not to a site: every
+	// pv-<hex> label under the base domain is a dev server the gateway is
+	// already proxying, and a site allowed to mint one could be served a
+	// stranger's preview (or shadow a real one).
+	if strings.HasPrefix(slug, previewLabelPrefix) {
+		return "", sitedom.ErrSiteSlugInvalid
+	}
 	return slug, nil
 }
 
@@ -165,6 +172,16 @@ type Service struct {
 	hostingBaseDomain string
 	hostingDir        string
 	caddyAdmin        caddyAdminAPI
+	// The studio preview's deployment half (WithPreviewConfig): the public
+	// address the panel itself is served on, which decides whether an
+	// http://dev-port link would be blocked as mixed content, and the two
+	// addresses the gateway needs to reach a dev server — the docker host the
+	// published ports live on, and the namespace the environment's in-cluster
+	// Service lives in. Optional — unset leaves the preview on whatever plain
+	// host:port address the deployment can offer.
+	previewPublicURL string
+	portForwardHost  string
+	sandboxNamespace string
 	// The connect-domain wizard's deployment facts (slice F3): the instance's
 	// public address the DNS instructions point at (INTERSTORM_SITES_PUBLIC_IP),
 	// and the two probes the status runs — DNS resolution and the HTTPS
@@ -213,6 +230,13 @@ type Service struct {
 	// (site ID -> hosts joined by a space). A Caddy /load is a reload rather than a
 	// patch, so the domain wizard's polling must not repeat an identical one.
 	hostingHosts sync.Map
+
+	// previewRoutes remembers the gateway route last applied per port forward
+	// (forward ID -> "<host> <upstream>"). It exists for the same reason as
+	// hostingHosts, and sharper: the studio polls /preview every second and a
+	// half while a dev server boots, and each /load drops the connections of
+	// every site the gateway serves.
+	previewRoutes sync.Map
 
 	// publish is the one-per-site publish pipeline (sites studio plan, stage
 	// 2): the auto-publish queue's debounced timers plus the slot every build

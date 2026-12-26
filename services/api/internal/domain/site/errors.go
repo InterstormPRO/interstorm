@@ -110,14 +110,15 @@ var (
 	// the wrapped error for the UI.
 	ErrContentExecFailed = errors.New("content operation failed in the site environment")
 	// ErrPreviewFailed wraps a failed step of the live preview: the astro dev
-	// server did not come up inside the site's environment (the log tail
-	// travels in the wrapped error for the UI).
+	// server did not come up inside the site's environment, or the deployment
+	// cannot publish its port at all (the reason travels in the wrapped error
+	// for the UI).
+	//
+	// The states that are not failures — dependencies still installing, a
+	// restart still owed — are reported as PreviewState rather than as an
+	// error, because a panel that has to distinguish them from a real failure
+	// by string-matching is a panel that will get it wrong.
 	ErrPreviewFailed = errors.New("site preview failed to start")
-	// ErrPreviewInstalling is not a failure: the workspace had no dependencies,
-	// the preview script started installing them, and the dev server can only
-	// be brought up on the next call. The handler answers it as a ready:false
-	// so the panel keeps trying instead of showing an error.
-	ErrPreviewInstalling = errors.New("site preview dependencies are installing")
 )
 
 // Image library errors (slice J — the site's public/images library)

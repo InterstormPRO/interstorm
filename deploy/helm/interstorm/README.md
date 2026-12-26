@@ -247,8 +247,47 @@ added.
 | `ingress.enabled` | | `false` |
 | `ingress.className` / `.annotations` | | `""` / `{}` |
 | `ingress.host` | Required when `ingress.enabled` | `""` |
+| `ingress.extraHosts` | Additional hostnames routed to the gateway, each with its own rule and covered by the TLS block. Site and preview subdomains reach the gateway through the wildcard here — see *Sites hosting* below | `[]` |
 | `ingress.tls.enabled` | | `false` |
-| `ingress.tls.secretName` | Defaults to `<release-name>-tls` when empty | `""` |
+| `ingress.tls.secretName` | Defaults to `<release-name>-tls` when empty. With site publishing enabled it has to cover the wildcard, not only `ingress.host` | `""` |
+
+### Sites hosting (published sites and the studio's HTTPS preview)
+
+Publishing a site writes static files that the gateway serves, and the studio's
+preview button opens `https://pv-<id>.<base>` through the gateway's Caddy admin
+API. Both need three things the chart wires together: a shared volume, a base
+domain and a reachable admin endpoint.
+
+| Key | Description | Default |
+|---|---|---|
+| `sites.baseDomain` | Domain site slugs and `pv-` preview hosts are minted under. Empty falls back to `publicUrl`'s host, and stays empty for a bare IP or a single-label host — publishing and the HTTPS preview then report themselves unavailable, which is honest | `""` |
+| `sites.publicIP` | Bare IP the connect-domain wizard's DNS records point at (`INTERSTORM_SITES_PUBLIC_IP`). Optional | `""` |
+| `sitesHosting.enabled` | Mount `sites_hosting` into the api Pod (writer) and the gateway Pod (reader). With `false`, `INTERSTORM_SITES_HOSTING_DIR` is empty too, so publishing switches off rather than writing to Pod-local storage nobody can read | `true` |
+| `sitesHosting.mountPath` | Path inside both Pods, passed to the API as `INTERSTORM_SITES_HOSTING_DIR` | `/var/www/sites` |
+| `sitesHosting.existingClaim` | Use a pre-created claim instead of the chart's PVC. Wins over `persistence` | `""` |
+| `sitesHosting.persistence.enabled` | Create `<release>-sites`. With `false` and no `existingClaim` the volume is an `emptyDir`: publishing works inside each Pod, but the gateway serves 404s because it has a different emptyDir | `true` |
+| `sitesHosting.persistence.accessMode` | Must be `ReadWriteMany` — two Pods read and write the same tree | `ReadWriteMany` |
+| `sitesHosting.persistence.storageClassName` / `.size` | | `""` / `1Gi` |
+
+The admin API is exposed by its own ClusterIP Service
+(`<release>-gateway-admin`, port 2019) instead of the public one, so
+`gateway.service.type: LoadBalancer` or `NodePort` can never publish the
+config-write endpoint.
+
+**Prerequisite: wildcard DNS and a wildcard certificate.** Site and preview
+addresses are subdomains of `sites.baseDomain`, so `*.<baseDomain>` must resolve
+to the cluster and the served certificate must cover it.
+
+* `ingress.enabled: true` — add `*.example.com` to `ingress.extraHosts` and use
+  a `ingress.tls.secretName` holding a wildcard certificate. On cert-manager,
+  issue it with a DNS-01 solver; an HTTP-01 solver cannot answer for a name that
+  has no rule of its own yet.
+* `ingress.enabled: false` with `gateway.autoHttps: true` and
+  `gateway.service.type: LoadBalancer` — Caddy obtains the wildcard certificate
+  itself via TLS-ALPN once `*.<baseDomain>` points at the LoadBalancer. This is
+  the configuration that matches the Compose setup.
+
+Without either, published sites and previews resolve but fail the TLS handshake.
 
 ## Source Code
 

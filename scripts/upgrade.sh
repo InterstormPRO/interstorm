@@ -101,6 +101,13 @@
 #                                SSH access as above.
 #   INTERSTORM_SSH_BASTION_HOST       Only used when enabling SSH access      (default: derived from
 #                                as above.                                the existing PUBLIC_URL)
+#   PORT_FORWARD_HOST                 Filled in for installs that predate it,   (default: derived from
+#                                from the existing SITE_ADDRESS/PUBLIC_URL   SITE_ADDRESS then PUBLIC_URL)
+#                                whenever a port-forward range is set.
+#   PORT_FORWARD_RANGE_START / _END   The host window environment ports get     (default: the first free
+#                                published in; backfilled when .env has no   100-port window from 2300,
+#                                START at all, never touched when START is   skipping ports in use here
+#                                present but empty (that is "off").         and the SSH bastion range)
 #   INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION   Proceed even though a real     (default: unset)
 #                                bundled MinIO container still exists (see
 #                                "Storage backend migration" below) — set to
@@ -309,6 +316,112 @@ is_loopback_host() {
         localhost|localhost.*|127.*|0.0.0.0|::1|\[::1\]) return 0 ;;
         *) return 1 ;;
     esac
+}
+
+# detect_busy_host_ports
+# Prints, one per line, every TCP port that already has a listener on this
+# host — the ports an environment port-forward could not be published on. Every
+# tool that can answer is asked and the answers unioned: `ss` on Linux,
+# `netstat` where it is the only one present (macOS reports `*.8080` there,
+# hence the `[.:]` in the pattern), `lsof` where neither of the others is, and
+# the published ports of running containers — a DNAT rule can hold a port
+# without a local listener. A host with none of them prints nothing, which the
+# caller reads as "no known conflicts". Best effort: this only steers a default.
+# Same helper as install.sh's; these two scripts ship standalone.
+detect_busy_host_ports() {
+    {
+        command -v ss >/dev/null 2>&1 \
+            && ss -H -ltn 2>/dev/null | awk '{ print $4 }'
+        command -v netstat >/dev/null 2>&1 \
+            && netstat -ltn 2>/dev/null | awk '$1 ~ /^tcp/ { print $4 }'
+        command -v lsof >/dev/null 2>&1 \
+            && lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR>1 { print $9 }'
+        # "0.0.0.0:8080->80/tcp, [::]:8080->80/tcp" -> the host side, in the
+        # same `anything:PORT` shape the other probes produce.
+        command -v docker >/dev/null 2>&1 \
+            && docker ps --format '{{.Ports}}' 2>/dev/null | tr ',' '\n' \
+            | awk -F'->' 'NF > 1 { sub(/^.*:/, "", $1); print "published:" $1 }'
+    } 2>/dev/null | sed -n 's/.*[.:]\([0-9]\{1,5\}\)$/\1/p' | sort -un
+}
+
+# range_avoids_conflicts START END BUSY SSH_START SSH_END
+# True when no port of [START,END] is already held: neither by a listener on
+# this host (BUSY, space-separated) nor by the SSH bastion range, whose ports
+# agent-runner publishes the same way and which must therefore stay disjoint.
+# An unset SSH range (bastion disabled) excludes nothing.
+range_avoids_conflicts() {
+    local _start="$1" _end="$2" _busy="$3" _ssh_start="$4" _ssh_end="$5" _port
+    if [[ "$_ssh_start" =~ ^[0-9]+$ && "$_ssh_end" =~ ^[0-9]+$ ]]; then
+        (( _start > _ssh_end || _end < _ssh_start )) || return 1
+    fi
+    # BUSY is a list of ports, deliberately word-split.
+    # shellcheck disable=SC2086
+    for _port in $_busy; do
+        (( _port >= _start && _port <= _end )) && return 1
+    done
+    return 0
+}
+
+# pick_port_forward_range BUSY SSH_START SSH_END
+# Prints the "<start> <end>" agent-runner should assign environment port
+# forwards from: the first free 100-port window from 2300 upwards, shifted a
+# whole window at a time past anything detect_busy_host_ports found or past the
+# SSH bastion range, up to 9900–9999 (windows stop there, so PORT_POOL_START's
+# 10000+ range can never be reached and needs no check). No clean window means
+# the default one plus a warning — an occupied port is a startup failure the
+# operator can fix, a featureless upgrade is not. PORT_FORWARD_RANGE_START/_END
+# (either spelling) override the search and are only validated.
+pick_port_forward_range() {
+    local _busy="${1:-}" _ssh_start="${2:-}" _ssh_end="${3:-}"
+    local _window=100
+
+    local _override_start="${INTERSTORM_PORT_FORWARD_RANGE_START:-${PORT_FORWARD_RANGE_START:-}}"
+    local _override_end="${INTERSTORM_PORT_FORWARD_RANGE_END:-${PORT_FORWARD_RANGE_END:-}}"
+    if [[ -n "$_override_start" || -n "$_override_end" ]]; then
+        local _start="$_override_start" _end="$_override_end"
+        [[ "$_start" =~ ^[0-9]+$ ]] \
+            || die "PORT_FORWARD_RANGE_START must be numeric (got '${_start}')."
+        _end="${_end:-$(( 10#$_start + _window - 1 ))}"
+        [[ "$_end" =~ ^[0-9]+$ ]] \
+            || die "PORT_FORWARD_RANGE_END must be numeric (got '${_end}')."
+        (( 10#$_start >= 1 && 10#$_end <= 65535 )) \
+            || die "Port-forward range must sit inside 1-65535 (got '${_start}'-'${_end}')."
+        (( 10#$_end >= 10#$_start )) \
+            || die "Port-forward range end (${_end}) must be >= start (${_start})."
+        if [[ "$_ssh_start" =~ ^[0-9]+$ && "$_ssh_end" =~ ^[0-9]+$ ]] \
+            && (( 10#$_start <= 10#$_ssh_end && 10#$_end >= 10#$_ssh_start )); then
+            warn "Port-forward range ${_start}-${_end} overlaps the SSH bastion range ${_ssh_start}-${_ssh_end}; the two must stay disjoint, expect collisions."
+        fi
+        printf '%s %s\n' "$_start" "$_end"
+        return
+    fi
+
+    local _candidate=2300
+    while (( _candidate + _window - 1 <= 9999 )); do
+        if range_avoids_conflicts "$_candidate" "$(( _candidate + _window - 1 ))" "$_busy" "$_ssh_start" "$_ssh_end"; then
+            printf '%d %d\n' "$_candidate" "$(( _candidate + _window - 1 ))"
+            return
+        fi
+        _candidate=$(( _candidate + _window ))
+    done
+    warn "Every 100-port window from 2300 to 9999 has a conflict on this host; keeping the default range. Free the ports or set PORT_FORWARD_RANGE_START/_END in .env."
+    printf '%d %d\n' 2300 2399
+}
+
+# derive_port_forward_host SITE_ADDRESS PUBLIC_URL
+# The bare host a port-forward address (and the site preview URL) is built
+# from: SITE_ADDRESS when it carries one — an HTTPS install sets a real
+# hostname there — else PUBLIC_URL. A loopback result is kept rather than
+# dropped: on a plain-HTTP localhost install http://localhost:2300 is exactly
+# the right address, the browser runs on the same machine.
+derive_port_forward_host() {
+    local _site="${1:-}" _public="${2:-}" _host=""
+    case "$_site" in
+        "" | ":80" | ":443") ;;
+        *) _host="$(derive_bare_host "$_site")" ;;
+    esac
+    [[ -n "$_host" ]] || _host="$(derive_bare_host "$_public")"
+    printf '%s' "${INTERSTORM_PORT_FORWARD_HOST:-${PORT_FORWARD_HOST:-$_host}}"
 }
 
 # derive_livekit_public_url URL
@@ -1175,6 +1288,62 @@ if [[ "$(get_env_var .env INTERSTORM_AGENT_RUNNER)" != "no" ]] && ! has_env_var 
         set_env_var .env SSH_BASTION_PORT_RANGE_END ""
         info "SSH access left disabled. Enable later by setting SSH_BASTION_PORT_RANGE_START/_END (and optionally SSH_BASTION_HOST) in .env, then re-running docker compose up -d."
     fi
+fi
+
+# Backfill environment port forwarding. Unlike the SSH block above this is never
+# asked about: agent-runner publishes an environment's dev-server port on this
+# host, and that is what the studio site preview and the Connect page's links
+# point at, so an install with no range here simply has no working preview. The
+# window is therefore chosen from the ports this host actually has free, kept
+# disjoint from the SSH bastion range. A key that exists but is empty is a
+# deliberate "off" (the documented docker-compose convention) and is left alone.
+if [[ "$(get_env_var .env INTERSTORM_AGENT_RUNNER)" != "no" ]]; then
+    _pf_start="$(get_env_var .env PORT_FORWARD_RANGE_START)"
+    _pf_end="$(get_env_var .env PORT_FORWARD_RANGE_END)"
+    _pf_ssh_start="$(get_env_var .env SSH_BASTION_PORT_RANGE_START)"
+    _pf_ssh_end="$(get_env_var .env SSH_BASTION_PORT_RANGE_END)"
+
+    if ! has_env_var .env PORT_FORWARD_RANGE_START; then
+        backup_env_once
+        _pf_busy="$(detect_busy_host_ports | tr '\n' ' ')"
+        _pf_range="$(pick_port_forward_range "$_pf_busy" "$_pf_ssh_start" "$_pf_ssh_end")" \
+            || die "Could not pick an environment port-forward range."
+        _pf_start="${_pf_range%% *}"
+        _pf_end="${_pf_range##* }"
+        set_env_var .env PORT_FORWARD_RANGE_START "$_pf_start"
+        set_env_var .env PORT_FORWARD_RANGE_END "$_pf_end"
+        info "Environment port forwarding enabled on ${_pf_start}-${_pf_end} (it was unset, and the site preview needs it)."
+        [[ "$_pf_start" == "2300" ]] || info "  2300-2399 is occupied on this host or taken by the SSH bastion range, so the window was moved."
+    elif [[ -n "$_pf_start" && -z "$_pf_end" ]]; then
+        # A range with a start and no end makes agent-runner's own
+        # validatePortRange refuse to boot; close it on the same 100-port span
+        # the installer uses.
+        backup_env_once
+        _pf_end=$(( 10#$_pf_start + 99 ))
+        (( _pf_end <= 65535 )) || _pf_end=65535
+        set_env_var .env PORT_FORWARD_RANGE_END "$_pf_end"
+        info "Completed the port-forward range in .env: ${_pf_start}-${_pf_end}."
+    fi
+
+    # PORT_FORWARD_HOST only matters when something can be published: it is the
+    # host a browser dials, and an empty range means there is no port to dial.
+    if [[ -n "$_pf_start" && -z "$(get_env_var .env PORT_FORWARD_HOST)" ]]; then
+        backup_env_once
+        _pf_host="$(derive_port_forward_host "$(get_env_var .env SITE_ADDRESS)" "$(get_env_var .env PUBLIC_URL)")"
+        if [[ -n "$_pf_host" ]]; then
+            set_env_var .env PORT_FORWARD_HOST "$_pf_host"
+            info "Port-forward host set to ${_pf_host}."
+        else
+            warn "Could not derive PORT_FORWARD_HOST from SITE_ADDRESS/PUBLIC_URL; preview links will show a port without a host until it is set in .env."
+        fi
+    fi
+
+    _pf_public="$(get_env_var .env PUBLIC_URL)"
+    if [[ -n "$_pf_start" && "$_pf_public" == https://* ]]; then
+        warn "Ports ${_pf_start}-${_pf_end} do not need to be reachable from outside for the site preview: it is served through the gateway over HTTPS. Direct links from the Connect page still use host:port."
+    fi
+
+    unset _pf_start _pf_end _pf_ssh_start _pf_ssh_end _pf_busy _pf_range _pf_host _pf_public
 fi
 
 # ── Document worker ───────────────────────────────────────────────────────────

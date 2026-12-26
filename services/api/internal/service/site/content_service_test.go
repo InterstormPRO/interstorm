@@ -36,6 +36,20 @@ type fakeContentEnvs struct {
 	// mu guards execs and copies: the stale-while-revalidate refreshes exec from a
 	// goroutine the test only watches, so the log needs locking to stay readable.
 	mu sync.Mutex
+
+	// The preview path's half (port-forward/TLS plan). Only EnsurePreview
+	// touches forwards and restarts, so every other content test runs on the
+	// zero value: an environment with no forwards and a range that publishes
+	// nothing.
+	//
+	// forwards is the environment's current rows, hostPort is the free port the
+	// deployment's range offers on the next restart (nil — "no free port"),
+	// restarts counts the restart calls and restartErr makes one fail.
+	forwards   []*environmentdom.EnvironmentPortForward
+	hostPort   *int
+	restarts   int
+	restartErr error
+	addForwErr error
 }
 
 // envFileCopy is one recorded CopyToEnvironment call.
@@ -52,6 +66,49 @@ func (f *fakeContentEnvs) GetEnvironment(context.Context, uuid.UUID, uuid.UUID) 
 }
 
 func (f *fakeContentEnvs) StartEnvironment(context.Context, uuid.UUID, uuid.UUID) (*environmentdom.Environment, error) {
+	return f.env, nil
+}
+
+// ListPortForwards/AddPortForward/RestartEnvironment answer the preview's
+// port-forward half. AddPortForward deliberately leaves HostPort nil and sets
+// PortsPendingRestart, which is what services/api's own AddPortForward does when
+// agent-runner's assign call fails — the exact state that left the production
+// studio with a preview that could never be reached.
+func (f *fakeContentEnvs) ListPortForwards(context.Context, uuid.UUID, uuid.UUID, *string, int) ([]*environmentdom.EnvironmentPortForward, bool, int64, error) {
+	return f.forwards, false, int64(len(f.forwards)), nil
+}
+
+func (f *fakeContentEnvs) AddPortForward(_ context.Context, _, environmentID uuid.UUID, in environmentdom.AddPortForwardInput) (*environmentdom.EnvironmentPortForward, error) {
+	if f.addForwErr != nil {
+		return nil, f.addForwErr
+	}
+	pf := &environmentdom.EnvironmentPortForward{
+		ID:            uuid.New(),
+		EnvironmentID: environmentID,
+		Label:         in.Label,
+		ContainerPort: in.ContainerPort,
+		CreatedBy:     in.CreatedBy,
+	}
+	f.forwards = append(f.forwards, pf)
+	if f.env != nil {
+		f.env.PortsPendingRestart = true
+	}
+	return pf, nil
+}
+
+func (f *fakeContentEnvs) RestartEnvironment(context.Context, uuid.UUID, uuid.UUID) (*environmentdom.Environment, error) {
+	f.restarts++
+	if f.restartErr != nil {
+		return nil, f.restartErr
+	}
+	if f.env != nil {
+		f.env.PortsPendingRestart = false
+		for _, pf := range f.forwards {
+			if pf.HostPort == nil {
+				pf.HostPort = f.hostPort
+			}
+		}
+	}
 	return f.env, nil
 }
 

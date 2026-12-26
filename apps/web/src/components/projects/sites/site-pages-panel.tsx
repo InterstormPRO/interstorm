@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CreateSitePageDialog } from "@/components/projects/sites/studio/create-site-page-dialog";
+import { useSitePreview } from "@/components/projects/sites/studio/use-site-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,22 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import {
-	addPortForward,
-	environmentConfigQueryOptions,
-	environmentQueryOptions,
-	getEnvironment,
-	listPortForwards,
-	portForwardUrl,
-	restartEnvironment,
-} from "@/lib/environment-api";
 import { notifyError } from "@/lib/notify";
-import {
-	ensureSitePreview,
-	type SitePage,
-	sitePagesQueryOptions,
-	sitesKey,
-} from "@/lib/site-api";
+import { type SitePage, sitePagesQueryOptions, sitesKey } from "@/lib/site-api";
 
 // The «Pages» section of a site (slice 3 of the sites plan): the live route
 // inventory of the workspace's src/pages — every file with the route it
@@ -42,11 +29,11 @@ import {
 // appear here without a sync step; a route the workspace already answers is
 // refused rather than overwritten.
 //
-// «Preview» reuses the environment's port forwarding for the astro dev
-// server (the compact twin of site-preview-panel.tsx) and opens the route on
-// it; «Edit with AI» hands a phrased request over to the site's AI panel —
-// the same hand-off the content editor's translate button uses.
-const DEV_PORT = 4321;
+// «Preview» is the studio's preview flow (useSitePreview, the compact twin of
+// site-preview-panel.tsx) with the address opened on instead of framed, so the
+// two can never disagree about how the dev server is reached; «Edit with AI»
+// hands a phrased request over to the site's AI panel — the same hand-off the
+// content editor's translate button uses.
 
 export function SitePagesPanel({
 	projectId,
@@ -86,69 +73,27 @@ export function SitePagesPanel({
 			queryKey: [...sitesKey(projectId), siteId, "pages"] as const,
 		});
 
-	// The dev server answers on 4321 inside the environment — bring it up
-	// through the environment's port forwarding (the same flow the preview
-	// panel runs, minus the iframe) and open the route on the forwarded host.
-	// The blank tab is opened synchronously with the click so the browser
-	// does not treat the redirect as a popup.
+	const preview = useSitePreview({
+		projectId,
+		siteId,
+		environmentId: environmentId || null,
+	});
+
+	// The dev server answers on 4321 inside the environment — the shared hook
+	// brings it up and hands back the address that reaches it (the gateway's
+	// HTTPS host on a proxied installation, the forwarded host:port otherwise),
+	// and the route is opened on top of it. The blank tab is opened
+	// synchronously with the click so the browser does not treat the redirect as
+	// a popup.
 	const openPreview = async (route: string) => {
 		const win = window.open("about:blank", "_blank");
 		setPreviewing(route);
 		try {
-			await queryClient.invalidateQueries({
-				queryKey: ["environments", "config"],
-			});
-			const config = await queryClient.fetchQuery(
-				environmentConfigQueryOptions(),
-			);
-			const forwards = await listPortForwards(projectId, environmentId, {
-				pageSize: 100,
-			});
-			let forward = forwards.items.find((pf) => pf.container_port === DEV_PORT);
-			if (!forward) {
-				forward = await addPortForward(projectId, environmentId, {
-					label: "Site preview",
-					container_port: DEV_PORT,
-				});
-			}
-			let env = await getEnvironment(projectId, environmentId);
-			if (env.status === "running" && env.ports_pending_restart) {
-				// The binding only goes live on the recreation — apply it
-				// before the dev server starts, since the restart would kill it.
-				env = await restartEnvironment(projectId, environmentId);
-				queryClient.setQueryData(
-					environmentQueryOptions(projectId, environmentId).queryKey,
-					env,
-				);
-				for (
-					let attempt = 0;
-					attempt < 20 && env.status !== "running";
-					attempt++
-				) {
-					await new Promise((resolve) => setTimeout(resolve, 1500));
-					env = await getEnvironment(projectId, environmentId);
-				}
-			}
-			await ensureSitePreview(projectId, siteId);
-			const forwardId = forward.id;
-			let latest = forward;
-			for (
-				let attempt = 0;
-				attempt < 20 && latest.host_port === null;
-				attempt++
-			) {
-				await new Promise((resolve) => setTimeout(resolve, 1500));
-				const fresh = await listPortForwards(projectId, environmentId, {
-					pageSize: 100,
-				});
-				const match = fresh.items.find((pf) => pf.id === forwardId);
-				if (match) latest = match;
-			}
-			const host = config.port_forward_host;
-			if (latest.host_port === null || !host) {
+			const outcome = await preview.startForResult();
+			if (outcome.kind !== "url") {
 				throw new Error(t("sites.detail.pages.previewUnavailable"));
 			}
-			const base = portForwardUrl(host, latest.host_port);
+			const base = outcome.url;
 			if (win) win.location.href = route === "/" ? base : base + route;
 			else window.open(base + (route === "/" ? "" : route), "_blank");
 		} catch (error) {

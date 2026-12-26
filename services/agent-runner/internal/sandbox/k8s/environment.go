@@ -193,6 +193,34 @@ func (m *Manager) ensureEnvironmentService(ctx context.Context, name string, lab
 	return nil
 }
 
+// AllocatedNodePorts lists every NodePort the cluster has already handed out to
+// a Service in this Manager's namespace — the cluster-visible half of what
+// internal/portcheck needs before pinning another one (see
+// portcheck.NodePortProbe). Environment Services are not the only holders: a
+// chart or a workload unrelated to this deployment can sit on the same number,
+// and the API server rejects the second pin with "provided port is already
+// allocated", which is what the caller's retry path turns into a reassignment.
+//
+// Scoped to m.namespace because that's what the Manager's ServiceAccount may
+// read; a cluster-wide list would need extra RBAC for a class of conflict the
+// retry already covers. A list failure is returned as an error and the caller
+// assigns anyway rather than refusing to.
+func (m *Manager) AllocatedNodePorts(ctx context.Context) (map[int]bool, error) {
+	services, err := m.clientset.CoreV1().Services(m.namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("sandbox/k8s: list services for node port probe: %w", err)
+	}
+	ports := make(map[int]bool)
+	for i := range services.Items {
+		for _, sp := range services.Items[i].Spec.Ports {
+			if sp.NodePort > 0 {
+				ports[int(sp.NodePort)] = true
+			}
+		}
+	}
+	return ports, nil
+}
+
 // intOrStringFromInt is a tiny local alias so environmentServicePorts reads
 // cleanly without importing apimachinery's intstr package under its own
 // name just for this one call site.

@@ -75,6 +75,13 @@ type Config struct {
 	// "not configured."
 	SSHBastionHost  string
 	PortForwardHost string
+	// SandboxNamespace mirrors agent-runner's SANDBOX_NAMESPACE (INTERSTORM_SANDBOX_NAMESPACE,
+	// set by the Helm chart, empty under Compose). Its only reader is the sites
+	// studio's preview proxy: an environment's dev server is reached by the
+	// gateway through its in-cluster Service DNS name, which needs to know the
+	// namespace it lives in (see sitesvc.Service.WithPreviewConfig). Empty means
+	// "this deployment publishes port forwards on the docker host instead".
+	SandboxNamespace string
 	// DockerInSandbox mirrors agent-runner's own SANDBOX_DOCKER_IN_SANDBOX:
 	// whether a docker_enabled sandbox can run at all on this deployment.
 	// Its only reader is GET /environments/config, which the frontend uses

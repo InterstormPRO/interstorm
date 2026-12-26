@@ -44,6 +44,8 @@ import (
 
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor/providercli"
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/portcheck"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
@@ -101,6 +103,17 @@ func (s *Server) requireSandboxMgr(w http.ResponseWriter) bool {
 // process holds open.
 // -----------------------------------------------------------------------
 
+// portForwardStore is the slice of *postgres.PortForwardRepository this file
+// actually uses — declared as a seam so Server.PortForwardRepo can be
+// faked, which is the only way the port-collision reassignment below (release →
+// rebuild → retry once) gets a test without a live database. The real
+// repository satisfies it as-is; nothing else needs to.
+type portForwardStore interface {
+	ListForEnvironment(ctx context.Context, environmentID uuid.UUID) ([]*postgres.PortForward, error)
+	AssignHostPort(ctx context.Context, id uuid.UUID, rangeStart, rangeEnd int, exclude []int) (int, error)
+	ReleaseHostPort(ctx context.Context, id uuid.UUID) error
+}
+
 // assignSSHPort assigns environmentID's ssh_port if it doesn't have one
 // yet and the feature is configured on this deployment (both
 // SSHPortRangeStart/End nonzero — see config.Settings.SSHBastionPortRangeStart's
@@ -122,12 +135,91 @@ func (s *Server) assignSSHPort(ctx context.Context, id uuid.UUID) int {
 	if env.SSHPort != nil {
 		return *env.SSHPort
 	}
-	port, err := s.EnvironmentRepo.AssignSSHPort(ctx, id, s.SSHPortRangeStart, s.SSHPortRangeEnd)
+	port, err := s.EnvironmentRepo.AssignSSHPort(ctx, id, s.SSHPortRangeStart, s.SSHPortRangeEnd,
+		s.portExcludes(ctx, s.SSHPortRangeStart, s.SSHPortRangeEnd))
 	if err != nil {
 		s.Log.Warn("acpbridge: failed to assign ssh port", "environment_id", id, "error", err)
 		return 0
 	}
 	return port
+}
+
+// portExcludes asks Server.PortProbe which ports inside [start, end] are held by
+// something the environments/port-forward tables can't see, for passing straight
+// into AssignSSHPort/AssignHostPort. Best effort in every direction: no probe
+// configured, a degenerate range, or a probe failure all mean "exclude nothing",
+// because a port that turns out to be taken is a retryable create failure while
+// refusing to pick any port at all is an environment with no preview.
+func (s *Server) portExcludes(ctx context.Context, start, end int) []int {
+	exclude, err := portcheck.Excluded(ctx, s.PortProbe, start, end)
+	if err != nil {
+		s.Log.Warn("acpbridge: port probe failed, assigning without host-side exclusions",
+			"range_start", start, "range_end", end, "error", err)
+	}
+	return exclude
+}
+
+// reassignConflictingHostPorts frees every port this environment holds that the
+// host says is already taken, so the caller's single retry of a failed
+// create/start/restart-ports gets freshly assigned numbers instead of the same
+// ones. It runs *after* the backend call failed, which matters: on docker the
+// container has by then been stopped or removed (so its own released bindings
+// aren't counted as busy), and on kubernetes the Service update never landed.
+//
+// Reports whether anything was released — false means a retry would rebuild the
+// identical PortMappings set and is therefore pointless.
+func (s *Server) reassignConflictingHostPorts(ctx context.Context, environmentID uuid.UUID) bool {
+	if s.PortProbe == nil {
+		return false
+	}
+	released := false
+
+	if s.PortForwardRepo != nil && s.PortForwardRangeEnd >= s.PortForwardRangeStart && s.PortForwardRangeStart != 0 {
+		busy, err := s.PortProbe.Busy(ctx, s.PortForwardRangeStart, s.PortForwardRangeEnd)
+		if err != nil {
+			s.Log.Warn("acpbridge: port probe failed while reassigning port forwards", "environment_id", environmentID, "error", err)
+		}
+		forwards, err := s.PortForwardRepo.ListForEnvironment(ctx, environmentID)
+		if err != nil {
+			s.Log.Warn("acpbridge: failed to list port forwards while reassigning", "environment_id", environmentID, "error", err)
+		}
+		for _, pf := range forwards {
+			if pf.HostPort == nil || !busy[*pf.HostPort] {
+				continue
+			}
+			if err := s.PortForwardRepo.ReleaseHostPort(ctx, pf.ID); err != nil {
+				s.Log.Warn("acpbridge: failed to release conflicting host port",
+					"environment_id", environmentID, "port_forward_id", pf.ID, "host_port", *pf.HostPort, "error", err)
+				continue
+			}
+			s.Log.Info("acpbridge: released a port the host already holds, reassigning on retry",
+				"environment_id", environmentID, "port_forward_id", pf.ID, "host_port", *pf.HostPort)
+			released = true
+		}
+	}
+
+	if s.EnvironmentRepo != nil && s.SSHPortRangeEnd >= s.SSHPortRangeStart && s.SSHPortRangeStart != 0 {
+		busy, err := s.PortProbe.Busy(ctx, s.SSHPortRangeStart, s.SSHPortRangeEnd)
+		if err != nil {
+			s.Log.Warn("acpbridge: ssh port probe failed while reassigning", "environment_id", environmentID, "error", err)
+		}
+		env, err := s.EnvironmentRepo.FindEnvironmentByID(ctx, environmentID)
+		if err != nil {
+			s.Log.Warn("acpbridge: failed to read environment while reassigning its ssh port",
+				"environment_id", environmentID, "error", err)
+		} else if env.SSHPort != nil && busy[*env.SSHPort] {
+			if err := s.EnvironmentRepo.ReleaseSSHPort(ctx, environmentID); err != nil {
+				s.Log.Warn("acpbridge: failed to release conflicting ssh port",
+					"environment_id", environmentID, "ssh_port", *env.SSHPort, "error", err)
+			} else {
+				s.Log.Info("acpbridge: released an ssh port the host already holds, reassigning on retry",
+					"environment_id", environmentID, "ssh_port", *env.SSHPort)
+				released = true
+			}
+		}
+	}
+
+	return released
 }
 
 // ensureCLIHomeDirs creates the provider-CLI home directories on the
@@ -277,6 +369,9 @@ func (s *Server) buildPortMappings(ctx context.Context, environmentID uuid.UUID,
 		s.Log.Warn("acpbridge: buildPortMappings: failed to list port forwards", "environment_id", environmentID, "error", err)
 		return mappings
 	}
+	// Asked once for the whole set, not once per row: a fresh bind per row would
+	// re-ask the kernel about ports this same call is about to hand out.
+	exclude := s.portExcludes(ctx, s.PortForwardRangeStart, s.PortForwardRangeEnd)
 	for _, pf := range forwards {
 		if pf.HostPort == nil {
 			if s.PortForwardRangeStart == 0 || s.PortForwardRangeEnd < s.PortForwardRangeStart {
@@ -285,12 +380,15 @@ func (s *Server) buildPortMappings(ctx context.Context, environmentID uuid.UUID,
 				// Never assign a port, never publish this row.
 				continue
 			}
-			port, err := s.PortForwardRepo.AssignHostPort(ctx, pf.ID, s.PortForwardRangeStart, s.PortForwardRangeEnd)
+			port, err := s.PortForwardRepo.AssignHostPort(ctx, pf.ID, s.PortForwardRangeStart, s.PortForwardRangeEnd, exclude)
 			if err != nil {
 				s.Log.Warn("acpbridge: failed to assign port forward host port", "environment_id", environmentID, "port_forward_id", pf.ID, "error", err)
 				continue
 			}
 			pf.HostPort = &port
+			// Keep the freshly claimed number out of the next row's pick too —
+			// the probe's answer predates this call's own assignments.
+			exclude = append(exclude, port)
 		}
 		mappings = append(mappings, sandbox.PortMapping{ContainerPort: pf.ContainerPort, HostPort: *pf.HostPort})
 	}
@@ -364,7 +462,7 @@ func (s *Server) ExecuteCreateEnvironment(ctx context.Context, req createEnviron
 
 	sshPort := s.assignSSHPort(ctx, environmentID)
 
-	handle, err := s.SandboxMgr.CreateEnvironment(ctx, sandbox.EnvironmentConfig{
+	cfg := sandbox.EnvironmentConfig{
 		EnvironmentID:   req.EnvironmentID,
 		Image:           req.Image,
 		CPULimit:        req.CPULimit,
@@ -372,9 +470,22 @@ func (s *Server) ExecuteCreateEnvironment(ctx context.Context, req createEnviron
 		DiskLimitGB:     req.DiskLimitGB,
 		DockerEnabled:   req.DockerEnabled,
 		SecretKey:       req.SecretKey,
-		PortMappings:    s.buildPortMappings(ctx, environmentID, sshPort),
 		MCPDevSourceDir: s.MCPDevSourceDir,
-	})
+	}
+	cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+
+	handle, err := s.SandboxMgr.CreateEnvironment(ctx, cfg)
+	if err != nil && portcheck.IsPortAllocationError(err) &&
+		s.reassignConflictingHostPorts(ctx, environmentID) {
+		// A port the tables considered free was already taken on the host. Its
+		// row has been released above, so rebuild the set (which re-assigns
+		// around the now-known-busy ports) and give the create one more try.
+		s.Log.Warn("acpbridge: environment port collided with the host, reassigning and retrying create",
+			"environment_id", req.EnvironmentID, "error", err)
+		sshPort = s.assignSSHPort(ctx, environmentID)
+		cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+		handle, err = s.SandboxMgr.CreateEnvironment(ctx, cfg)
+	}
 	if err != nil {
 		s.Log.Error("acpbridge: failed to create environment", "environment_id", req.EnvironmentID, "error", err)
 		return nil, err
@@ -562,6 +673,24 @@ func (s *Server) StartEnvironmentByID(ctx context.Context, environmentID uuid.UU
 	cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
 
 	handle, err = s.SandboxMgr.StartEnvironment(ctx, backendRef, cfg)
+	if err != nil && portcheck.IsPortAllocationError(err) &&
+		s.reassignConflictingHostPorts(ctx, environmentID) {
+		// Same one-shot retry as ExecuteCreateEnvironment: the failed start
+		// already tore the old container down, so the ports it held show as
+		// free to the probe and get reassigned by the rebuild below.
+		s.Log.Warn("acpbridge: environment port collided with the host, reassigning and retrying start",
+			"environment_id", environmentID, "error", err)
+		if s.EnvironmentRepo != nil {
+			// Re-derive rather than reuse: a released ssh_port comes back
+			// reassigned here. 0 only ever means "no port", which is never an
+			// improvement on the one this call already had.
+			if p := s.assignSSHPort(ctx, environmentID); p != 0 {
+				sshPort = p
+			}
+		}
+		cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+		handle, err = s.SandboxMgr.StartEnvironment(ctx, backendRef, cfg)
+	}
 	if err != nil {
 		return nil, sshPort, "", err
 	}
@@ -1137,13 +1266,17 @@ func (s *Server) handlePortForwardsAssign(w http.ResponseWriter, r *http.Request
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	exclude := s.portExcludes(r.Context(), s.PortForwardRangeStart, s.PortForwardRangeEnd)
 	for _, pf := range forwards {
 		if pf.HostPort != nil {
 			continue
 		}
-		if _, err := s.PortForwardRepo.AssignHostPort(r.Context(), pf.ID, s.PortForwardRangeStart, s.PortForwardRangeEnd); err != nil {
+		port, err := s.PortForwardRepo.AssignHostPort(r.Context(), pf.ID, s.PortForwardRangeStart, s.PortForwardRangeEnd, exclude)
+		if err != nil {
 			s.Log.Warn("acpbridge: failed to assign port forward host port", "environment_id", id, "port_forward_id", pf.ID, "error", err)
+			continue
 		}
+		exclude = append(exclude, port)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{})
 }
@@ -1209,7 +1342,7 @@ func (s *Server) ExecuteRestartEnvironmentPorts(ctx context.Context, req restart
 
 	sshPort := s.assignSSHPort(ctx, environmentID)
 
-	handle, err := s.SandboxMgr.RestartEnvironmentPorts(ctx, req.BackendRef, req.VolumeRef, sandbox.EnvironmentConfig{
+	cfg := sandbox.EnvironmentConfig{
 		EnvironmentID:   req.EnvironmentID,
 		Image:           req.Image,
 		CPULimit:        req.CPULimit,
@@ -1217,9 +1350,25 @@ func (s *Server) ExecuteRestartEnvironmentPorts(ctx context.Context, req restart
 		DiskLimitGB:     req.DiskLimitGB,
 		DockerEnabled:   req.DockerEnabled,
 		SecretKey:       req.SecretKey,
-		PortMappings:    s.buildPortMappings(ctx, environmentID, sshPort),
 		MCPDevSourceDir: s.MCPDevSourceDir,
-	})
+	}
+	cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+
+	handle, err := s.SandboxMgr.RestartEnvironmentPorts(ctx, req.BackendRef, req.VolumeRef, cfg)
+	if err != nil && portcheck.IsPortAllocationError(err) &&
+		s.reassignConflictingHostPorts(ctx, environmentID) {
+		// Same one-shot retry as ExecuteCreateEnvironment. This is the path a
+		// user-added port forward takes, so it is also the one where a port a
+		// foreign process grabbed in the meantime would otherwise just look
+		// like a failed restart.
+		s.Log.Warn("acpbridge: environment port collided with the host, reassigning and retrying restart",
+			"environment_id", req.EnvironmentID, "error", err)
+		if p := s.assignSSHPort(ctx, environmentID); p != 0 {
+			sshPort = p
+		}
+		cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+		handle, err = s.SandboxMgr.RestartEnvironmentPorts(ctx, req.BackendRef, req.VolumeRef, cfg)
+	}
 	if err != nil {
 		s.Log.Error("acpbridge: failed to restart environment ports", "environment_id", req.EnvironmentID, "error", err)
 		return nil, err

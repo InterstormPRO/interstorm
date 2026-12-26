@@ -924,29 +924,37 @@ func (h *SiteHandler) SaveContentEntry(w http.ResponseWriter, r *http.Request) {
 }
 
 // EnsurePreview handles POST .../sites/:siteId/preview — brings the site's
-// astro dev server up inside its environment (and wires the click-to-edit
-// integration in), the first half of the CMS preview (slice J). The web
-// panel exposes the dev port through the environment's port forwarding.
-// It touches the workspace, so it sits on sites:write like the save.
+// astro dev server up inside its environment, wires the click-to-edit
+// integration in, and publishes the dev port so the answer carries the address
+// the panel embeds (slice J plus the port-forward/TLS plan). It touches the
+// workspace, so it sits on sites:write like the save.
 //
-// A workspace that arrives without dependencies is installing them, which is
-// progress rather than a failure: the answer is a ready:false the panel polls
-// again, not an error the panel gives up on.
+// Three of the answers are progress rather than failure and are carried as
+// flags, because the panel's job differs for each: `installing` means keep
+// polling, `pending_restart` means offer the restart button, and `ready` with
+// no `preview_url` means the deployment cannot expose this preview at all.
 func (h *SiteHandler) EnsurePreview(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	if err := h.svc.EnsurePreview(r.Context(), projectID, siteID); err != nil {
-		if errors.Is(err, sitedom.ErrPreviewInstalling) {
-			presenter.OK(w, r, map[string]any{"ready": false, "installing": true, "port": 4321})
-			return
-		}
+	state, err := h.svc.EnsurePreview(r.Context(), projectID, siteID)
+	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, map[string]any{"ready": true, "port": 4321})
+	body := map[string]any{"ready": state.Ready, "port": state.Port}
+	if state.Installing {
+		body["installing"] = true
+	}
+	if state.PendingRestart {
+		body["pending_restart"] = true
+	}
+	if state.PreviewURL != "" {
+		body["preview_url"] = state.PreviewURL
+	}
+	presenter.OK(w, r, body)
 }
 
 // ListSiteImages handles GET .../sites/:siteId/images — the site's image

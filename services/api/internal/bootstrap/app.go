@@ -282,6 +282,11 @@ func New(cfg *config.Config) (*App, error) {
 	skillPackageRepo := pgRepo.NewSkillPackageRepository(db)
 	skillPackageService := skillpkgsvc.New(skillPackageRepo)
 	agentService = agentService.WithSkillPackages(skillPackageRepo)
+	// One gateway admin client for the whole instance: the site publisher
+	// hot-reloads its server entries through it, and the studio's preview proxy
+	// publishes and retires its routes through the very same one — both are
+	// edits to the same public server.
+	caddyGateway := platformcaddy.New(cfg.Sites.CaddyAdminURL)
 	// environmentService calls agent-runner via the same AI_AGENT_URL/
 	// AI_AGENT_INTERNAL_KEY pair AgentHandler already uses for its fast
 	// calls (see environmentsvc.New's doc comment) — not a new config
@@ -292,7 +297,8 @@ func New(cfg *config.Config) (*App, error) {
 	// StartChatSession/StartGlobalChatSession's environment-attach flow.
 	environmentService := environmentsvc.New(environmentRepo, cfg.AIAgentURL, cfg.AIAgentInternalKey).
 		WithPublisher(publisher).
-		WithRedisClient(redisClient)
+		WithRedisClient(redisClient).
+		WithPreviewProxy(caddyGateway)
 	agentService = agentService.WithEnvironmentService(environmentService)
 	agentService = agentService.WithGrantsNotifier(iamNotifier)
 	// Every agent run started without an HTTP request of its own (task
@@ -1086,8 +1092,12 @@ func New(cfg *config.Config) (*App, error) {
 		// Interstorm hosting (slice F, variant A): 'interstorm'-hosted sites publish
 		// into the shared hosting volume and the gateway Caddy picks them
 		// up through its admin API. Empty BaseDomain keeps the feature off.
-		WithInterstormHosting(cfg.Sites.BaseDomain, cfg.Sites.HostingDir,
-			platformcaddy.New(cfg.Sites.CaddyAdminURL)).
+		WithInterstormHosting(cfg.Sites.BaseDomain, cfg.Sites.HostingDir, caddyGateway).
+		// The studio's live preview (port-forward/TLS plan): on an https
+		// instance the dev server is proxied through the same gateway behind a
+		// per-forward hostname, so the frame never mixes schemes; elsewhere the
+		// published host:port is the answer.
+		WithPreviewConfig(cfg.Server.PublicURL, cfg.PortForwardHost, cfg.SandboxNamespace).
 		WithPublicIP(cfg.Sites.PublicIP).
 		// SSH web-server wizard (slice F, variant B): fingerprints the
 		// web server on an ssh publish target, writes the domain's vhost

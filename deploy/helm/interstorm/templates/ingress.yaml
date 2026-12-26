@@ -1,4 +1,13 @@
 {{- if .Values.ingress.enabled }}
+{{- $host := required "ingress.host is required when ingress.enabled" .Values.ingress.host -}}
+{{/*
+One rule per hostname, all of them to the same gateway. ingress.host alone is
+not enough for sites and previews: those are subdomains of the sites base
+domain, served by Caddy's own host-matched routes, and an Ingress matches
+exactly one name per rule — so the wildcard belongs in ingress.extraHosts (and
+in the TLS secret's DNS names, which is the operator's certificate).
+*/}}
+{{- $hosts := uniq (prepend (default (list) .Values.ingress.extraHosts) $host) -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -17,18 +26,22 @@ spec:
   {{- if .Values.ingress.tls.enabled }}
   tls:
     - hosts:
-        - {{ required "ingress.host is required when ingress.enabled" .Values.ingress.host | quote }}
+        {{- range $name := $hosts }}
+        - {{ $name | quote }}
+        {{- end }}
       secretName: {{ .Values.ingress.tls.secretName | default (printf "%s-tls" (include "interstorm.fullname" .)) }}
   {{- end }}
   rules:
-    - host: {{ required "ingress.host is required when ingress.enabled" .Values.ingress.host | quote }}
+    {{- range $name := $hosts }}
+    - host: {{ $name | quote }}
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: {{ include "interstorm.fullname" . }}-gateway
+                name: {{ include "interstorm.fullname" $ }}-gateway
                 port:
-                  number: {{ .Values.gateway.service.port }}
+                  number: {{ $.Values.gateway.service.port }}
+    {{- end }}
 {{- end }}

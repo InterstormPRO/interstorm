@@ -37,6 +37,13 @@ spec:
             {{- end }}
             - containerPort: 8080
               name: internal
+            # Caddy's admin API (the `admin :2019` global option in the
+            # Caddyfile). Named so only templates/gateway/admin-service.yaml —
+            # a ClusterIP nothing outside the cluster reaches — can select it:
+            # the API service publishes sites and the studio's HTTPS preview
+            # through it, and it must never ride along on the public Service.
+            - containerPort: 2019
+              name: admin
           env:
             - name: PLUGINS_STORE
               value: {{ .Values.api.plugins.store | default "local" | quote }}
@@ -79,6 +86,15 @@ spec:
               subPath: skills
               readOnly: true
             {{- end }}
+            {{- if .Values.sitesHosting.enabled }}
+            # Published site dists, written by the api Pod (see values.yaml's
+            # sitesHosting) — the gateway only serves them. Same path as the API's
+            # INTERSTORM_SITES_HOSTING_DIR, because the site routes it pushes through
+            # the admin API carry absolute file_server roots.
+            - name: sites-hosting
+              mountPath: {{ include "interstorm.sitesHostingMountPath" . | quote }}
+              readOnly: true
+            {{- end }}
             - name: caddy-data
               mountPath: /data
           readinessProbe:
@@ -100,6 +116,10 @@ spec:
         {{- if ne (.Values.api.plugins.store | default "local") "s3" }}
         - name: plugins
           {{- include "interstorm.pluginsVolume" . | nindent 10 }}
+        {{- end }}
+        {{- if .Values.sitesHosting.enabled }}
+        - name: sites-hosting
+          {{- include "interstorm.sitesHostingVolume" . | nindent 10 }}
         {{- end }}
         # Caddy's own TLS certificate/state storage — see the Caddyfile's
         # SITE_ADDRESS doc comment. emptyDir is fine even for automatic

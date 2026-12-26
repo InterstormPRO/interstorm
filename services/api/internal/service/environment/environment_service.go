@@ -30,6 +30,7 @@ import (
 
 	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
 	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	caddyplatform "github.com/InterstormPRO/interstorm/services/api/internal/platform/caddy"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
 )
@@ -131,7 +132,53 @@ type Service struct {
 	// services/realtime — see publishStatusChanged.
 	publisher environmentPublisher
 	activity  activitysvc.Recorder
+	// previewProxy retires the gateway routes a deleted environment or port
+	// forward used to expose. Optional — see WithPreviewProxy.
+	previewProxy previewRouteRemover
 }
+
+// previewRouteRemover is the gateway half this service needs, and nothing more:
+// the studio's HTTPS preview is a route on the shared public server keyed by a
+// port forward's ID, so removing a forward has to remove its route too or the
+// gateway keeps proxying a hostname whose environment is gone. Satisfied by
+// *platform/caddy.Client.
+type previewRouteRemover interface {
+	RemovePreviewRoute(ctx context.Context, key string) error
+}
+
+// WithPreviewProxy wires the gateway admin client the port-forward cleanup
+// retires preview routes through. Optional: without it a deleted environment
+// leaves its preview hostname answering until the gateway's config is reloaded
+// for another reason — the forward's row is gone either way, so nothing can
+// ever reuse the route's key.
+func (s *Service) WithPreviewProxy(c previewRouteRemover) *Service {
+	s.previewProxy = c
+	return s
+}
+
+// dropPreviewRoutes best-effort retires the gateway routes this environment's
+// port forwards are exposed through. Called from DeleteEnvironment, where a
+// gateway that cannot be reached — or a repository read that fails — must never
+// turn into an environment that cannot be deleted.
+func (s *Service) dropPreviewRoutes(ctx context.Context, environmentID uuid.UUID) {
+	if s.previewProxy == nil {
+		return
+	}
+	forwards, _, _, err := s.repo.ListPortForwards(ctx, environmentID, nil, previewRouteCleanupLimit)
+	if err != nil {
+		return
+	}
+	for _, pf := range forwards {
+		_ = s.previewProxy.RemovePreviewRoute(ctx, caddyplatform.PreviewKey(pf.ID))
+	}
+}
+
+// previewRouteCleanupLimit bounds the sweep. One environment's port forwards fit
+// in a page a hundred times over — a person adds a handful by hand and the
+// studio exactly one — so no paging loop belongs here; a deployment that ever
+// passed this number would leave at most the surplus routes behind, and those
+// point at an environment that no longer exists.
+const previewRouteCleanupLimit = 200
 
 // environmentPublisher is the minimal messaging.Publisher surface this
 // service needs, narrowed to keep it mockable in tests without a real
@@ -957,6 +1004,12 @@ func (s *Service) DeleteEnvironment(ctx context.Context, projectID, environmentI
 			return fmt.Errorf("agent-runner: delete environment: %w", err)
 		}
 	}
+	// The gateway routes this environment's forwards were exposed through have
+	// to go with it: their hostnames are reachable from the internet, and once
+	// the container is gone they can only ever fail — or, worse, proxy to a
+	// recycled address. Collected before the soft-delete below, which is what
+	// hides the rows from a later lookup.
+	s.dropPreviewRoutes(ctx, env.ID)
 	if err := s.repo.SoftDeleteEnvironment(ctx, env.ID); err != nil {
 		return err
 	}
@@ -1445,6 +1498,13 @@ func (s *Service) DeletePortForward(ctx context.Context, projectID, environmentI
 
 	if err := s.repo.DeletePortForward(ctx, pf.ID); err != nil {
 		return err
+	}
+	// The row is the route's only owner, so retiring it goes with it — the
+	// preview hostname is public, and a route left behind would keep the
+	// gateway dialing a port nothing publishes any more. Keyed by this forward's
+	// ID, which no later row can collide with.
+	if s.previewProxy != nil {
+		_ = s.previewProxy.RemovePreviewRoute(ctx, caddyplatform.PreviewKey(pf.ID))
 	}
 	if err := s.repo.SetPortsPendingRestart(ctx, env.ID, true); err != nil {
 		return err

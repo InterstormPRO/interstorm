@@ -33,6 +33,7 @@ import (
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor"
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/handler"
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/portcheck"
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/ragclient"
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/registry"
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
@@ -145,6 +146,7 @@ func run(log *slog.Logger) error {
 		PortForwardRepo:       portForwardRepo,
 		PortForwardRangeStart: settings.PortForwardRangeStart,
 		PortForwardRangeEnd:   settings.PortForwardRangeEnd,
+		PortProbe:             newPortProbe(settings, sandboxBackend),
 		Backend:               settings.SandboxBackend,
 		MCPDevSourceDir:       settings.MCPDevSourceDir,
 		Log:                   log,
@@ -169,12 +171,12 @@ func run(log *slog.Logger) error {
 	// Interstorm PRO MCP server's wiring), so both paths reach services/api as the
 	// same agent identity.
 	chatLoop := chatloop.New(convRepo, chatloop.Options{
-		Encryptor:       encryptor,
-		AgentKeys:       agentKeys,
-		InterstormAPIURL:      settings.InterstormAPIURL,
-		InterstormGatewayURL:  settings.InterstormGatewayURL,
-		MCPDevSourceDir: settings.MCPDevSourceDir,
-		Memories:        memoryRepo,
+		Encryptor:            encryptor,
+		AgentKeys:            agentKeys,
+		InterstormAPIURL:     settings.InterstormAPIURL,
+		InterstormGatewayURL: settings.InterstormGatewayURL,
+		MCPDevSourceDir:      settings.MCPDevSourceDir,
+		Memories:             memoryRepo,
 		// Retrieval backs the 'auto' RAG mode: it asks services/api, acting
 		// with the agent's own key, for the passages the agent's bound
 		// knowledge bases hold for the turn.
@@ -307,6 +309,44 @@ func newSandboxBackend(settings config.Settings) (sandbox.FullBackend, error) {
 		return nil, fmt.Errorf("main: unknown SANDBOX_BACKEND %q", settings.SandboxBackend)
 	}
 }
+
+// newPortProbe builds the host-port probe acpbridge.Server consults before
+// assigning an environment's published port (see portcheck.Probe and
+// acpbridge.Server.PortProbe's own doc comments). Nil — "assign exactly as
+// before, excluding nothing" — is returned whenever it couldn't possibly help:
+// no range is configured on this deployment at all, or the sandbox backend
+// doesn't implement the lister the kubernetes probe needs.
+//
+// Docker uses a bind attempt because that's the only view of the host's
+// listeners that doesn't need extra privileges or a second socket call, and it
+// naturally follows the daemon's own release of a binding when a container is
+// removed. Kubernetes can't bind anything on behalf of the cluster, so it asks
+// the API server which NodePorts the namespace has already given out.
+func newPortProbe(settings config.Settings, backend sandbox.FullBackend) portcheck.Probe {
+	forwardsConfigured := settings.PortForwardRangeStart != 0 && settings.PortForwardRangeEnd >= settings.PortForwardRangeStart
+	sshConfigured := settings.SSHBastionPortRangeStart != 0 && settings.SSHBastionPortRangeEnd >= settings.SSHBastionPortRangeStart
+	if !forwardsConfigured && !sshConfigured {
+		return nil
+	}
+	switch settings.SandboxBackend {
+	case "kubernetes":
+		lister, ok := backend.(portcheck.NodePortLister)
+		if !ok {
+			return nil
+		}
+		return portcheck.NodePortProbe{Lister: lister}
+	case "docker":
+		return portcheck.HostBindProbe{}
+	default:
+		return nil
+	}
+}
+
+// Compile-time guard for the assertion above: the kubernetes Manager is the
+// lister, and a runtime type check alone would fail silently (no probe, so no
+// exclusions and a slower path to the same collisions) if the method ever
+// drifted from portcheck.NodePortLister.
+var _ portcheck.NodePortLister = (*k8ssandbox.Manager)(nil)
 
 // runHTTPServer serves internal/acpbridge.Server's routes until ctx is
 // done, then shuts down gracefully. Mirrors services/ai-agent's uvicorn

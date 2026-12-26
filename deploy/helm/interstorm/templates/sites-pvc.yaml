@@ -1,0 +1,28 @@
+{{- if and .Values.sitesHosting.enabled .Values.sitesHosting.persistence.enabled (not .Values.sitesHosting.existingClaim) }}
+{{/*
+Published site files, written by the api Pod and served by the gateway Pod —
+the same ReadWriteMany requirement documented on api.plugins.persistence and
+sitesHosting in values.yaml. Not creating this (persistence.enabled: false)
+leaves the two Pods on separate emptyDirs, which is why the mount comes as one
+unit with the feature: a site whose files the gateway cannot read is a 404.
+*/}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "interstorm.fullname" . }}-sites
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "interstorm.labels" . | nindent 4 }}
+spec:
+  accessModes: [{{ .Values.sitesHosting.persistence.accessMode | quote }}]
+  {{- $storageClassName := .Values.sitesHosting.persistence.storageClassName }}
+  {{- if and (not $storageClassName) .Values.nfsProvisioner.enabled }}
+  {{- $storageClassName = .Values.nfsProvisioner.storageClass.name }}
+  {{- end }}
+  {{- if $storageClassName }}
+  storageClassName: {{ $storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.sitesHosting.persistence.size }}
+{{- end }}

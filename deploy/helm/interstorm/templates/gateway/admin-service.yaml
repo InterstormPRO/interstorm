@@ -1,0 +1,24 @@
+{{/*
+Caddy's admin API, reachable inside the cluster only. The API service publishes
+and retires sites through it (the site servers and the studio's HTTPS preview
+routes), and it must be a Service of its own rather than another port on
+gateway/service.yaml: that one's type follows gateway.service.type, and a
+LoadBalancer or NodePort there would hand anyone on the internet the ability to
+rewrite the gateway's whole config. ClusterIP, nothing else points at it, and the
+Caddyfile deliberately binds it without publishing it on a public listener.
+*/}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "interstorm.fullname" . }}-gateway-admin
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "gateway") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "interstorm.selectorLabels" (dict "root" . "component" "gateway") | nindent 4 }}
+  ports:
+    - port: 2019
+      targetPort: admin
+      name: admin

@@ -424,6 +424,33 @@
         }
       }
     },
+    "sites": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "baseDomain": { "type": "string" },
+        "publicIP": { "type": "string" }
+      }
+    },
+    "sitesHosting": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "existingClaim": { "type": "string" },
+        "mountPath": { "type": "string", "pattern": "^/" },
+        "persistence": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "accessMode": { "type": "string" },
+            "storageClassName": { "type": "string" },
+            "size": { "type": "string" }
+          }
+        }
+      }
+    },
     "environments": {
       "type": "object",
       "additionalProperties": true,
@@ -440,6 +467,10 @@
         "className": { "type": "string" },
         "annotations": { "type": "object", "additionalProperties": true },
         "host": { "type": "string" },
+        "extraHosts": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
         "tls": {
           "type": "object",
           "additionalProperties": true,

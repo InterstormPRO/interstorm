@@ -26,9 +26,11 @@ import (
 // fakeCaddyAdmin records the server entries the service pushes to the
 // gateway — the test double for *caddyplatform.Client.
 type fakeCaddyAdmin struct {
-	upserts  []caddyplatform.SiteServer
-	removals []string
-	err      error
+	upserts     []caddyplatform.SiteServer
+	removals    []string
+	previews    []caddyplatform.PreviewRoute
+	previewsOut []string
+	err         error
 }
 
 func (f *fakeCaddyAdmin) UpsertSiteServer(_ context.Context, srv caddyplatform.SiteServer) error {
@@ -38,6 +40,16 @@ func (f *fakeCaddyAdmin) UpsertSiteServer(_ context.Context, srv caddyplatform.S
 
 func (f *fakeCaddyAdmin) RemoveSiteServer(_ context.Context, key string) error {
 	f.removals = append(f.removals, key)
+	return nil
+}
+
+func (f *fakeCaddyAdmin) UpsertPreviewRoute(_ context.Context, route caddyplatform.PreviewRoute) error {
+	f.previews = append(f.previews, route)
+	return f.err
+}
+
+func (f *fakeCaddyAdmin) RemovePreviewRoute(_ context.Context, key string) error {
+	f.previewsOut = append(f.previewsOut, key)
 	return nil
 }
 

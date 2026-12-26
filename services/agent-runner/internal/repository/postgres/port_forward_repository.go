@@ -92,7 +92,18 @@ func (r *PortForwardRepository) ListForEnvironment(ctx context.Context, environm
 // whole table, not partial like uq_environments_ssh_port, since this table
 // is hard-deleted so a removed row's port is never left behind to
 // reclaim).
-func (r *PortForwardRepository) AssignHostPort(ctx context.Context, id uuid.UUID, rangeStart, rangeEnd int) (int, error) {
+//
+// exclude carries the ports the host itself has already given away — another
+// process listening there, a container this deployment didn't create, a foreign
+// Kubernetes Service's NodePort (see internal/portcheck) — which the table
+// cannot see and which would otherwise be picked here and then fail the
+// container create. An empty exclude excludes nothing, which is what a
+// deployment with no probe (and every test) passes.
+func (r *PortForwardRepository) AssignHostPort(ctx context.Context, id uuid.UUID, rangeStart, rangeEnd int, exclude []int) (int, error) {
+	// pgx encodes a Go slice to int[] only in a fixed-width element type; nil
+	// would also travel as a SQL NULL and make `<> ALL(NULL)` unknown, which
+	// filters every candidate out rather than none.
+	ports := portArray(exclude)
 	for attempt := 0; ; attempt++ {
 		var port int
 		err := r.db.GetContext(ctx, &port, `
@@ -104,12 +115,13 @@ func (r *PortForwardRepository) AssignHostPort(ctx context.Context, id uuid.UUID
 					SELECT 1 FROM environment_port_forwards other
 					WHERE other.host_port = s.port
 				)
+				AND s.port <> ALL($4::int[])
 				ORDER BY s.port
 				LIMIT 1
 			)
 			WHERE id = $1 AND host_port IS NULL
 			RETURNING host_port
-		`, id, rangeStart, rangeEnd)
+		`, id, rangeStart, rangeEnd, ports)
 		if err == nil {
 			return port, nil
 		}
@@ -117,4 +129,20 @@ func (r *PortForwardRepository) AssignHostPort(ctx context.Context, id uuid.UUID
 			return 0, fmt.Errorf("postgres: assign host port for port forward %s: %w", id, err)
 		}
 	}
+}
+
+// ReleaseHostPort clears id's host_port so the next
+// PortForwardRepository.AssignHostPort call picks a fresh one. Used only by
+// internal/acpbridge's retry after a backend reported the port as already
+// allocated: without clearing the row, the re-assignment would see the same
+// occupied port still held by this deployment's own row and be a no-op.
+func (r *PortForwardRepository) ReleaseHostPort(ctx context.Context, id uuid.UUID) error {
+	if _, err := r.db.ExecContext(ctx, `
+		UPDATE environment_port_forwards
+		SET host_port = NULL
+		WHERE id = $1
+	`, id); err != nil {
+		return fmt.Errorf("postgres: release host port for port forward %s: %w", id, err)
+	}
+	return nil
 }

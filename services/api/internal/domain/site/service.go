@@ -282,11 +282,13 @@ type Service interface {
 	// cache (decision 4).
 	SaveContentEntry(ctx context.Context, projectID, siteID uuid.UUID, in SaveContentEntryInput) error
 	// EnsurePreview brings the site's astro dev server up inside its
-	// environment and wires the click-to-edit integration into the Astro
-	// config (growth-plan slice J — the CMS preview). The caller exposes the
-	// dev port through the environment's port forwarding; this only makes
-	// the server answer on 4321.
-	EnsurePreview(ctx context.Context, projectID, siteID uuid.UUID) error
+	// environment, wires the click-to-edit integration into the Astro config
+	// (growth-plan slice J — the CMS preview) and exposes the dev port to the
+	// browser, returning the address to embed (see PreviewState). The port
+	// forwarding and the restart that publishes it are this method's job, not
+	// the caller's: a preview that has to be assembled from three frontend
+	// round-trips is a preview that shows mixed content.
+	EnsurePreview(ctx context.Context, projectID, siteID uuid.UUID) (*PreviewState, error)
 	// ListSiteImages reports the site's image library (public/images and
 	// the details stored in .metadata.json beside it — growth-plan slice J).
 	ListSiteImages(ctx context.Context, projectID, siteID uuid.UUID) ([]SiteImage, error)
@@ -448,4 +450,35 @@ type SiteLeadRoutingInput struct {
 	ProjectID  *uuid.UUID
 	Tags       []string
 	AssigneeID *uuid.UUID
+}
+
+// PreviewState is the result of one EnsurePreview call: whether the site's dev
+// server answers, and the address the browser should embed.
+//
+// The three non-ready states are deliberately distinct rather than one boolean,
+// because each has a different remedy and the panel has to say which one it is
+// waiting for:
+//
+//   - Installing — the workspace is still npm-installing its dependencies. The
+//     install runs on in the background and the next poll finds the server
+//     startable, so the caller keeps polling.
+//   - PendingRestart — the environment's port forwards exist on paper but the
+//     running container does not publish them yet, and the restart that would
+//     fix it either failed or is still owed. Nothing is broken; the panel shows
+//     its Retry banner.
+//   - neither, and Ready is false — reported as an error, never as a state.
+//
+// PreviewURL is the address to embed. Empty means "no embeddable address for
+// this deployment": a plain-HTTP install whose dev port is reachable only by
+// host:port, or an HTTPS install with no gateway proxy wired. The panel then
+// reports the preview unavailable rather than loading http:// into an https://
+// page and letting the browser block it.
+type PreviewState struct {
+	Ready      bool
+	Port       int
+	Installing bool
+	// PendingRestart marks a preview that needs an environment restart before
+	// its port can be published (see above).
+	PendingRestart bool
+	PreviewURL     string
 }

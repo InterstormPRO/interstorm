@@ -2,12 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import {
-	addPortForward,
-	environmentConfigQueryOptions,
 	environmentQueryOptions,
 	getEnvironment,
-	listPortForwards,
-	portForwardUrl,
 	restartEnvironment,
 } from "@/lib/environment-api";
 import { notifyError } from "@/lib/notify";
@@ -16,23 +12,32 @@ import { ensureSitePreview } from "@/lib/site-api";
 // The site preview's bring-up, extracted from site-preview-panel.tsx so the
 // studio (and anything else that wants the dev server's URL) shares one
 // implementation. The astro dev server answers on 4321 inside the site's
-// environment; it is reached through the environment's port forwarding, which
-// means two waiting games: the forward's host_port is assigned by agent-runner
-// after the forward row exists, and a forward added to a RUNNING environment is
-// only published by Docker once the container is recreated
-// (Environment.ports_pending_restart). Both are polled here — the recreation
-// happens BEFORE the dev server is brought up, because it would kill it.
-const DEV_PORT = 4321;
+// environment, and reaching it takes a port forward whose host port is assigned
+// by agent-runner and only published once the container is recreated
+// (Environment.ports_pending_restart). All of that now runs server-side in
+// EnsurePreview — including the restart, which has to happen BEFORE the dev
+// server is brought up because it would kill it — and comes back as the address
+// the browser is allowed to embed. The panel cannot assemble a URL of its own
+// even if it wanted to: on an HTTPS installation a plain http://host:port frame
+// is blocked as mixed content, so the gateway-proxied hostname is the only
+// working answer.
+//
+// What is left here is the waiting: a workspace with no dependencies installs
+// them on the first call and keeps installing between calls, so `installing` is
+// retried rather than reported as a failure.
 
 /** How the last start attempt ended. */
 export type PreviewOutcome =
 	| { kind: "url"; url: string }
 	/** The pending restart could not be applied on its own. */
 	| { kind: "pending" }
-	/** No host/port to point an iframe at (port forwarding off). */
+	/** No embeddable address to point an iframe at (proxying off, or the dev server is still installing). */
 	| { kind: "unavailable" };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 1500));
+
+/** How long the installing loop waits: 12 × 1.5 s. */
+const INSTALL_ATTEMPTS = 12;
 
 export function useSitePreview({
 	projectId,
@@ -69,69 +74,24 @@ export function useSitePreview({
 
 	const startMutation = useMutation({
 		mutationFn: async (): Promise<PreviewOutcome> => {
-			// The deployment config is cached for the whole session (it can only
-			// change by redeploying) — revalidate once on start, so a
-			// port-forward host added since page load is not blamed on the
-			// preview.
-			await queryClient.invalidateQueries({
-				queryKey: ["environments", "config"],
-			});
-			const config = await queryClient.fetchQuery(
-				environmentConfigQueryOptions(),
-			);
-			const envId = environmentId ?? "";
-			const forwards = await listPortForwards(projectId, envId, {
-				pageSize: 100,
-			});
-			let forward = forwards.items.find((pf) => pf.container_port === DEV_PORT);
-			if (!forward) {
-				forward = await addPortForward(projectId, envId, {
-					label: "Site preview",
-					container_port: DEV_PORT,
-				});
-			}
-			let env = await getEnvironment(projectId, envId);
-			if (env.status === "running" && env.ports_pending_restart) {
-				// A failed restart falls back to the banner instead of erroring
-				// the whole start.
-				try {
-					env = await restartAndSettle();
-				} catch {
-					return { kind: "pending" };
-				}
-			}
-			// A starter can reach "ready" without node_modules — create-astro
-			// reports a failed install as a warning and exits 0 — and no dev
-			// server can run against an empty tree. The endpoint starts the
-			// install and says so; the same npm keeps running between calls, so
-			// waiting here is waiting for it rather than retrying a failure. An
-			// install that outlasts the wait is the failure state the banner
-			// offers a Retry for.
 			let state = await ensureSitePreview(projectId, siteId);
-			for (let attempt = 0; attempt < 12 && state.installing; attempt++) {
-				await settle();
-				state = await ensureSitePreview(projectId, siteId);
-			}
-			if (state.installing) return { kind: "unavailable" };
-			// host_port lands once agent-runner assigns it — poll the list until
-			// it does (the same wait the port-forward UI tolerates).
-			const forwardId = forward.id;
-			let latest = forward;
 			for (
 				let attempt = 0;
-				attempt < 20 && latest.host_port === null;
+				attempt < INSTALL_ATTEMPTS && state.installing;
 				attempt++
 			) {
 				await settle();
-				const fresh = await listPortForwards(projectId, envId, {
-					pageSize: 100,
-				});
-				const match = fresh.items.find((pf) => pf.id === forwardId);
-				if (match) latest = match;
+				state = await ensureSitePreview(projectId, siteId);
 			}
-			const host = config.port_forward_host;
-			if (latest.host_port === null || !host) return { kind: "unavailable" };
-			return { kind: "url", url: portForwardUrl(host, latest.host_port) };
+			// An install that outlasts the wait is the failure state the banner
+			// offers a Retry for; the server is still working, so nothing here
+			// counts as an error.
+			if (state.installing) return { kind: "unavailable" };
+			if (state.pending_restart) return { kind: "pending" };
+			if (state.ready && state.preview_url) {
+				return { kind: "url", url: state.preview_url };
+			}
+			return { kind: "unavailable" };
 		},
 		onSuccess: (outcome) => {
 			if (outcome.kind === "url") {
@@ -171,6 +131,9 @@ export function useSitePreview({
 		failed,
 		pendingApply,
 		start: startMutation.mutate,
+		// For a caller that needs the address to open something with (the pages
+		// panel appends the route to it) instead of only rendering the frame.
+		startForResult: startMutation.mutateAsync,
 		starting: startMutation.isPending,
 		applyPendingRestart: applyMutation.mutate,
 		applyingRestart: applyMutation.isPending,

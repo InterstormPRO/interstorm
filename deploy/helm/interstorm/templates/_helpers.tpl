@@ -307,3 +307,83 @@ persistentVolumeClaim:
 emptyDir: {}
 {{- end -}}
 {{- end -}}
+
+{{/*
+The address a browser is told to reach a forwarded environment port on
+(GET /environments/config echoes it, and the plain-HTTP site preview builds
+"http://<this>:<host port>" from it). Explicit value first, otherwise
+publicUrl's host with its port dropped: every consumer appends a port of its
+own, so keeping the NodePort in here would hand out an address no browser can
+open. Note this only ever names a manual port forward; the studio's site
+preview is proxied through the gateway and needs no host or port of its own.
+*/}}
+{{- define "interstorm.portForwardHost" -}}
+{{- if .Values.environments.portForwardHost -}}
+{{- .Values.environments.portForwardHost -}}
+{{- else if .Values.publicUrl -}}
+{{- first (splitList ":" (urlParse .Values.publicUrl).host) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The domain site subdomains ({slug}.<base>) and preview hosts
+(pv-<id>.<base>) are minted under. services/api derives the same value from
+PUBLIC_URL when this is empty (config.baseDomainFromPublicURL), so the fallback
+here only makes the rendered manifest say what will actually happen. A bare IP
+or a single-label host stays empty, matching that function's own rule: neither
+can carry subdomains, so both features stay off instead of publishing addresses
+that will not resolve.
+*/}}
+{{- define "interstorm.sitesBaseDomain" -}}
+{{- if .Values.sites.baseDomain -}}
+{{- .Values.sites.baseDomain -}}
+{{- else if .Values.publicUrl -}}
+{{- $host := (urlParse .Values.publicUrl).host -}}
+{{- $host = first (splitList ":" $host) -}}
+{{- $bare := "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$" -}}
+{{- $ipv4 := "^[0-9]+(\\.[0-9]+)+$" -}}
+{{- if and (regexMatch $bare (lower $host)) (not (regexMatch $ipv4 (lower $host))) -}}
+{{- lower $host -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The sites_hosting volume shared by api (writer) and gateway (reader) — see
+values.yaml's sitesHosting doc comment. One definition so the two Pods can
+never reference a different volume, which is the whole point of the feature:
+a published site the gateway cannot read is a 404 the operator cannot explain.
+existingClaim wins (the operator brought the volume); then the chart's own PVC;
+otherwise nothing is mounted at all, which is what sitesHosting.enabled: false
+means.
+*/}}
+{{- define "interstorm.sitesHostingClaimName" -}}
+{{- if .Values.sitesHosting.existingClaim -}}
+{{- .Values.sitesHosting.existingClaim -}}
+{{- else if .Values.sitesHosting.persistence.enabled -}}
+{{- include "interstorm.fullname" . }}-sites
+{{- end -}}
+{{- end -}}
+
+{{- define "interstorm.sitesHostingVolume" -}}
+{{- $claim := include "interstorm.sitesHostingClaimName" . -}}
+{{- if $claim -}}
+persistentVolumeClaim:
+  claimName: {{ $claim }}
+{{- else -}}
+emptyDir: {}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Where sites_hosting is mounted in both Pods. The api side passes the same value
+as INTERSTORM_SITES_HOSTING_DIR: an empty one is what turns site publishing off
+in the service (site.interstormHostingConfigured), so a disabled mount must not
+leave a default directory behind — otherwise publishing would report itself
+configured, write into the Pod's own filesystem and serve nothing.
+*/}}
+{{- define "interstorm.sitesHostingMountPath" -}}
+{{- if .Values.sitesHosting.enabled -}}
+{{- .Values.sitesHosting.mountPath | default "/var/www/sites" -}}
+{{- end -}}
+{{- end -}}

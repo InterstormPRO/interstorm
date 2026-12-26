@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/portcheck"
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
@@ -92,12 +93,24 @@ type Server struct {
 	// ports to and read back to build a full PortMappings set.
 	// PortForwardRangeStart/End is the same "both zero means never
 	// configured" convention as SSH's own range.
-	SSHKeyRepo            *postgres.SSHKeyRepository
-	SSHPortRangeStart     int
-	SSHPortRangeEnd       int
-	PortForwardRepo       *postgres.PortForwardRepository
+	SSHKeyRepo        *postgres.SSHKeyRepository
+	SSHPortRangeStart int
+	SSHPortRangeEnd   int
+	// PortForwardRepo is typed as the portForwardStore seam (three methods,
+	// see environment_handlers.go) rather than the concrete repository so the
+	// collision-reassignment path there has a testable surface; main.go still
+	// passes a *postgres.PortForwardRepository, which satisfies it.
+	PortForwardRepo       portForwardStore
 	PortForwardRangeStart int
 	PortForwardRangeEnd   int
+	// PortProbe reports the host ports already held by something outside the
+	// port-forward table, so AssignHostPort/AssignSSHPort can skip them instead
+	// of picking a number the host then refuses to publish (see
+	// internal/portcheck). nil — the default here, and in every test — means
+	// "nothing extra is known to be busy", which is exactly the old behaviour.
+	// main.go sets it to a bind probe on docker and a NodePort probe on
+	// kubernetes.
+	PortProbe portcheck.Probe
 	// Backend is settings.SandboxBackend ("docker" or "kubernetes") —
 	// echoed verbatim in ExecuteCreateEnvironment's response (its
 	// createEnvironmentResponse.Backend field). Not derivable from a

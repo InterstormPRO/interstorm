@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -856,12 +857,12 @@ func TestEnsureEnvironmentInfraEnv_RefreshesSameProviderLLMKeys(t *testing.T) {
 
 	cfg := sandbox.EnvironmentConfig{
 		Env: map[string]string{
-			"GOOSE_PROVIDER": "openai",
-			"GOOSE_MODEL":    "new-model",
-			"OPENAI_API_KEY": "sk-fresh",
-			"OPENAI_HOST":    "https://ollama.com",
-			"INTERSTORM_API_KEY":   "interstorm-key",
-			"GITHUB_TOKEN":   "gh-keep",
+			"GOOSE_PROVIDER":     "openai",
+			"GOOSE_MODEL":        "new-model",
+			"OPENAI_API_KEY":     "sk-fresh",
+			"OPENAI_HOST":        "https://ollama.com",
+			"INTERSTORM_API_KEY": "interstorm-key",
+			"GITHUB_TOKEN":       "gh-keep",
 		},
 		LLMKeyEnvVar: "OPENAI_API_KEY",
 	}
@@ -896,10 +897,10 @@ func TestEnsureEnvironmentInfraEnv_LeavesLLMKeysWhenProviderDiffers(t *testing.T
 
 	cfg := sandbox.EnvironmentConfig{
 		Env: map[string]string{
-			"GOOSE_PROVIDER":    "anthropic",
-			"GOOSE_MODEL":       "claude-sonnet-5",
-			"ANTHROPIC_API_KEY": "sk-ant",
-			"INTERSTORM_API_KEY":      "interstorm-key",
+			"GOOSE_PROVIDER":     "anthropic",
+			"GOOSE_MODEL":        "claude-sonnet-5",
+			"ANTHROPIC_API_KEY":  "sk-ant",
+			"INTERSTORM_API_KEY": "interstorm-key",
 		},
 		LLMKeyEnvVar: "ANTHROPIC_API_KEY",
 	}
@@ -909,11 +910,11 @@ func TestEnsureEnvironmentInfraEnv_LeavesLLMKeysWhenProviderDiffers(t *testing.T
 
 	got := envMapOf(t, m, name)
 	for k, want := range map[string]string{
-		"GOOSE_PROVIDER": "openai",
-		"GOOSE_MODEL":    "frozen-model",
-		"OPENAI_API_KEY": "sk-frozen",
-		"OPENAI_HOST":    "https://ollama.com",
-		"INTERSTORM_API_KEY":   "interstorm-key",
+		"GOOSE_PROVIDER":     "openai",
+		"GOOSE_MODEL":        "frozen-model",
+		"OPENAI_API_KEY":     "sk-frozen",
+		"OPENAI_HOST":        "https://ollama.com",
+		"INTERSTORM_API_KEY": "interstorm-key",
 	} {
 		if got[k] != want {
 			t.Errorf("deployment env[%q] = %q, want %q", k, got[k], want)
@@ -980,5 +981,94 @@ func TestInterstormInfraEnvKeys_IncludeConversationScopedKeys(t *testing.T) {
 		if !found {
 			t.Errorf("interstormInfraEnvKeys is missing %s", want)
 		}
+	}
+}
+
+// AllocatedNodePorts is what internal/portcheck's kubernetes probe reads: the
+// NodePorts this namespace has already handed out, so an assignment can step
+// over them instead of letting the API server refuse the pin. These tests pin
+// the three things that make that answer trustworthy rather than misleading.
+
+func managerWithServices(namespace string, services ...*corev1.Service) *Manager {
+	clientset := fake.NewClientset()
+	for _, svc := range services {
+		if _, err := clientset.CoreV1().Services(svc.Namespace).Create(context.Background(), svc, metav1.CreateOptions{}); err != nil {
+			panic(err)
+		}
+	}
+	return &Manager{clientset: clientset, namespace: namespace}
+}
+
+func serviceFixture(namespace, name string, nodePorts ...int32) *corev1.Service {
+	ports := make([]corev1.ServicePort, 0, len(nodePorts))
+	for i, np := range nodePorts {
+		ports = append(ports, corev1.ServicePort{
+			Name:     "p" + strconv.Itoa(i),
+			Port:     int32(8080 + i),
+			NodePort: np,
+		})
+	}
+	return &corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name},
+		Spec:       corev1.ServiceSpec{Type: corev1.ServiceTypeNodePort, Ports: ports},
+	}
+}
+
+func TestAllocatedNodePorts_CollectsEveryPinnedPort(t *testing.T) {
+	m := managerWithServices("interstorm",
+		serviceFixture("interstorm", "interstorm-env-a", 2301, 2302),
+		serviceFixture("interstorm", "interstorm-env-b", 2305),
+	)
+
+	got, err := m.AllocatedNodePorts(context.Background())
+	if err != nil {
+		t.Fatalf("AllocatedNodePorts error = %v", err)
+	}
+	if len(got) != 3 || !got[2301] || !got[2302] || !got[2305] {
+		t.Errorf("AllocatedNodePorts = %v, want {2301, 2302, 2305}", got)
+	}
+}
+
+func TestAllocatedNodePorts_IgnoresUnassignedPorts(t *testing.T) {
+	// A Service whose nodePort the cluster never filled in (0) claims nothing,
+	// so reporting it would shrink the pool for no reason.
+	m := managerWithServices("interstorm", serviceFixture("interstorm", "svc", 0))
+
+	got, err := m.AllocatedNodePorts(context.Background())
+	if err != nil {
+		t.Fatalf("AllocatedNodePorts error = %v", err)
+	}
+	if len(got) != 0 {
+		t.Errorf("AllocatedNodePorts = %v, want nothing for a service with no pinned NodePort", got)
+	}
+}
+
+func TestAllocatedNodePorts_ScopedToTheManagersNamespace(t *testing.T) {
+	m := managerWithServices("interstorm",
+		serviceFixture("interstorm", "mine", 2301),
+		serviceFixture("other-team", "theirs", 2302),
+	)
+
+	got, err := m.AllocatedNodePorts(context.Background())
+	if err != nil {
+		t.Fatalf("AllocatedNodePorts error = %v", err)
+	}
+	if !got[2301] {
+		t.Errorf("AllocatedNodePorts = %v, want this namespace's own 2301", got)
+	}
+	if got[2302] {
+		t.Errorf("AllocatedNodePorts = %v, want nothing from another namespace (the RBAC is namespaced)", got)
+	}
+}
+
+func TestAllocatedNodePorts_EmptyNamespaceIsNotAnError(t *testing.T) {
+	m := managerWithServices("interstorm")
+
+	got, err := m.AllocatedNodePorts(context.Background())
+	if err != nil {
+		t.Fatalf("AllocatedNodePorts with no services error = %v, want nil", err)
+	}
+	if len(got) != 0 {
+		t.Errorf("AllocatedNodePorts = %v, want an empty set", got)
 	}
 }

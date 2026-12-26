@@ -52,3 +52,34 @@ func TestIsUniqueViolation_FalseForNonPgError(t *testing.T) {
 		t.Error("isUniqueViolation(nil) = true, want false")
 	}
 }
+
+// portArray is the one place the port-pick queries touch a Go type pgx does not
+// map on its own, and its failure mode is invisible: pass SQL NULL instead of an
+// empty array and `s.port <> ALL(NULL)` is unknown for every candidate, so the
+// pick silently returns no port at all instead of the lowest free one. Hence the
+// nil-vs-empty distinction below is the point of these tests, not a detail.
+
+func TestPortArray_EmptyInputStaysAnEmptyArrayNotNull(t *testing.T) {
+	for _, in := range [][]int{nil, {}} {
+		got := portArray(in)
+		if got == nil {
+			t.Errorf("portArray(%v) = nil, want a non-nil empty slice so pgx sends '{}' rather than NULL", in)
+		}
+		if len(got) != 0 {
+			t.Errorf("portArray(%v) = %v, want no elements", in, got)
+		}
+	}
+}
+
+func TestPortArray_ConvertsEveryPortAndKeepsOrder(t *testing.T) {
+	got := portArray([]int{2300, 2301, 65535})
+	want := []int32{2300, 2301, 65535}
+	if len(got) != len(want) {
+		t.Fatalf("portArray = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("portArray()[%d] = %d, want %d", i, got[i], want[i])
+		}
+	}
+}

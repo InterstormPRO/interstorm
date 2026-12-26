@@ -443,6 +443,7 @@ func Load() (*Config, error) {
 		AIAgentInternalKey: aiAgentInternalKey,
 		SSHBastionHost:     env("SSH_BASTION_HOST", ""),
 		PortForwardHost:    env("PORT_FORWARD_HOST", ""),
+		SandboxNamespace:   strings.ToLower(strings.TrimSpace(env("INTERSTORM_SANDBOX_NAMESPACE", ""))),
 	}, nil
 }
 

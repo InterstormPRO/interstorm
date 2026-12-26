@@ -23,6 +23,71 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [Unreleased]
+
+### Added
+
+**The site preview opens over HTTPS.** On an HTTPS installation the studio built
+its preview URL from `PORT_FORWARD_HOST` and the forward's host port, so a TLS
+page tried to embed a plain-HTTP frame: the browser refused it and the preview
+went blank next to a header that said the site was ready. `POST
+/projects/{projectId}/sites/{siteId}/preview` now answers with the address itself
+(`preview_url`), and over HTTPS that address is `https://pv-<id>.<base domain>` —
+a host-matched route the API registers inside the gateway's public Caddy server,
+which puts it under automatic HTTPS exactly like a published site and stamps
+`X-Robots-Tag: noindex, nofollow`. Nothing new has to be opened on the firewall:
+the traffic arrives on the gateway's existing 443. `*.<base domain>` DNS and a
+wildcard certificate remain an operator prerequisite. Plain-HTTP installations keep
+the direct `http://<host>:<port>` link, and an HTTPS installation with no base
+domain gets no URL at all rather than one that would be blocked. Manual port
+forwards on an environment's Connect page are deliberately untouched — only the
+studio's own preview is proxied. See
+[docs/architecture/sites-studio.md](docs/architecture/sites-studio.md).
+
+- **Port-forward ranges are chosen, not guessed.** `install.sh` and `upgrade.sh`
+  now write `PORT_FORWARD_HOST`, `PORT_FORWARD_RANGE_START` and
+  `PORT_FORWARD_RANGE_END` themselves: the first free 100-port window from 2300
+  up, skipping ports that already have a listener on the host (including Docker's
+  published ports) and the SSH bastion range. A key that is present but empty in
+  an existing `.env` still means "off" and is left alone; explicit overrides are
+  used as given.
+- **Helm parity for site hosting.** New `sites` and `sitesHosting` values give
+  the chart the shared `sites_hosting` volume the API writes and the gateway
+  reads, its own ClusterIP Service for Caddy's admin API (so a public
+  `LoadBalancer` can never expose config writes), and the four `INTERSTORM_SITES_*`
+  variables the API needs. `ingress.extraHosts` routes the wildcard to the
+  gateway alongside the main host. Without the shared volume the API would
+  report hosting as configured and write into storage nobody could serve.
+- `internal/portcheck` asks the host which ports are taken before the database
+  hands one out: `net.Listen` per port on Docker, the sandbox namespace's
+  `NodePort` list on Kubernetes.
+
+### Changed
+
+- `AssignHostPort`/`AssignSSHPort` take an exclude list, and a create or restart
+  that fails with a port-allocated error releases the conflicting rows and
+  retries once with a freshly probed set, instead of failing the environment on a
+  port something else had already taken.
+- The studio's preview hook stopped assembling URLs from the environment's
+  config: it polls `POST .../preview` while dependencies install, and follows
+  what the server returns — including "restart pending", which keeps its Retry
+  banner.
+
+### Fixed
+
+- A site whose environment predated port forwarding left the preview broken with
+  no way out: its forward row carried no `host_port`, so nothing ever published
+  the dev-server port. The preview now adds the forward it needs and restarts the
+  environment to apply it before launching the dev server.
+- Site slugs starting with `pv-` are refused — that prefix belongs to preview
+  hosts, and a site owning one would have its route overwritten by a preview.
+- The gateway answers a preview's dev server as `localhost`. Vite, and so Astro,
+  refuses a `Host` it was not told about and replied `403 Blocked request` to the
+  `pv-` name, which exists only on the gateway, so the proxied preview would have
+  been a blank frame in production. The preview route rewrites the upstream `Host`
+  to `localhost`: content answers, a developer's own host guard stays in place, and
+  no `server.allowedHosts` has to be written into the site itself.
+
 ## [1.2.0] — 2026-12-25
 
 ### Added

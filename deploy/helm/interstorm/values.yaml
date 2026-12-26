@@ -681,7 +681,12 @@ agentRunner:
     enabled: true
     # A disjoint range from sshBastion.portRangeStart/End above so the
     # two can never collide — same --service-node-port-range constraint
-    # as that field's own doc comment.
+    # as that field's own doc comment. Nothing here has to be re-planned
+    # when a NodePort is already taken by something else in the cluster:
+    # agent-runner reads the namespace's Services before assigning and,
+    # if the API server refuses a port after the fact, releases the
+    # conflicting rows and reassigns them on the next attempt. Widening
+    # the range is only about how many forwards can exist at once.
     portRangeStart: 30300
     portRangeEnd: 30399
 
@@ -730,7 +735,62 @@ environments:
   # cluster's NodePort range on — e.g. a node's own public IP/DNS name, or
   # a TCP load balancer in front of your node pool if you have one.
   sshBastionHost: ""
+  # Empty (the default) derives the value from publicUrl's host — see
+  # interstorm.portForwardHost. It only ever shows up in a manual port
+  # forward's address on an environment's Connect page; the studio's own
+  # site preview does not need it, because that is served through the
+  # gateway below over HTTPS.
   portForwardHost: ""
+
+# ---------------------------------------------------------------------------
+# Sites (studio publishing + the HTTPS preview) — docs/architecture/
+# sites-studio.md. Both features are served by the gateway's Caddy: a published
+# site is a file_server route, a live preview a reverse_proxy route, and both
+# are pushed through the gateway's admin API (templates/gateway/
+# admin-service.yaml). Prerequisite for either: wildcard DNS for
+# "*.<base domain>" pointing at the ingress/gateway, and a wildcard TLS
+# certificate for it (see ingress.extraHosts below, and gateway.autoHttps for
+# the case where the gateway itself terminates TLS).
+# ---------------------------------------------------------------------------
+sites:
+  # Bare hostname site subdomains and preview hosts are minted under
+  # ({slug}.<base domain>, pv-<id>.<base domain>). Empty derives it from
+  # publicUrl's host, so a deployment at https://agent.example.com serves
+  # sites at {slug}.agent.example.com with nothing set here. A bare IP or a
+  # single-label host yields no domain, which keeps both features off rather
+  # than minting addresses that cannot resolve.
+  baseDomain: ""
+  # The instance's public address, shown by the connect-your-own-domain
+  # wizard as the value for its A/AAAA records. Purely informational; empty
+  # makes the wizard fall back to what the base domain resolves to.
+  publicIP: ""
+
+# Where published site files live: api writes them, the gateway serves them, so
+# the two Pods need the same volume — the same ReadWriteMany requirement
+# documented on api.plugins.persistence above. Disabling it turns site
+# publishing off entirely (the API is told there is no hosting directory, so it
+# reports the feature as unavailable instead of writing into a Pod-local path
+# nobody can serve).
+sitesHosting:
+  enabled: true
+  # Mount point inside both Pods. INTERSTORM_SITES_HOSTING_DIR is set to the
+  # same value on the api side, so changing it here is enough.
+  mountPath: /var/www/sites
+  # Bring your own volume (an existing RWX PVC, an S3-backed CSI mount, ...).
+  # Takes precedence over the persistence block below.
+  existingClaim: ""
+  persistence:
+    # False falls back to a per-Pod emptyDir, like api.plugins.persistence
+    # above — but for sites the consequence is harsher than it is for plugins:
+    # the api Pod's published files are simply not the ones the gateway Pod
+    # serves, so a site publishes without error and answers 404. Turn it off
+    # only with an existingClaim, or with sitesHosting.enabled: false (which
+    # reports publishing as unavailable instead).
+    enabled: true
+    accessMode: ReadWriteMany
+    storageClassName: ""
+    # One Astro site's dist is a few megabytes; this is room for hundreds.
+    size: 1Gi
 
 # ---------------------------------------------------------------------------
 # Ingress (optional) — TLS termination via an ingress controller +
@@ -744,6 +804,14 @@ ingress:
   annotations: {}
   # e.g. interstorm.example.com — required when ingress.enabled.
   host: ""
+  # Extra hostnames routed to the same gateway, each needing its own rule and
+  # its own name inside the TLS secret. Site and preview subdomains are served
+  # by the gateway's own Caddy, so an Ingress in front of it has to forward
+  # them too: add the wildcard (e.g. "*.interstorm.example.com") alongside a
+  # wildcard certificate, or published sites and the studio's HTTPS preview
+  # will never reach Caddy. Not covered by ingress.host, which matches exactly
+  # one name.
+  extraHosts: []
   tls:
     enabled: false
     # Defaults to "<release-name>-tls" when empty and tls.enabled — point

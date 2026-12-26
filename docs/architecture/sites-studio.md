@@ -227,8 +227,9 @@ that carry no markers.
 - A workspace that reached `ready` without `node_modules` — the preview installs
   them, see below.
 - A build killed by the preview's own restart — retried once, see below.
-- A preview frame that is blank because the forwarded address does not reach the
-  browser — `PORT_FORWARD_HOST` is the address *the browser* dials, see below.
+- A preview frame that is blank because its address does not reach the browser —
+  over HTTPS the preview rides the gateway and needs wildcard DNS, on plain HTTP
+  `PORT_FORWARD_HOST` is the address *the browser* dials, see below.
 
 ### The preview's restart and the build in flight
 
@@ -258,26 +259,58 @@ second build is attempted anyway, because an unreachable environment will report
 reason. `TestPublishRetryWaitsForTheEnvironmentToAnswer` pins the wait: the first build
 loses the container, the probe fails twice before it is served, and the pass still ships.
 
-### The forwarded address is the browser's, not the server's
+### The preview is served by the gateway, not by a forwarded port
 
-`PORT_FORWARD_HOST` reaches the studio through `GET /environments/config` and is
-concatenated with the forward's host port to become the iframe's `src`. It is
-therefore the address *the person looking at the preview* can dial, and a machine
-where the browser is not on the Docker host needs it set accordingly: with a
-containerised browser (the e2e suite) or a remote worker, `localhost` names the
-wrong network namespace and the frame answers `ERR_CONNECTION_REFUSED` — visibly,
-as a blank white preview next to a header that reports the site as published.
-Nothing in the request path notices, because the API never dials that address
-itself.
+`EnsurePreview` returns the address to open, and on an HTTPS installation that
+address is `https://pv-<id>.<base domain>`. The API registers a host-matched
+route inside the gateway's public server (`internal/platform/caddy/preview.go`,
+`UpsertPreviewRoute`) reverse-proxying it to the environment — `host.docker.internal:<host_port>`
+on Docker, `interstorm-env-<envID>.<namespace>.svc.cluster.local:4321` on
+Kubernetes — and Caddy's automatic HTTPS covers the new host the same way it
+covers a published site. The label comes from the port forward's own id, so it is
+unguessable, and the route stamps `X-Robots-Tag: noindex, nofollow` because a
+preview is not content. No separate authentication layer exists in v1: the port
+range stays closed to the internet, and the preview's protection is the hostname.
 
-The value has to be an address *both* audiences reach. On a Docker Desktop / WSL
-stand the published port answers on the Linux distro's own interface, so the
-distro address (`hostname -I`, e.g. `172.25.x.x`) works from the desktop browser
-and from a browser inside a container alike, while `localhost` works only for the
-first and `host.docker.internal` answers with something that is not the preview.
-Before running `tests/projects/sites-studio.spec.ts` against such a stand, set
-`PORT_FORWARD_HOST` to that address and recreate `api` — the suite opens the
-preview in an iframe, and a refused frame fails the inline-edit case.
+One part of that route is not cosmetic: the proxy presents `localhost` as the
+upstream `Host`. A dev server guards the origin it answers for — Vite, and therefore
+Astro, replies `403 Blocked request. This host … is not allowed` to a hostname it was
+never told about, and the `pv-` name exists only on the gateway. Rewriting the header
+keeps that guard intact for a developer's own machine and needs nothing from the
+site: no `server.allowedHosts` added to a config the owner edits, commits and
+publishes. Preview pages, assets and the HMR socket all ride the same host-relative
+route, so the rewrite costs nothing. The direct link of a plain-HTTP install needs no
+such change — a bare address in `Host` is allowed by the same guard.
+
+Because the traffic arrives on the gateway's existing 443, an HTTPS install needs
+nothing forwarded for previews and no `PORT_FORWARD_HOST` at all. What it does
+need is DNS: `*.<base domain>` must resolve to the gateway and the served
+certificate must cover the wildcard, or the frame resolves and fails the TLS
+handshake. Both are operator prerequisites, documented in
+[`deploy/README.md`](../../deploy/README.md) and the Helm chart's own README.
+
+Plain-HTTP installations have no TLS to mixed-content against, so the preview
+stays the direct `http://<PORT_FORWARD_HOST>:<host_port>` link, and
+`PORT_FORWARD_HOST` keeps its old meaning there: it is the address *the person
+looking at the preview* can dial, not the server's. A machine where the browser
+is not on the Docker host needs it set accordingly — with a containerised browser
+(the e2e suite) or a remote worker, `localhost` names the wrong network namespace
+and the frame answers `ERR_CONNECTION_REFUSED`, visibly as a blank white preview
+next to a header that reports the site as published. On a Docker Desktop / WSL
+stand the published port answers on the distro's own interface, so
+`hostname -I`'s address works from the desktop browser and from a browser inside
+a container alike, while `localhost` works only for the first and
+`host.docker.internal` answers with something that is not the preview. Before
+running `tests/projects/sites-studio.spec.ts` against such a stand, set
+`PORT_FORWARD_HOST` to that address and recreate `api`.
+
+An HTTPS install whose gateway proxy is not configured — no base domain (an IP or
+`localhost` `PUBLIC_URL`), or no admin client — deliberately returns *no* URL
+rather than the plain-HTTP `host:port`: a `http://` frame inside an `https://`
+page is refused by the browser, so the studio shows "preview unavailable" and the
+reason is visible instead of being a blank frame. Manual port forwards on the
+environment's Connect page are unchanged in every case; only the studio's own
+preview is proxied.
 
 ### Two ceilings the embedded scripts live under
 
@@ -366,6 +399,7 @@ most of it waiting on `astro build`.
 | Workspace git, publish queue | `services/api/internal/service/site/workspace_git.go`, `autopublish.go` |
 | Page inventory | `services/api/internal/service/site/pages.go`, `domain/site/pages.go` |
 | Kit + manifest, preview runtime | `services/api/internal/service/site/kit.go`, `content_scripts.go`, `preview.go` |
+| Preview/site gateway routes | `services/api/internal/platform/caddy/preview.go`, `sites.go` |
 | Routes and gates | `services/api/internal/transport/http/router/router.go` |
 | Studio UI | `apps/web/src/components/projects/sites/studio/`, `apps/web/src/routes/_authenticated/projects/$projectId/sites/` |
 | Migration | `services/api/migrations/000153_site_autopublish.sql` |

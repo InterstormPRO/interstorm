@@ -622,6 +622,13 @@ services:
       # serving the plugin folders below.
       PLUGINS_STORE: ${PLUGINS_STORE:-local}
       LIVEKIT_UPSTREAM: livekit:7880
+    # The studio's HTTPS preview is a route the API publishes through the admin
+    # API above: it reverse-proxies a site's dev server, which Docker publishes on
+    # a host port, so the gateway has to be able to name the host. Linux Docker
+    # Engine gives containers no host.docker.internal unless it is mapped here
+    # (Docker Desktop has it already); host-gateway is the address of the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       # Caddyfile must exist alongside this docker-compose.yml.
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro

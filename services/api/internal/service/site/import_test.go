@@ -442,6 +442,20 @@ func (g *gatedEnvs) AddFolder(ctx context.Context, projectID, envID uuid.UUID, i
 	return g.inner.AddFolder(ctx, projectID, envID, in)
 }
 
+// The port-forward methods are not gated either: the import pass never publishes
+// a port, and they only exist to satisfy siteEnvironmentAccess.
+func (g *gatedEnvs) ListPortForwards(ctx context.Context, projectID, envID uuid.UUID, cursorAfter *string, limit int) ([]*environmentdom.EnvironmentPortForward, bool, int64, error) {
+	return g.inner.ListPortForwards(ctx, projectID, envID, cursorAfter, limit)
+}
+
+func (g *gatedEnvs) AddPortForward(ctx context.Context, projectID, envID uuid.UUID, in environmentdom.AddPortForwardInput) (*environmentdom.EnvironmentPortForward, error) {
+	return g.inner.AddPortForward(ctx, projectID, envID, in)
+}
+
+func (g *gatedEnvs) RestartEnvironment(ctx context.Context, projectID, envID uuid.UUID) (*environmentdom.Environment, error) {
+	return g.inner.RestartEnvironment(ctx, projectID, envID)
+}
+
 func (g *gatedEnvs) ExecInEnvironment(ctx context.Context, projectID, envID uuid.UUID, cmd []string) (string, int, error) {
 	g.once.Do(func() { close(g.enter) })
 	select {

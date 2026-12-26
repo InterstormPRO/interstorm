@@ -37,11 +37,17 @@ import (
 	caddyplatform "github.com/InterstormPRO/interstorm/services/api/internal/platform/caddy"
 )
 
-// caddyAdminAPI is the gateway admin surface the hosting publisher uses —
-// satisfied by *caddyplatform.Client, faked in tests.
+// caddyAdminAPI is the gateway admin surface the hosting publisher and the
+// preview proxy use — satisfied by *caddyplatform.Client, faked in tests.
+//
+// The two halves share one client on purpose: a preview is proxied through the
+// same public server that serves the published sites, so a deployment that can
+// host a site already has everything the studio's HTTPS preview needs.
 type caddyAdminAPI interface {
 	UpsertSiteServer(ctx context.Context, srv caddyplatform.SiteServer) error
 	RemoveSiteServer(ctx context.Context, key string) error
+	UpsertPreviewRoute(ctx context.Context, route caddyplatform.PreviewRoute) error
+	RemovePreviewRoute(ctx context.Context, key string) error
 }
 
 // WithInterstormHosting wires the deployment's own site hosting: the base

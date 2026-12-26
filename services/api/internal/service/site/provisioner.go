@@ -60,6 +60,13 @@ type siteEnvironmentAccess interface {
 	// ErrFolderNotFound.
 	ListFolders(ctx context.Context, projectID, environmentID uuid.UUID, filter environmentdom.FolderFilter, cursorAfter *string, limit int) ([]*environmentdom.EnvironmentFolder, bool, int64, error)
 	AddFolder(ctx context.Context, projectID, environmentID uuid.UUID, in environmentdom.AddFolderInput) (*environmentdom.EnvironmentFolder, error)
+	// The preview's port-forward half: a dev server answering on 4321 inside
+	// the environment is unreachable until a forward row publishes that port
+	// and a restart applies it, so EnsurePreview owns both steps rather than
+	// leaving the browser to assemble a URL from three round-trips.
+	ListPortForwards(ctx context.Context, projectID, environmentID uuid.UUID, cursorAfter *string, limit int) ([]*environmentdom.EnvironmentPortForward, bool, int64, error)
+	AddPortForward(ctx context.Context, projectID, environmentID uuid.UUID, in environmentdom.AddPortForwardInput) (*environmentdom.EnvironmentPortForward, error)
+	RestartEnvironment(ctx context.Context, projectID, environmentID uuid.UUID) (*environmentdom.Environment, error)
 }
 
 // gitCredentialMinter is the provisioner's view of credential minting —

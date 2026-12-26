@@ -431,23 +431,35 @@ export const contentEntryQueryOptions = (
 
 // ── Preview (the CMS preview — growth-plan slice J) ───────────────────────────
 
-// ensureSitePreview brings the site's astro dev server up inside its
-// environment (and wires the click-to-edit integration into the Astro
-// config). The panel then exposes the dev port through the environment's
-// port forwarding — this call only makes the server answer on 4321. A
-// server that never comes up surfaces as PREVIEW_FAILED (502).
+// ensureSitePreview brings the whole preview up on the server: the port forward
+// (created and, when needed, applied by restarting the environment), the
+// dev-server script and the address the browser is allowed to embed. The panel
+// therefore only reads `preview_url` — it no longer assembles host:port itself.
+// A server that never comes up surfaces as PREVIEW_FAILED (502).
 //
 // `installing` is not a failure: the workspace had no dependencies, the call
 // started installing them and the dev server can only come up on the next one.
+// `pending_restart` is not one either: the port is assigned but the environment
+// has to be recreated before it answers, which is what the retry banner is for.
+// `preview_url` is absent when there is no embeddable address — an HTTPS install
+// whose preview cannot be proxied would only produce mixed content.
 export async function ensureSitePreview(
 	projectId: string,
 	siteId: string,
-): Promise<{ ready: boolean; port: number; installing?: boolean }> {
+): Promise<{
+	ready: boolean;
+	port: number;
+	installing?: boolean;
+	pending_restart?: boolean;
+	preview_url?: string;
+}> {
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<{
 			ready: boolean;
 			port: number;
 			installing?: boolean;
+			pending_restart?: boolean;
+			preview_url?: string;
 		}>
 	>(`/projects/${projectId}/sites/${siteId}/preview`);
 	return data.data;

@@ -35,6 +35,19 @@ func Open(dsn string) (*sqlx.DB, error) {
 // else is wrong, not just an unlucky collision.
 const maxPortAssignRetries = 5
 
+// portArray converts an exclude list into the shape pgx encodes as a Postgres
+// int[] ($n::int[]) — []int32, because pgx maps fixed-width Go integer slices
+// and not []int. An empty or nil input becomes an empty array rather than a nil
+// parameter: `x <> ALL(NULL)` evaluates to NULL, which would filter every
+// candidate out of the port pick instead of excluding nothing.
+func portArray(ports []int) []int32 {
+	out := make([]int32, 0, len(ports))
+	for _, p := range ports {
+		out = append(out, int32(p))
+	}
+	return out
+}
+
 // isUniqueViolation reports whether err is a Postgres unique-constraint
 // violation (SQLSTATE 23505) — used by EnvironmentRepository.AssignSSHPort
 // and PortForwardRepository.AssignHostPort to tell "another concurrent

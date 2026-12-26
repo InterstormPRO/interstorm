@@ -146,9 +146,11 @@ spec:
             # consumer: this service uses it to tell an environment-attached
             # conversation's agent the real `host:port` address each of its
             # port forwards is reachable at, not just to echo it back to the
-            # web app's Connect page.
+            # web app's Connect page. Both read the derived value, so a
+            # deployment with only publicUrl set never shows two different
+            # hosts for the same forward.
             - name: PORT_FORWARD_HOST
-              value: {{ .Values.environments.portForwardHost | quote }}
+              value: {{ include "interstorm.portForwardHost" . | quote }}
             {{- end }}
           {{- if ne .Values.agentRunner.sandbox.backend "kubernetes" }}
           volumeMounts:

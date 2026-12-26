@@ -484,7 +484,8 @@ func (r *EnvironmentRepository) TryLockEnvironmentForStart(ctx context.Context, 
 // StatusRunning environment with no published SSH port at all, self-healed
 // only if something later happened to call AssignSSHPort again (a
 // restart-ports action), never surfaced to the user in the meantime.
-func (r *EnvironmentRepository) AssignSSHPort(ctx context.Context, id uuid.UUID, rangeStart, rangeEnd int) (int, error) {
+func (r *EnvironmentRepository) AssignSSHPort(ctx context.Context, id uuid.UUID, rangeStart, rangeEnd int, exclude []int) (int, error) {
+	ports := portArray(exclude)
 	for attempt := 0; ; attempt++ {
 		var port int
 		err := r.db.GetContext(ctx, &port, `
@@ -496,13 +497,14 @@ func (r *EnvironmentRepository) AssignSSHPort(ctx context.Context, id uuid.UUID,
 					SELECT 1 FROM environments other
 					WHERE other.ssh_port = s.port AND other.deleted_at IS NULL
 				)
+				AND s.port <> ALL($4::int[])
 				ORDER BY s.port
 				LIMIT 1
 			),
 			updated_at = now()
 			WHERE id = $1 AND ssh_port IS NULL
 			RETURNING ssh_port
-		`, id, rangeStart, rangeEnd)
+		`, id, rangeStart, rangeEnd, ports)
 		if err == nil {
 			return port, nil
 		}
@@ -510,4 +512,21 @@ func (r *EnvironmentRepository) AssignSSHPort(ctx context.Context, id uuid.UUID,
 			return 0, fmt.Errorf("postgres: assign ssh port for environment %s: %w", id, err)
 		}
 	}
+}
+
+// ReleaseSSHPort clears id's ssh_port so the next AssignSSHPort picks a fresh
+// one — the environments-row counterpart of
+// PortForwardRepository.ReleaseHostPort, used only by internal/acpbridge's
+// retry after a backend reported the port as already allocated. The published
+// binding is gone by then (the backend call that failed had already stopped or
+// recreated the container), so nothing is left holding the released number.
+func (r *EnvironmentRepository) ReleaseSSHPort(ctx context.Context, id uuid.UUID) error {
+	if _, err := r.db.ExecContext(ctx, `
+		UPDATE environments
+		SET ssh_port = NULL, updated_at = now()
+		WHERE id = $1
+	`, id); err != nil {
+		return fmt.Errorf("postgres: release ssh port for environment %s: %w", id, err)
+	}
+	return nil
 }

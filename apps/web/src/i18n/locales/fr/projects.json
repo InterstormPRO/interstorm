@@ -1698,6 +1698,9 @@
 				"cancel": "Annuler",
 				"cropInvalid": "Le recadrage doit tenir dans l'image.",
 				"generateAction": "Générer",
+				"pageLabel": "Page",
+				"pageAll": "Toutes les pages",
+				"emptyPage": "Aucune image dans le dossier « {{page}} » — téléversez la première.",
 				"generate": {
 					"title": "Générer une image",
 					"description": "L’image est produite par le fournisseur d’images de l’instance puis rangée dans la bibliothèque du site.",
@@ -1713,6 +1716,17 @@
 					"nameInvalid": "Ce nom de fichier ne convient pas : un simple nom d’image comme hero.png (lettres, chiffres, tirets, tirets bas).",
 					"failed": "Impossible de générer l’image. Réessayez ou reformulez l’instruction."
 				}
+			},
+			"picker": {
+				"title": "Choisir une image",
+				"action": "Choisir",
+				"description": "Les images de cette page sont dans public/images/pages/{{page}}/ ; téléverser et générer y déposent la nouvelle.",
+				"descriptionAll": "Toutes les images de la bibliothèque du site. Téléverser et générer déposent à sa racine.",
+				"upload": "Téléverser",
+				"showAll": "Toutes les images du site",
+				"showPage": "Cette page seulement",
+				"empty": "Rien ici pour l'instant — téléversez une image.",
+				"cancel": "Annuler"
 			},
 			"ai": {
 				"title": "Modifier avec l’IA",

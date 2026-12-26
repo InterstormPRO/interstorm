@@ -1696,6 +1696,9 @@
 				"cancel": "Cancel",
 				"cropInvalid": "The crop must fit inside the image.",
 				"generateAction": "Generate",
+				"pageLabel": "Page",
+				"pageAll": "All pages",
+				"emptyPage": "No pictures in the “{{page}}” folder yet — upload the first one.",
 				"generate": {
 					"title": "Generate an image",
 					"description": "The picture is drawn by the instance's image provider and saved into this site's image library.",
@@ -1711,6 +1714,17 @@
 					"nameInvalid": "That file name won't work — a bare image name like hero.png (letters, digits, dashes, underscores).",
 					"failed": "The image couldn't be generated. Try again, or rephrase the prompt."
 				}
+			},
+			"picker": {
+				"title": "Choose an image",
+				"action": "Choose",
+				"description": "This page's pictures live in public/images/pages/{{page}}/; uploading and generating file a new picture there.",
+				"descriptionAll": "Every picture in the site's library. Uploading and generating file its root.",
+				"upload": "Upload",
+				"showAll": "All pictures of the site",
+				"showPage": "Only this page",
+				"empty": "Nothing here yet — upload a picture.",
+				"cancel": "Cancel"
 			},
 			"ai": {
 				"title": "Edit with AI",

@@ -124,7 +124,8 @@ var (
 // Image library errors (slice J — the site's public/images library)
 var (
 	// ErrSiteImageInvalid rejects an upload or a name the library refuses:
-	// a non-image extension, an unsafe filename (traversal, separators).
+	// a non-image extension, an unsafe filename (traversal, separators) —
+	// and an unsafe page folder name, which is the same kind of mistake.
 	ErrSiteImageInvalid = errors.New("site image name or content is invalid")
 	// ErrSiteImageTooLarge caps one uploaded image (the check runs before
 	// the bytes travel into the environment).

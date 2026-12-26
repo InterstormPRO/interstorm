@@ -288,20 +288,24 @@ func ContentCollectionFromEntity(c sitedom.ContentCollection) ContentCollectionR
 
 // UploadSiteImageRequest is the body for POST .../sites/:siteId/images: the
 // filename (bare, whitelisted extension) and the file content as base64 —
-// the service chunks it into the site's environment.
+// the service chunks it into the site's environment. page names the library
+// folder the file lands in (public/images/pages/<page>); empty is the root.
 type UploadSiteImageRequest struct {
 	Name       string `json:"name" binding:"required"`
 	ContentB64 string `json:"content_base64" binding:"required"`
+	Page       string `json:"page"`
 }
 
 // GenerateSiteImageRequest is the body for POST
 // .../sites/:siteId/images/generate (slice K): the prompt plus an optional
 // exact library filename and WxH size — the provider default applies when
-// the size is empty.
+// the size is empty — and the optional page whose folder receives the
+// picture.
 type GenerateSiteImageRequest struct {
 	Prompt string `json:"prompt" binding:"required"`
 	Name   string `json:"name"`
 	Size   string `json:"size"`
+	Page   string `json:"page"`
 }
 
 // CommitSiteWorkspaceRequest is the body for POST

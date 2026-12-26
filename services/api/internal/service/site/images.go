@@ -7,6 +7,12 @@ package sitesvc
 // request into a staging file (see env_files.go), which images-write.mjs decodes,
 // and every mutation auto-commits when the site has a Git repository linked, like
 // the CMS save (decision 4).
+//
+// The library is two-tiered: public/images is the site-wide shelf a picture used
+// to have only one home on, and public/images/pages/<slug>/ is one page's shelf,
+// with its own .metadata.json. A page's editor lists and writes its own folder;
+// an empty page means the root, so every file that predates the split keeps
+// working untouched.
 
 import (
 	"context"
@@ -14,6 +20,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -26,8 +33,11 @@ import (
 )
 
 const (
-	// siteImagesDir is the library directory, project-relative.
+	// siteImagesDir is the library's root directory, project-relative.
 	siteImagesDir = "public/images"
+	// siteImagesPagesDir is the parent of the per-page folders: a page's
+	// pictures live in siteImagesPagesDir + "/" + <slug>.
+	siteImagesPagesDir = siteImagesDir + "/pages"
 	// siteImageStagingName is the staging file's name inside the environment and
 	// siteImageStaging its full path: the tar upload lands the first, and
 	// images-write.mjs decodes the second.
@@ -35,6 +45,9 @@ const (
 	siteImageStaging     = envScratchDir + "/" + siteImageStagingName
 	// siteImageMaxBytes caps one uploaded image (astroadmin's 10MB).
 	siteImageMaxBytes = 10 * 1024 * 1024
+	// siteImagePageMaxLen caps a page folder's name — a route's slug is short,
+	// and a cap is what keeps a client-supplied name out of a path.
+	siteImagePageMaxLen = 80
 )
 
 // siteImageExts is the upload whitelist (astroadmin's IMAGE_EXTENSIONS).
@@ -64,6 +77,79 @@ func validateSiteImageName(name string) error {
 	return nil
 }
 
+// siteImagePagePattern is a page folder's name: lowercase letters, digits and
+// dashes, opening with an alphanumeric, no longer than the cap above. That is the
+// shape a route's slug has once it is mapped, and the reason a client-supplied
+// page can be joined into a path without ever leaving the library.
+var siteImagePagePattern = regexp.MustCompile(fmt.Sprintf(`^[a-z0-9][a-z0-9-]{0,%d}$`, siteImagePageMaxLen-1))
+
+// validateSiteImagePage accepts the library's root (the empty page, which every
+// pre-split file lives in) or one page folder name.
+func validateSiteImagePage(page string) error {
+	if page == "" || siteImagePagePattern.MatchString(page) {
+		return nil
+	}
+	return sitedom.ErrSiteImageInvalid
+}
+
+// normalizeSiteImagePage turns what a client sent into a folder name. A route is
+// mapped to its slug the way the studio names pages: `/` and `""` are the home
+// page's folder when a write asks for it and the library root when a read asks
+// for everything (see ListSiteImages), slashes become dashes, and the whole
+// thing is lowercased. Anything the slug rules refuse is an invalid page — the
+// same mistake as an unsafe filename, so the same error answers it.
+func normalizeSiteImagePage(raw string) (string, error) {
+	page := strings.ToLower(strings.Trim(strings.TrimSpace(raw), "/"))
+	if page == "" {
+		return "", nil
+	}
+	page = strings.ReplaceAll(page, "/", "-")
+	if !siteImagePagePattern.MatchString(page) {
+		return "", sitedom.ErrSiteImageInvalid
+	}
+	return page, nil
+}
+
+// siteImagePageFromRoute is the mapping the studio and the import pass use: a
+// route always names a folder, so `/` is `home`. A route the slug rules cannot
+// express yields the empty page — the library's root, which is where a picture
+// the studio cannot file away belongs.
+func siteImagePageFromRoute(route string) string {
+	slug := strings.ToLower(strings.Trim(strings.TrimSpace(route), "/"))
+	if slug == "" {
+		return "home"
+	}
+	slug = strings.ReplaceAll(slug, "/", "-")
+	if !siteImagePagePattern.MatchString(slug) {
+		return ""
+	}
+	return slug
+}
+
+// siteImageDir is the project-relative folder one page's pictures live in.
+func siteImageDir(page string) string {
+	if page == "" {
+		return siteImagesDir
+	}
+	return siteImagesPagesDir + "/" + page
+}
+
+// siteImageURL is the site URL of one library file. Astro serves public/images at
+// /images, so the folder a picture sits in is the folder its URL carries.
+func siteImageURL(page, name string) string {
+	if page == "" {
+		return "/images/" + name
+	}
+	return "/images/pages/" + page + "/" + name
+}
+
+// siteImageCommitMessage is the auto-commit subject one library file earns: the
+// path, not just the filename, because two pages can own pictures of the same
+// name and the history should say which one moved.
+func siteImageCommitMessage(page, name string) string {
+	return "content: update " + siteImageDir(page) + "/" + name
+}
+
 // siteImagesCacheTTL is how long a cached library listing answers a read without
 // touching the environment. The listing is a directory walk run inside the site's
 // container, which is seconds of latency for an answer that changes only when
@@ -73,20 +159,30 @@ func validateSiteImageName(name string) error {
 // worth of thumbnail requests.
 const siteImagesCacheTTL = 60 * time.Second
 
-// ListSiteImages reports the library: the files of public/images with their
-// size and the details stored in .metadata.json.
+// ListSiteImages reports the library: the files of public/images and of every
+// page folder under public/images/pages, each with its size and the details
+// stored in the .metadata.json beside it.
+//
+// The page argument selects, it does not re-walk: an empty page answers with the
+// whole library, any other answers with that page's folder alone. One walk costs
+// the same either way, so the cache always holds everything and a page's view is
+// a filter over it (filterSiteImages).
 //
 // The cache serves it whenever it can: a young listing is the answer without an
 // environment round trip, and an older one is still served immediately while the
 // re-list runs behind the response (refreshSiteImagesAsync). Only a library that
 // was never listed — or one a mutation just dropped — waits for its walk.
-func (s *Service) ListSiteImages(ctx context.Context, projectID, siteID uuid.UUID) ([]sitedom.SiteImage, error) {
+func (s *Service) ListSiteImages(ctx context.Context, projectID, siteID uuid.UUID, page string) ([]sitedom.SiteImage, error) {
+	page, err := normalizeSiteImagePage(page)
+	if err != nil {
+		return nil, err
+	}
 	cached, err := s.repo.GetSiteImagesCache(ctx, siteID)
 	if err == nil {
 		if s.now().Sub(cached.DumpedAt) > siteImagesCacheTTL {
 			s.refreshSiteImagesAsync(ctx, projectID, siteID)
 		}
-		return cached.Images, nil
+		return filterSiteImages(cached.Images, page), nil
 	}
 	if !errors.Is(err, sitedom.ErrSiteImagesCacheMissing) {
 		return nil, err
@@ -99,7 +195,22 @@ func (s *Service) ListSiteImages(ctx context.Context, projectID, siteID uuid.UUI
 	// hand, and failing to remember it costs the next reader an exec, not this one
 	// their answer.
 	_ = s.repo.PutSiteImagesCache(ctx, siteID, &sitedom.SiteImagesDump{Images: images, DumpedAt: s.now()})
-	return images, nil
+	return filterSiteImages(images, page), nil
+}
+
+// filterSiteImages narrows a whole-library dump to one page's folder. The empty
+// page asks for everything, which is the dump as it stands.
+func filterSiteImages(images []sitedom.SiteImage, page string) []sitedom.SiteImage {
+	if page == "" {
+		return images
+	}
+	out := make([]sitedom.SiteImage, 0, len(images))
+	for _, image := range images {
+		if image.Page == page {
+			out = append(out, image)
+		}
+	}
+	return out
 }
 
 // refreshSiteImagesAsync re-lists the library from a goroutine and caches what it
@@ -122,6 +233,8 @@ func (s *Service) refreshSiteImagesAsync(ctx context.Context, projectID, siteID 
 }
 
 // listSiteImages is the uncached walk: images-list.mjs inside the environment.
+// It always lists the whole library — the root and every page folder — because
+// that is what the cache holds and what a page's view filters.
 func (s *Service) listSiteImages(ctx context.Context, projectID, siteID uuid.UUID) ([]sitedom.SiteImage, error) {
 	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
 	if err != nil {
@@ -155,9 +268,13 @@ func (s *Service) invalidateSiteImages(ctx context.Context, siteID uuid.UUID) {
 // UploadSiteImage lands one uploaded file into the library: the base64
 // content travels into the environment as a single staging-file upload, then
 // images-write.mjs decodes and writes it — and the upload auto-commits like the
-// CMS save.
+// CMS save. The input's page picks the folder: empty is the library's root.
 func (s *Service) UploadSiteImage(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.UploadSiteImageInput) (*sitedom.SiteImage, error) {
 	if err := validateSiteImageName(in.Name); err != nil {
+		return nil, err
+	}
+	page, err := normalizeSiteImagePage(in.Page)
+	if err != nil {
 		return nil, err
 	}
 	if in.ContentLen > siteImageMaxBytes {
@@ -178,7 +295,7 @@ func (s *Service) UploadSiteImage(ctx context.Context, projectID, siteID uuid.UU
 		return nil, err
 	}
 
-	image, err := s.stageAndWriteImage(ctx, site, env, dir, in.Name, raw)
+	image, err := s.stageAndWriteImage(ctx, site, env, dir, in.Name, page, raw)
 	if err != nil {
 		return nil, err
 	}
@@ -188,14 +305,15 @@ func (s *Service) UploadSiteImage(ctx context.Context, projectID, siteID uuid.UU
 
 // stageAndWriteImage is the shared write half of the image library: the raw
 // bytes travel into the environment as one staging-file upload, images-write.mjs
-// decodes them into public/images, and the write auto-commits when the site has a
-// Git repository linked — the same path for a manual upload and an AI generation.
-func (s *Service) stageAndWriteImage(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, name string, raw []byte) (*sitedom.SiteImage, error) {
-	image, err := s.writeImage(ctx, site, env, dir, name, raw)
+// decodes them into the page's folder (the library's root when there is no page),
+// and the write auto-commits when the site has a Git repository linked — the same
+// path for a manual upload and an AI generation.
+func (s *Service) stageAndWriteImage(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, name, page string, raw []byte) (*sitedom.SiteImage, error) {
+	image, err := s.writeImage(ctx, site, env, dir, name, page, raw)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
+	if _, err := s.autoCommitContent(ctx, site, env, dir, siteImageCommitMessage(page, name)); err != nil {
 		return nil, err
 	}
 	return image, nil
@@ -205,7 +323,7 @@ func (s *Service) stageAndWriteImage(ctx context.Context, site *sitedom.Site, en
 // (slice L) lands a dozen pictures per page and commits once at the end, so
 // the repository history says "imported this site" instead of one commit per
 // file.
-func (s *Service) writeImage(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, name string, raw []byte) (*sitedom.SiteImage, error) {
+func (s *Service) writeImage(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, name, page string, raw []byte) (*sitedom.SiteImage, error) {
 	// The whole picture lands in one request: the staging file the script decodes is
 	// uploaded as a tar member rather than appended 64KB of argv at a time.
 	b64 := base64.StdEncoding.EncodeToString(raw)
@@ -213,7 +331,7 @@ func (s *Service) writeImage(ctx context.Context, site *sitedom.Site, env *envir
 		return nil, err
 	}
 
-	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-write.mjs", name)
+	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-write.mjs", name, page)
 	if err != nil {
 		return nil, err
 	}
@@ -232,14 +350,19 @@ func (s *Service) writeImage(ctx context.Context, site *sitedom.Site, env *envir
 	// This is the one funnel every picture goes through — upload, AI generation and
 	// the import pass — so invalidating here covers all three.
 	s.invalidateSiteImages(ctx, site.ID)
-	return &sitedom.SiteImage{Name: written.Name, URL: "/images/" + written.Name, Size: written.Size}, nil
+	return &sitedom.SiteImage{Name: written.Name, Page: page, URL: siteImageURL(page, written.Name), Size: written.Size}, nil
 }
 
-// UpdateSiteImageMetadata writes one image's details into .metadata.json:
-// only the keys the patch carries change, a nil value clears one. The shapes
-// validate here (astroadmin's rules) before the script sees them.
-func (s *Service) UpdateSiteImageMetadata(ctx context.Context, projectID, siteID uuid.UUID, name string, patch sitedom.SiteImageMetadataPatch) (*sitedom.SiteImage, error) {
+// UpdateSiteImageMetadata writes one image's details into the .metadata.json of
+// the folder that holds it: only the keys the patch carries change, a nil value
+// clears one. The shapes validate here (astroadmin's rules) before the script
+// sees them.
+func (s *Service) UpdateSiteImageMetadata(ctx context.Context, projectID, siteID uuid.UUID, name, page string, patch sitedom.SiteImageMetadataPatch) (*sitedom.SiteImage, error) {
 	if err := validateSiteImageName(name); err != nil {
+		return nil, err
+	}
+	page, err := normalizeSiteImagePage(page)
+	if err != nil {
 		return nil, err
 	}
 	if err := validateSiteImagePatch(patch); err != nil {
@@ -267,7 +390,7 @@ func (s *Service) UpdateSiteImageMetadata(ctx context.Context, projectID, siteID
 	if err != nil {
 		return nil, err
 	}
-	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-meta.mjs", name, base64.StdEncoding.EncodeToString(data))
+	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-meta.mjs", name, page, base64.StdEncoding.EncodeToString(data))
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +405,7 @@ func (s *Service) UpdateSiteImageMetadata(ctx context.Context, projectID, siteID
 	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &parsed); err != nil {
 		return nil, fmt.Errorf("%w: malformed metadata output: %v", sitedom.ErrContentExecFailed, err)
 	}
-	image := &sitedom.SiteImage{Name: name, URL: "/images/" + name, Size: parsed.Size}
+	image := &sitedom.SiteImage{Name: name, Page: page, URL: siteImageURL(page, name), Size: parsed.Size}
 	if parsed.Entry != nil {
 		image.Alt = parsed.Entry.Alt
 		image.FocalPoint = parsed.Entry.FocalPoint
@@ -292,7 +415,7 @@ func (s *Service) UpdateSiteImageMetadata(ctx context.Context, projectID, siteID
 	// the commit: the workspace was already rewritten, so a repository refusal must
 	// not leave a cache that still reports the old alt text.
 	s.invalidateSiteImages(ctx, site.ID)
-	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
+	if _, err := s.autoCommitContent(ctx, site, env, dir, siteImageCommitMessage(page, name)); err != nil {
 		return nil, err
 	}
 	s.record(ctx, site, events.TopicSiteUpdated)
@@ -301,16 +424,21 @@ func (s *Service) UpdateSiteImageMetadata(ctx context.Context, projectID, siteID
 
 // GetSiteImageContent reads one library image's bytes — the browser has no
 // direct route to the environment's filesystem, so the library's thumbnails
-// ride this. The upload cap bounds the payload.
-func (s *Service) GetSiteImageContent(ctx context.Context, projectID, siteID uuid.UUID, name string) (string, error) {
+// ride this. The upload cap bounds the payload. The page names the folder the
+// file sits in; empty is the library's root.
+func (s *Service) GetSiteImageContent(ctx context.Context, projectID, siteID uuid.UUID, name, page string) (string, error) {
 	if err := validateSiteImageName(name); err != nil {
+		return "", err
+	}
+	page, err := normalizeSiteImagePage(page)
+	if err != nil {
 		return "", err
 	}
 	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
 	if err != nil {
 		return "", err
 	}
-	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-content.mjs", name)
+	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-content.mjs", name, page)
 	if err != nil {
 		return "", err
 	}
@@ -326,16 +454,21 @@ func (s *Service) GetSiteImageContent(ctx context.Context, projectID, siteID uui
 	return parsed.Content, nil
 }
 
-// DeleteSiteImage removes one image and its metadata entry.
-func (s *Service) DeleteSiteImage(ctx context.Context, projectID, siteID uuid.UUID, name string) error {
+// DeleteSiteImage removes one image and its metadata entry from the folder that
+// holds it.
+func (s *Service) DeleteSiteImage(ctx context.Context, projectID, siteID uuid.UUID, name, page string) error {
 	if err := validateSiteImageName(name); err != nil {
+		return err
+	}
+	page, err := normalizeSiteImagePage(page)
+	if err != nil {
 		return err
 	}
 	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
 	if err != nil {
 		return err
 	}
-	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-delete.mjs", name)
+	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-delete.mjs", name, page)
 	if err != nil {
 		return err
 	}
@@ -345,7 +478,7 @@ func (s *Service) DeleteSiteImage(ctx context.Context, projectID, siteID uuid.UU
 	// The file is gone from the workspace, so the cached listing must go with it —
 	// otherwise the library keeps offering a thumbnail that no longer exists.
 	s.invalidateSiteImages(ctx, site.ID)
-	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
+	if _, err := s.autoCommitContent(ctx, site, env, dir, siteImageCommitMessage(page, name)); err != nil {
 		return err
 	}
 	s.record(ctx, site, events.TopicSiteUpdated)
@@ -432,6 +565,10 @@ func (s *Service) GenerateSiteImage(ctx context.Context, projectID, siteID uuid.
 	if prompt == "" {
 		return nil, sitedom.ErrSiteImageInvalid
 	}
+	page, err := normalizeSiteImagePage(in.Page)
+	if err != nil {
+		return nil, err
+	}
 	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
 	if err != nil {
 		return nil, err
@@ -453,7 +590,7 @@ func (s *Service) GenerateSiteImage(ctx context.Context, projectID, siteID uuid.
 	if err != nil {
 		return nil, err
 	}
-	image, err := s.stageAndWriteImage(ctx, site, env, dir, name, img.Data)
+	image, err := s.stageAndWriteImage(ctx, site, env, dir, name, page, img.Data)
 	if err != nil {
 		return nil, err
 	}

@@ -6,17 +6,25 @@ import {
 	ChevronRight,
 	FilePlus2,
 	FileText,
+	Images,
 	RefreshCw,
 	Sparkles,
 	Trash2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	isImageField,
 	SiteImageGenerateDialog,
 	useSiteRef,
 } from "@/components/projects/sites/site-image-generate-dialog";
+import {
+	imageLibraryRef,
+	SiteImagePageScope,
+	SiteImagePickerDialog,
+	SiteImageThumb,
+	useSiteImagePage,
+} from "@/components/projects/sites/site-image-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -45,6 +53,7 @@ import {
 	collectionRelativeEntry,
 	contentCollectionsQueryOptions,
 	contentEntryQueryOptions,
+	imagePageForEntry,
 	refreshContentSchemas,
 	saveContentEntry,
 	sitesKey,
@@ -108,6 +117,13 @@ export function SiteContentEditor({
 
 	const collection: ContentCollection | undefined =
 		collections?.find((c) => c.name === collectionName) ?? collections?.[0];
+
+	// Slice C: a page's own pictures live in public/images/pages/<slug>/, so the
+	// image fields of a 'pages' record pick from (and file into) that record's
+	// folder. Any other collection has no page of its own and keeps working on
+	// the library's root.
+	const imagePage =
+		collection?.name === "pages" ? imagePageForEntry(entryPath) : "";
 
 	// Keep the active collection in sync with the dump (a refresh can add
 	// or rename collections).
@@ -362,12 +378,14 @@ export function SiteContentEditor({
 							<p className="text-xs font-mono text-muted-foreground truncate">
 								{entryDisplay}
 							</p>
-							<SchemaFields
-								schema={collection?.schema}
-								values={values}
-								disabled={!canWrite}
-								onChange={setValues}
-							/>
+							<SiteImagePageScope page={imagePage}>
+								<SchemaFields
+									schema={collection?.schema}
+									values={values}
+									disabled={!canWrite}
+									onChange={setValues}
+								/>
+							</SiteImagePageScope>
 							{canWrite && (
 								<div className="flex items-center gap-2">
 									<Button
@@ -758,27 +776,27 @@ function SchemaField({
 	}
 	if (node.type === "string") {
 		// An image() field (or a field that clearly holds a picture path) gets
-		// the generate affordance: the drawn picture lands in the site's
-		// library and the field takes its url (growth-plan slice K).
-		const offerGenerate = siteRef && isImageField(fieldKey ?? "", node, value);
+		// the library affordance: a preview of the file it names, a pick from
+		// this record's own picture folder, and the generate button that draws
+		// a new picture straight into it (slice C).
+		const isImage = siteRef && isImageField(fieldKey ?? "", node, value);
 		const control = (
 			<Input
-				className={cn("h-8 text-xs", offerGenerate && "flex-1")}
+				className={cn("h-8 text-xs", isImage && "flex-1")}
 				value={value == null ? "" : String(value)}
 				disabled={disabled}
 				onChange={(e) => onChange(e.target.value)}
 			/>
 		);
-		if (!offerGenerate) return control;
+		if (!isImage || !siteRef) return control;
 		return (
-			<div className="flex items-center gap-1.5">
-				{control}
-				<ImageGenerateButton
-					siteRef={siteRef}
-					disabled={disabled}
-					onPicked={(url) => onChange(url)}
-				/>
-			</div>
+			<ImageFieldControls
+				siteRef={siteRef}
+				disabled={disabled}
+				value={value == null ? "" : String(value)}
+				onChange={onChange}
+				control={control}
+			/>
 		);
 	}
 	// Fallback: raw JSON editing for anything the renderer doesn't model
@@ -801,44 +819,91 @@ function SchemaField({
 	);
 }
 
-// ── Picture affordance (growth-plan slice K) ─────────────────────────────────
+// ── Picture affordance (growth-plan slice K, slice C's picker) ───────────────
 
-// ImageGenerateButton sits beside an image field's text input: it opens the
-// shared generate dialog and writes the drawn picture's library url back into
-// the field, so the content references a file that actually exists.
-function ImageGenerateButton({
+// ImageFieldControls sits around an image field's text input: it previews the
+// library file the url names, opens the picker over the record's own picture
+// folder («Choose», which also uploads and generates into that folder), and
+// writes the picked url back into the field, so the content always references a
+// file that exists. A url pointing outside the library keeps the text control
+// and simply has no preview.
+function ImageFieldControls({
 	siteRef,
 	disabled,
-	onPicked,
+	value,
+	onChange,
+	control,
 }: {
 	siteRef: { projectId: string; siteId: string };
 	disabled: boolean;
-	onPicked: (url: string) => void;
+	value: string;
+	onChange: (value: unknown) => void;
+	control: ReactNode;
 }) {
 	const { t } = useTranslation("projects");
-	const [open, setOpen] = useState(false);
+	const page = useSiteImagePage();
+	const [pickOpen, setPickOpen] = useState(false);
+	const [genOpen, setGenOpen] = useState(false);
+	const libraryRef = imageLibraryRef(value);
 	return (
-		<>
-			<Button
-				type="button"
-				variant="outline"
-				size="sm"
-				className="h-8 shrink-0 px-2"
-				disabled={disabled}
-				onClick={() => setOpen(true)}
-				title={t("sites.detail.images.generate.title")}
-				aria-label={t("sites.detail.images.generate.title")}
-			>
-				<Sparkles className="size-3.5" />
-			</Button>
+		<div className="space-y-1.5">
+			<div className="flex items-center gap-1.5">
+				{control}
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="h-8 shrink-0 px-2 text-xs"
+					disabled={disabled}
+					onClick={() => setPickOpen(true)}
+					title={t("sites.detail.picker.title")}
+				>
+					<Images className="size-3.5 mr-1" />
+					{t("sites.detail.picker.action")}
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="h-8 shrink-0 px-2"
+					disabled={disabled}
+					onClick={() => setGenOpen(true)}
+					title={t("sites.detail.images.generate.title")}
+					aria-label={t("sites.detail.images.generate.title")}
+				>
+					<Sparkles className="size-3.5" />
+				</Button>
+			</div>
+			{libraryRef && (
+				<SiteImageThumb
+					projectId={siteRef.projectId}
+					siteId={siteRef.siteId}
+					image={{
+						name: libraryRef.name,
+						page: libraryRef.page,
+						url: value,
+						size: 0,
+					}}
+					className="h-24 w-24"
+				/>
+			)}
+			<SiteImagePickerDialog
+				projectId={siteRef.projectId}
+				siteId={siteRef.siteId}
+				page={page}
+				open={pickOpen}
+				onOpenChange={setPickOpen}
+				onPicked={(image) => onChange(image.url)}
+			/>
 			<SiteImageGenerateDialog
 				projectId={siteRef.projectId}
 				siteId={siteRef.siteId}
-				open={open}
-				onOpenChange={setOpen}
-				onGenerated={(image) => onPicked(image.url)}
+				page={page}
+				open={genOpen}
+				onOpenChange={setGenOpen}
+				onGenerated={(image) => onChange(image.url)}
 			/>
-		</>
+		</div>
 	);
 }
 

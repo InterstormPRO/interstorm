@@ -1696,6 +1696,9 @@
 				"cancel": "取消",
 				"cropInvalid": "裁剪区域必须在图片内部。",
 				"generateAction": "生成",
+				"pageLabel": "页面",
+				"pageAll": "全部页面",
+				"emptyPage": "“{{page}}”文件夹里还没有图片，先上传一张。",
 				"generate": {
 					"title": "生成图片",
 					"description": "图片由实例的图片服务商绘制，并保存到该站点的图片库。",
@@ -1711,6 +1714,17 @@
 					"nameInvalid": "这个文件名不可用——请使用 hero.png 这样的简单图片名（字母、数字、连字符、下划线）。",
 					"failed": "无法生成图片。请重试，或换一种提示词。"
 				}
+			},
+			"picker": {
+				"title": "选择图片",
+				"action": "选择",
+				"description": "这个页面的图片在 public/images/pages/{{page}}/ 里；上传和生成也会存进同一个文件夹。",
+				"descriptionAll": "站点图片库里的全部图片。上传和生成会存进图片库根目录。",
+				"upload": "上传",
+				"showAll": "站点全部图片",
+				"showPage": "仅这个页面",
+				"empty": "这里还是空的，先上传一张图片。",
+				"cancel": "取消"
 			},
 			"ai": {
 				"title": "用 AI 编辑",

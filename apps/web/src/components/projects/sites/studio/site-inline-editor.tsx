@@ -575,9 +575,11 @@ function ImageEditor({
 					)}
 					{images.map((image) => (
 						<button
-							key={image.name}
+							key={`${image.page ?? ""}/${image.name}`}
 							type="button"
-							title={image.name}
+							title={
+								image.page ? `pages/${image.page}/${image.name}` : image.name
+							}
 							disabled={disabled}
 							onClick={() => {
 								onChange(image.url);
@@ -614,14 +616,18 @@ function LibraryThumb({
 	image: SiteImage;
 }) {
 	const { t } = useTranslation("projects");
+	// A name is only unique inside its folder: the page's slug is part of both
+	// the cache key and the request.
+	const page = image.page ?? "";
 	const contentQuery = useQuery({
 		queryKey: [
 			...sitesKey(projectId),
 			siteId,
 			"image-content",
+			page,
 			image.name,
 		] as const,
-		queryFn: () => getSiteImageContent(projectId, siteId, image.name),
+		queryFn: () => getSiteImageContent(projectId, siteId, image.name, page),
 		staleTime: 300_000,
 	});
 	const src = contentQuery.data

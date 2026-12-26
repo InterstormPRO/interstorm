@@ -1904,7 +1904,10 @@ func New(deps Deps) http.Handler {
 						// sites:write like the save.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/preview", deps.Site.EnsurePreview)
 						// The image library (slice J): the site's public/images
-						// directory and its .metadata.json details. Listing reads
+						// directory, its per-page folders under
+						// public/images/pages, and the .metadata.json details of
+						// each. A ?page= query narrows a route to one page's
+						// folder; absent is the library's root. Listing reads
 						// under sites:read; upload, metadata and delete touch the
 						// workspace (and auto-commit), so they sit on sites:write.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/images", deps.Site.ListSiteImages)

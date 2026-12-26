@@ -1696,6 +1696,9 @@
 				"cancel": "취소",
 				"cropInvalid": "자르기는 이미지 안에 들어야 합니다.",
 				"generateAction": "생성",
+				"pageLabel": "페이지",
+				"pageAll": "모든 페이지",
+				"emptyPage": "'{{page}}' 폴더에 아직 이미지가 없습니다. 첫 이미지를 업로드하세요.",
 				"generate": {
 					"title": "이미지 생성",
 					"description": "인스턴스의 이미지 제공자가 그림을 그려 이 사이트의 이미지 라이브러리에 저장합니다.",
@@ -1711,6 +1714,17 @@
 					"nameInvalid": "이 파일 이름은 쓸 수 없습니다. hero.png 같은 순수 이미지 이름(영문, 숫자, 하이픈, 밑줄)만 허용됩니다.",
 					"failed": "이미지를 생성하지 못했습니다. 다시 시도하거나 프롬프트를 바꿔 보세요."
 				}
+			},
+			"picker": {
+				"title": "이미지 선택",
+				"action": "선택",
+				"description": "이 페이지의 이미지는 public/images/pages/{{page}}/에 있습니다. 업로드와 생성도 같은 폴더에 저장합니다.",
+				"descriptionAll": "사이트 라이브러리의 모든 이미지. 업로드와 생성은 라이브러리 루트에 저장합니다.",
+				"upload": "업로드",
+				"showAll": "사이트의 모든 이미지",
+				"showPage": "이 페이지만",
+				"empty": "아직 아무것도 없습니다. 이미지를 업로드하세요.",
+				"cancel": "취소"
 			},
 			"ai": {
 				"title": "AI로 편집",

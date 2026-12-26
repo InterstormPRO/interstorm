@@ -467,9 +467,11 @@ export async function ensureSitePreview(
 
 // ── Image library (growth-plan slice J) ───────────────────────────────────────
 
-// Mirrors sitedom.SiteImage: one public/images file with the details stored
-// in the library's .metadata.json (alt text, focal point and crop as
-// percentages — each absent when the image carries none).
+// Mirrors sitedom.SiteImage: one library file with the details stored in its
+// folder's .metadata.json (alt text, focal point and crop as percentages —
+// each absent when the image carries none). `page` is the folder the picture
+// belongs to: absent for public/images itself, a route slug for
+// public/images/pages/<page>/.
 export type SiteImageFocalPoint = { x: number; y: number };
 export type SiteImageCrop = {
 	x: number;
@@ -479,6 +481,7 @@ export type SiteImageCrop = {
 };
 export type SiteImage = {
 	name: string;
+	page?: string;
 	url: string;
 	size: number;
 	alt?: string;
@@ -486,40 +489,73 @@ export type SiteImage = {
 	crop?: SiteImageCrop;
 };
 
-// listSiteImages reports the site's image library — the public/images
-// files with their size and stored details.
+// siteImagePageFromRoute maps a page's route onto the folder its pictures
+// live in: '/' (and an empty route) is the home folder, every other route
+// lowercases and turns its slashes into dashes. An empty route is what the
+// library panel passes for "the whole site", where a write goes to the root.
+export function siteImagePageFromRoute(route: string): string {
+	const trimmed = (route ?? "").trim().replace(/^\/+|\/+$/g, "");
+	if (trimmed === "") return "home";
+	return trimmed
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 80);
+}
+
+// filterSiteImagesByPage narrows a whole-library listing to one folder. The
+// server caches the whole walk, so switching pages is a client-side filter
+// rather than a second fetch.
+export function filterSiteImagesByPage(
+	images: SiteImage[],
+	page: string,
+): SiteImage[] {
+	if (page === "") return images;
+	return images.filter((image) => (image.page ?? "") === page);
+}
+
+// listSiteImages reports the site's image library — the public/images files
+// and every page folder under public/images/pages, each with its size and
+// stored details. A page narrows the answer to that folder; an empty page
+// reports the whole library.
 export async function listSiteImages(
 	projectId: string,
 	siteId: string,
+	page = "",
 ): Promise<SiteImage[]> {
 	const { data } = await apiClient.instance.get<
 		SuccessEnvelope<{ images: SiteImage[] }>
-	>(`/projects/${projectId}/sites/${siteId}/images`);
+	>(`/projects/${projectId}/sites/${siteId}/images`, {
+		params: page ? { page } : undefined,
+	});
 	return data.data.images ?? [];
 }
 
-// uploadSiteImage lands one file into the library: the content travels
+// uploadSiteImage lands one file into the library — in the page's folder when
+// one is named, in public/images itself otherwise. The content travels
 // base64-encoded (the service chunks it into the site's environment) and
 // the upload auto-commits when the site has a Git repository linked. A
-// refused name or an oversized file surfaces as SITE_IMAGE_INVALID /
-// SITE_IMAGE_TOO_LARGE.
+// refused name, a refused page or an oversized file surfaces as
+// SITE_IMAGE_INVALID / SITE_IMAGE_TOO_LARGE.
 export async function uploadSiteImage(
 	projectId: string,
 	siteId: string,
 	name: string,
 	contentBase64: string,
+	page = "",
 ): Promise<SiteImage> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<SiteImage>>(
 		`/projects/${projectId}/sites/${siteId}/images`,
 		{
 			name,
 			content_base64: contentBase64,
+			...(page ? { page } : {}),
 		},
 	);
 	return data.data;
 }
 
-// updateSiteImageMetadata writes one image's details into the library's
+// updateSiteImageMetadata writes one image's details into its folder's
 // .metadata.json. Only the keys the payload carries change; a null value
 // clears one (the patch keys mirror the API's raw-value contract).
 export async function updateSiteImageMetadata(
@@ -531,49 +567,59 @@ export async function updateSiteImageMetadata(
 		focalPoint?: SiteImageFocalPoint | null;
 		crop?: SiteImageCrop | null;
 	},
+	page = "",
 ): Promise<SiteImage> {
 	const { data } = await apiClient.instance.put<SuccessEnvelope<SiteImage>>(
 		`/projects/${projectId}/sites/${siteId}/images/${encodeURIComponent(name)}/metadata`,
 		patch,
+		{ params: page ? { page } : undefined },
 	);
 	return data.data;
 }
 
-// deleteSiteImage removes one image and its metadata entry.
+// deleteSiteImage removes one image and its metadata entry from its folder.
 export async function deleteSiteImage(
 	projectId: string,
 	siteId: string,
 	name: string,
+	page = "",
 ): Promise<void> {
 	await apiClient.instance.delete<SuccessEnvelope<{ deleted: boolean }>>(
 		`/projects/${projectId}/sites/${siteId}/images/${encodeURIComponent(name)}`,
+		{ params: page ? { page } : undefined },
 	);
 }
 
 // getSiteImageContent fetches one library image's raw bytes (base64) —
 // the browser has no route to the environment's filesystem, so the
-// panel's thumbnails ride this endpoint.
+// panel's thumbnails ride this endpoint. The page names the folder the
+// picture's name is read from.
 export async function getSiteImageContent(
 	projectId: string,
 	siteId: string,
 	name: string,
+	page = "",
 ): Promise<string> {
 	const { data } = await apiClient.instance.get<
 		SuccessEnvelope<{ content_base64: string }>
 	>(
 		`/projects/${projectId}/sites/${siteId}/images/${encodeURIComponent(name)}/content`,
+		{ params: page ? { page } : undefined },
 	);
 	return data.data.content_base64;
 }
 
-// The image library lists the site's public/images directory, which the server walks
-// inside the site's environment — the slowest read in the sites UI, and the one the
-// library panel fires every time it is opened. staleTime is the whole fix for
-// remounts; placeholderData keeps the grid on screen while an older listing is being
-// replaced. A fresh upload still shows up immediately, because the panels that change
-// the library invalidate this key (site-images-panel.tsx,
-// site-image-generate-dialog.tsx) and an invalidation refetches however young the
-// data is.
+// The image library lists the site's public/images directory and its page
+// folders, which the server walks inside the site's environment — the slowest
+// read in the sites UI, and the one the library panel fires every time it is
+// opened. One query holds the whole library, so the panel's page selector
+// filters client-side (filterSiteImagesByPage) instead of refetching.
+// staleTime is the whole fix for remounts; placeholderData keeps the grid on
+// screen while an older listing is being replaced. A fresh upload still shows
+// up immediately, because the panels that change the library invalidate this
+// key (site-images-panel.tsx,
+// site-image-generate-dialog.tsx) and an invalidation refetches however young
+// the data is.
 export const siteImagesQueryOptions = (projectId: string, siteId: string) =>
 	queryOptions({
 		queryKey: [...sitesKey(projectId), siteId, "images"] as const,
@@ -585,13 +631,14 @@ export const siteImagesQueryOptions = (projectId: string, siteId: string) =>
 // generateSiteImage draws a picture with the instance's image provider
 // (growth-plan slice K) and writes it into the library through the same
 // staging path an upload uses, so the result is a normal library image the
-// content can reference by its url. An instance without a configured
-// provider answers IMAGE_PROVIDER_NOT_CONFIGURED (503), a provider failure
+// content can reference by its url — inside a page's folder when the call
+// names one. An instance without a configured provider answers
+// IMAGE_PROVIDER_NOT_CONFIGURED (503), a provider failure
 // IMAGE_GENERATION_FAILED (502).
 export async function generateSiteImage(
 	projectId: string,
 	siteId: string,
-	body: { prompt: string; name?: string; size?: string },
+	body: { prompt: string; name?: string; size?: string; page?: string },
 ): Promise<SiteImage> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<SiteImage>>(
 		`/projects/${projectId}/sites/${siteId}/images/generate`,
@@ -2093,6 +2140,37 @@ export const sitePagesQueryOptions = (projectId: string, siteId: string) =>
 		staleTime: 30_000,
 		placeholderData: (previous) => previous,
 	});
+
+// entryStem is the file name without its directory and its extension — the kit
+// stores a 'pages' record as src/content/pages/<stem>.json, so the stem is what
+// names the entry.
+function entryStem(path: string): string {
+	return (path ?? "")
+		.replace(/^.*\//, "")
+		.replace(/\.[a-z0-9]+$/i, "")
+		.toLowerCase();
+}
+
+/** The picture folder one inventoried page owns: the entry's file stem, with
+ * 'index' and 'home' both naming the site's root page, and the route spelling
+ * itself when the record is a custom .astro page. */
+export function imagePageForSitePage(page: SitePage): string {
+	const stem = entryStem(page.entry || page.file);
+	if (stem === "index" || stem === "home") return "home";
+	if (stem !== "") return siteImagePageFromRoute(stem);
+	const route = (page.route ?? "").replace(/^\/+|\/+$/g, "");
+	return route === "" ? "home" : siteImagePageFromRoute(route);
+}
+
+/** The picture folder of the 'pages' entry the editor has open — the same stem
+ * rule, so a field and the library panel name one folder the same way. */
+export function imagePageForEntry(entryPath: string): string {
+	const stem = entryStem(entryPath);
+	if (stem === "") return "";
+	return stem === "index" || stem === "home"
+		? "home"
+		: siteImagePageFromRoute(stem);
+}
 
 // ── Kit manifest (studio stage 3) ─────────────────────────────────────────────
 

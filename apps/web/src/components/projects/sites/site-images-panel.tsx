@@ -3,96 +3,45 @@ import { ImagePlus, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SiteImageGenerateDialog } from "@/components/projects/sites/site-image-generate-dialog";
+import {
+	imageKey,
+	imageMime,
+	SiteImageThumb,
+} from "@/components/projects/sites/site-image-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	NativeSelect,
+	NativeSelectOption,
+} from "@/components/ui/native-select";
 import { notifyError } from "@/lib/notify";
 import {
 	deleteSiteImage,
+	filterSiteImagesByPage,
 	getSiteImageContent,
-	type SiteImage,
+	imagePageForSitePage,
 	type SiteImageCrop,
 	type SiteImageFocalPoint,
 	siteImagesQueryOptions,
+	sitePagesQueryOptions,
 	sitesKey,
 	updateSiteImageMetadata,
 	uploadSiteImage,
 } from "@/lib/site-api";
 
 // The image library section of a site (growth-plan slice J, the astroadmin
-// cherry-pick): the site's public/images files with their .metadata.json
-// details — alt text, focal point and crop as percentages (astroadmin
-// stores them the same way; applying crop/focal at render is the site's
-// job). Uploads travel base64-encoded through the API (the service chunks
-// them into the site's environment) and auto-commit when a repository is
-// linked. Thumbnails ride the content endpoint — the browser has no route
-// to the environment's filesystem.
-const IMAGE_MIME: Record<string, string> = {
-	jpg: "image/jpeg",
-	jpeg: "image/jpeg",
-	png: "image/png",
-	gif: "image/gif",
-	webp: "image/webp",
-	svg: "image/svg+xml",
-	avif: "image/avif",
-};
-
-function imageMime(name: string): string {
-	const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-	return IMAGE_MIME[ext] ?? "application/octet-stream";
-}
-
-// The library's thumbnail for one image — the content endpoint hands the
-// raw bytes as base64, the panel renders them as a data URL.
-function ImageThumb({
-	projectId,
-	siteId,
-	image,
-}: {
-	projectId: string;
-	siteId: string;
-	image: SiteImage;
-}) {
-	const { t } = useTranslation("projects");
-	const contentQuery = useQuery({
-		queryKey: [
-			...sitesKey(projectId),
-			siteId,
-			"image-content",
-			image.name,
-		] as const,
-		queryFn: () => getSiteImageContent(projectId, siteId, image.name),
-	});
-	const src = contentQuery.data
-		? `data:${imageMime(image.name)};base64,${contentQuery.data}`
-		: null;
-	return (
-		<div className="relative aspect-square w-full overflow-hidden rounded-md border bg-muted/30">
-			{src ? (
-				<img
-					src={src}
-					alt={image.alt ?? image.name}
-					className="h-full w-full object-cover"
-					draggable={false}
-				/>
-			) : (
-				<div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-					{contentQuery.isError ? t("sites.detail.images.loadFailed") : "…"}
-				</div>
-			)}
-			{image.focalPoint && (
-				<span
-					className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-red-500 shadow"
-					style={{
-						left: `${image.focalPoint.x}%`,
-						top: `${image.focalPoint.y}%`,
-					}}
-				/>
-			)}
-		</div>
-	);
-}
-
+// cherry-pick, plus slice C's per-page folders): the library's files with their
+// .metadata.json details — alt text, focal point and crop as percentages
+// (astroadmin stores them the same way; applying crop/focal at render is the
+// site's job). One page's own pictures live in public/images/pages/<slug>/, so
+// the panel opens on a folder: the selector names it, and uploads, generation,
+// details and deletes all work inside it. "All pages" shows the whole library
+// and files a new upload in public/images itself, where the starter's files
+// already are. Uploads travel base64-encoded through the API (the service
+// chunks them into the site's environment) and auto-commit when a repository is
+// linked. Thumbnails ride the content endpoint — the browser has no route to the
+// environment's filesystem.
 export function SiteImagesPanel({
 	projectId,
 	siteId,
@@ -106,11 +55,37 @@ export function SiteImagesPanel({
 	const qc = useQueryClient();
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+	// The whole library is one listing (the server caches the entire walk), so
+	// switching folders filters here instead of fetching again.
 	const imagesQuery = useQuery(siteImagesQueryOptions(projectId, siteId));
-	const images = imagesQuery.data ?? [];
+	const allImages = imagesQuery.data ?? [];
+	// '' is "All pages": every folder, with a write landing in the root.
+	const [page, setPage] = useState("");
+	const images = filterSiteImagesByPage(allImages, page);
+
+	// The selector lists the site's routes, spelled the way their picture
+	// folders are named, plus every folder the library already carries — an
+	// imported page is browsable before the pages walk has ever been opened.
+	const pagesQuery = useQuery(sitePagesQueryOptions(projectId, siteId));
+	const pageOptions = (() => {
+		const bySlug = new Map<string, string>();
+		for (const item of pagesQuery.data ?? []) {
+			const slug = imagePageForSitePage(item);
+			if (slug !== "" && !bySlug.has(slug)) {
+				bySlug.set(slug, item.route || slug);
+			}
+		}
+		for (const image of allImages) {
+			const slug = image.page ?? "";
+			if (slug !== "" && !bySlug.has(slug)) bySlug.set(slug, slug);
+		}
+		return [...bySlug.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+	})();
 
 	const [selected, setSelected] = useState<string | null>(null);
-	const selectedImage = images.find((img) => img.name === selected) ?? null;
+	const selectedImage =
+		allImages.find((img) => imageKey(img) === selected) ?? null;
+	const selectedPage = selectedImage?.page ?? "";
 
 	// The details editor's drafts — initialized from the selected image's
 	// stored details and saved back as a whole (an empty draft clears one).
@@ -144,9 +119,16 @@ export function SiteImagesPanel({
 			...sitesKey(projectId),
 			siteId,
 			"image-content",
+			selectedPage,
 			selected ?? "",
 		] as const,
-		queryFn: () => getSiteImageContent(projectId, siteId, selected ?? ""),
+		queryFn: () =>
+			getSiteImageContent(
+				projectId,
+				siteId,
+				selectedImage?.name ?? "",
+				selectedPage,
+			),
 		enabled: selected !== null,
 	});
 
@@ -161,7 +143,7 @@ export function SiteImagesPanel({
 				};
 				reader.readAsDataURL(file);
 			});
-			await uploadSiteImage(projectId, siteId, file.name, base64);
+			await uploadSiteImage(projectId, siteId, file.name, base64, page);
 		},
 		onSuccess: () => {
 			invalidateImages();
@@ -185,11 +167,17 @@ export function SiteImagesPanel({
 			) {
 				throw new Error(t("sites.detail.images.cropInvalid"));
 			}
-			await updateSiteImageMetadata(projectId, siteId, selectedImage.name, {
-				alt: altDraft.trim().length > 0 ? altDraft.trim() : null,
-				focalPoint: focalDraft,
-				crop: cropDraft,
-			});
+			await updateSiteImageMetadata(
+				projectId,
+				siteId,
+				selectedImage.name,
+				{
+					alt: altDraft.trim().length > 0 ? altDraft.trim() : null,
+					focalPoint: focalDraft,
+					crop: cropDraft,
+				},
+				selectedPage,
+			);
 		},
 		onSuccess: () => invalidateImages(),
 		onError: (error) => notifyError(error),
@@ -198,7 +186,12 @@ export function SiteImagesPanel({
 	const deleteMutation = useMutation({
 		mutationFn: async () => {
 			if (!selectedImage) return;
-			await deleteSiteImage(projectId, siteId, selectedImage.name);
+			await deleteSiteImage(
+				projectId,
+				siteId,
+				selectedImage.name,
+				selectedPage,
+			);
 		},
 		onSuccess: () => {
 			setSelected(null);
@@ -237,6 +230,36 @@ export function SiteImagesPanel({
 			<p className="text-xs text-muted-foreground">
 				{t("sites.detail.images.description")}
 			</p>
+
+			<div className="flex items-center gap-2">
+				<Label htmlFor="site-image-page" className="shrink-0 text-xs">
+					{t("sites.detail.images.pageLabel")}
+				</Label>
+				<NativeSelect
+					id="site-image-page"
+					size="sm"
+					className="min-w-40"
+					value={page}
+					onChange={(event) => {
+						setPage(event.target.value);
+						setSelected(null);
+					}}
+				>
+					<NativeSelectOption value="">
+						{t("sites.detail.images.pageAll")}
+					</NativeSelectOption>
+					{pageOptions.map(([slug, route]) => (
+						<NativeSelectOption key={slug} value={slug}>
+							{route}
+						</NativeSelectOption>
+					))}
+				</NativeSelect>
+				{page !== "" && (
+					<span className="truncate text-xs text-muted-foreground">
+						public/images/pages/{page}/
+					</span>
+				)}
+			</div>
 
 			{canWrite && (
 				<div className="flex items-center gap-2">
@@ -278,7 +301,9 @@ export function SiteImagesPanel({
 			)}
 			{!imagesQuery.isLoading && images.length === 0 && (
 				<p className="text-sm text-muted-foreground">
-					{t("sites.detail.images.empty")}
+					{page === ""
+						? t("sites.detail.images.empty")
+						: t("sites.detail.images.emptyPage", { page })}
 				</p>
 			)}
 
@@ -286,15 +311,29 @@ export function SiteImagesPanel({
 				<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
 					{images.map((image) => (
 						<button
-							key={image.name}
+							key={imageKey(image)}
 							type="button"
 							className="space-y-1 text-left"
 							onClick={() =>
-								setSelected(selected === image.name ? null : image.name)
+								setSelected(
+									selected === imageKey(image) ? null : imageKey(image),
+								)
 							}
 						>
-							<ImageThumb projectId={projectId} siteId={siteId} image={image} />
+							<SiteImageThumb
+								projectId={projectId}
+								siteId={siteId}
+								image={image}
+								showFocal
+							/>
 							<span className="block truncate text-xs">{image.name}</span>
+							{/* In the whole-library view the folder is what tells two
+							    same-named files apart. */}
+							{page === "" && (image.page ?? "") !== "" && (
+								<span className="block truncate text-[10px] text-muted-foreground">
+									{image.page}
+								</span>
+							)}
 						</button>
 					))}
 				</div>
@@ -303,7 +342,14 @@ export function SiteImagesPanel({
 			{selectedImage && canWrite && (
 				<div className="space-y-3 rounded-md border p-3">
 					<div className="flex items-center justify-between">
-						<span className="text-sm font-medium">{selectedImage.name}</span>
+						<span className="text-sm font-medium">
+							{selectedImage.name}
+							{(selectedImage.page ?? "") !== "" && (
+								<span className="ml-1.5 text-xs font-normal text-muted-foreground">
+									public/images/pages/{selectedImage.page}/
+								</span>
+							)}
+						</span>
 						<Button size="sm" variant="ghost" onClick={() => setSelected(null)}>
 							✕
 						</Button>
@@ -443,9 +489,10 @@ export function SiteImagesPanel({
 			<SiteImageGenerateDialog
 				projectId={projectId}
 				siteId={siteId}
+				page={page}
 				open={genOpen}
 				onOpenChange={setGenOpen}
-				onGenerated={(image) => setSelected(image.name)}
+				onGenerated={(image) => setSelected(imageKey(image))}
 			/>
 		</div>
 	);

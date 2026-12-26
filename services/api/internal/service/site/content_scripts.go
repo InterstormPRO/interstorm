@@ -1111,26 +1111,48 @@ console.log(JSON.stringify({ ok: true, astro, content, patched, locales: locales
 `
 
 // -------------------------------------------------------------------------
-// Image library (slice J) — the site's public/images directory
+// Image library (slice J) — the site's public/images directory and its
+// per-page folders under public/images/pages
 // -------------------------------------------------------------------------
 
-// imagesListScript reports the library: the files of public/images with
-// their size and the details stored in .metadata.json beside them (the
-// cherry-pick of astroadmin's metadata file, keyed by filename).
+// imagesListScript reports the library: the files of public/images plus the files
+// of every page folder under public/images/pages, each with its size and the
+// details stored in the .metadata.json beside it (the cherry-pick of astroadmin's
+// metadata file, keyed by filename inside its own folder).
+//
+// One optional argument narrows the walk: an empty page lists the library's root
+// alone, a slug lists that page's folder alone, and no argument at all lists
+// everything. The service always asks for everything — one walk costs the same
+// whatever the answer is filtered to, so its cache holds the whole library and a
+// page's view is a filter over it.
 const imagesListScript = `import fs from 'node:fs';
 import path from 'node:path';
 
-const dir = path.join(process.cwd(), 'public', 'images');
-const metaPath = path.join(dir, '.metadata.json');
-let meta = {};
-try {
-  const parsed = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) meta = parsed;
-} catch {
-  meta = {};
+const root = path.join(process.cwd(), 'public', 'images');
+const pagesRoot = path.join(root, 'pages');
+const PAGE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+
+// Asked for a folder the naming rules refuse, the walk answers as the empty
+// library rather than reaching outside public/images: a page filter is a
+// convenience, never a path.
+const wanted = process.argv.length > 2 ? String(process.argv[2] || '') : null;
+if (wanted !== '' && wanted !== null && !PAGE.test(wanted)) {
+  console.log(JSON.stringify({ images: [] }));
+  process.exit(0);
 }
-const out = [];
-if (fs.existsSync(dir)) {
+
+const readMeta = (dir) => {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(dir, '.metadata.json'), 'utf8'));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+  } catch {}
+  return {};
+};
+
+const listDir = (dir, page) => {
+  const meta = readMeta(dir);
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     if (!ent.isFile() || ent.name.startsWith('.')) continue;
     const st = fs.statSync(path.join(dir, ent.name));
@@ -1138,27 +1160,47 @@ if (fs.existsSync(dir)) {
     const entry = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     out.push({
       name: ent.name,
-      url: '/images/' + ent.name,
+      page,
+      url: page ? '/images/pages/' + page + '/' + ent.name : '/images/' + ent.name,
       size: st.size,
       alt: typeof entry.alt === 'string' ? entry.alt : undefined,
       focalPoint: entry.focalPoint && typeof entry.focalPoint === 'object' ? entry.focalPoint : undefined,
       crop: entry.crop && typeof entry.crop === 'object' ? entry.crop : undefined,
     });
   }
+  return out;
+};
+
+let out = [];
+if (wanted === null || wanted === '') out = out.concat(listDir(root, ''));
+if (wanted === null) {
+  if (fs.existsSync(pagesRoot)) {
+    for (const ent of fs.readdirSync(pagesRoot, { withFileTypes: true })) {
+      // A folder the naming rules would refuse is skipped rather than listed: the
+      // API can never answer for its files, so offering them would promise a
+      // delete that always fails.
+      if (!ent.isDirectory() || !PAGE.test(ent.name)) continue;
+      out = out.concat(listDir(path.join(pagesRoot, ent.name), ent.name));
+    }
+  }
+} else if (wanted !== '') {
+  out = listDir(path.join(pagesRoot, wanted), wanted);
 }
-out.sort((a, b) => a.name.localeCompare(b.name));
+out.sort((a, b) => (a.page + '/' + a.name).localeCompare(b.page + '/' + b.name));
 console.log(JSON.stringify({ images: out }));
 `
 
-// imagesWriteScript lands one uploaded image: the service appended its
-// base64 content to a staging file in chunks (argv cannot carry megabytes —
-// the kernel caps one argument at 128KB), this script decodes, caps and
-// writes the file into public/images.
+// imagesWriteScript lands one uploaded image: the service appended its base64
+// content to a staging file in chunks (argv cannot carry megabytes — the kernel
+// caps one argument at 128KB), this script decodes, caps and writes the file into
+// the library folder the second argument names — public/images when it is empty.
 const imagesWriteScript = `import fs from 'node:fs';
 import path from 'node:path';
 
 const name = process.argv[2];
+const page = String(process.argv[3] || '');
 const staging = '/tmp/paca-image-upload.b64';
+const PAGE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const MAX = 10 * 1024 * 1024;
 
 const fail = (reason) => {
@@ -1167,6 +1209,7 @@ const fail = (reason) => {
 };
 
 if (!name || name.includes('/') || name.includes('\\\\') || name.startsWith('.')) fail('bad-name');
+if (page && !PAGE.test(page)) fail('bad-page');
 let raw;
 try {
   raw = Buffer.from(fs.readFileSync(staging, 'utf8'), 'base64');
@@ -1175,23 +1218,30 @@ try {
 }
 if (!raw.length) fail('empty');
 if (raw.length > MAX) fail('too-large');
-const dir = path.join(process.cwd(), 'public', 'images');
+const dir = page
+  ? path.join(process.cwd(), 'public', 'images', 'pages', page)
+  : path.join(process.cwd(), 'public', 'images');
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, name), raw);
 try { fs.unlinkSync(staging); } catch {}
-console.log(JSON.stringify({ ok: true, name, size: raw.length }));
+console.log(JSON.stringify({ ok: true, name, page, size: raw.length }));
 `
 
-// imagesMetaScript updates one image's details in public/images/.metadata.json:
-// only the keys the patch carries change, a null value clears one. Shapes
-// mirror astroadmin's: alt text; focalPoint {x, y} as 0..100 percentages;
-// crop {x, y, width, height} as percentages inside the image.
+// imagesMetaScript updates one image's details in the .metadata.json of the folder
+// the second argument names (empty is public/images): only the keys the patch
+// carries change, a null value clears one. Shapes mirror astroadmin's: alt text;
+// focalPoint {x, y} as 0..100 percentages; crop {x, y, width, height} as
+// percentages inside the image.
 const imagesMetaScript = `import fs from 'node:fs';
 import path from 'node:path';
 
 const name = process.argv[2];
-const patch = JSON.parse(Buffer.from(process.argv[3], 'base64').toString('utf8'));
-const dir = path.join(process.cwd(), 'public', 'images');
+const page = String(process.argv[3] || '');
+const patch = JSON.parse(Buffer.from(process.argv[4], 'base64').toString('utf8'));
+const PAGE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const dir = page
+  ? path.join(process.cwd(), 'public', 'images', 'pages', page)
+  : path.join(process.cwd(), 'public', 'images');
 const metaPath = path.join(dir, '.metadata.json');
 const fail = (reason) => {
   console.log(JSON.stringify({ ok: false, reason }));
@@ -1199,6 +1249,7 @@ const fail = (reason) => {
 };
 
 if (!name || name.includes('/') || name.includes('\\\\') || name.startsWith('.')) fail('bad-name');
+if (page && !PAGE.test(page)) fail('bad-page');
 if (!fs.existsSync(path.join(dir, name))) fail('not-found');
 
 const isPct = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
@@ -1240,17 +1291,22 @@ const tmp = metaPath + '.tmp';
 fs.writeFileSync(tmp, JSON.stringify(meta, null, 2));
 fs.renameSync(tmp, metaPath);
 const st = fs.statSync(path.join(dir, name));
-console.log(JSON.stringify({ ok: true, size: st.size, entry: Object.hasOwn(meta, name) ? meta[name] : null }));
+console.log(JSON.stringify({ ok: true, page, size: st.size, entry: Object.hasOwn(meta, name) ? meta[name] : null }));
 `
 
 // imagesDeleteScript removes one image and its metadata entry (the
 // cherry-pick of astroadmin's delete): the file unlinks first, the metadata
-// follows — a failed unlink leaves both as they were.
+// follows — a failed unlink leaves both as they were. The second argument
+// names the folder the picture lives in; empty is the library's root.
 const imagesDeleteScript = `import fs from 'node:fs';
 import path from 'node:path';
 
 const name = process.argv[2];
-const dir = path.join(process.cwd(), 'public', 'images');
+const page = String(process.argv[3] || '');
+const PAGE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const dir = page
+  ? path.join(process.cwd(), 'public', 'images', 'pages', page)
+  : path.join(process.cwd(), 'public', 'images');
 const metaPath = path.join(dir, '.metadata.json');
 const fail = (reason) => {
   console.log(JSON.stringify({ ok: false, reason }));
@@ -1258,6 +1314,7 @@ const fail = (reason) => {
 };
 
 if (!name || name.includes('/') || name.includes('\\\\') || name.startsWith('.')) fail('bad-name');
+if (page && !PAGE.test(page)) fail('bad-page');
 if (!fs.existsSync(path.join(dir, name))) fail('not-found');
 fs.unlinkSync(path.join(dir, name));
 try {
@@ -1275,18 +1332,24 @@ console.log(JSON.stringify({ ok: true }));
 // imagesContentScript prints one library image's content as base64 — the
 // browser has no direct route to the environment's filesystem, so the
 // library's thumbnails ride this endpoint (the upload cap bounds the
-// payload).
+// payload). The second argument names the folder the picture lives in;
+// empty is the library's root.
 const imagesContentScript = `import fs from 'node:fs';
 import path from 'node:path';
 
 const name = process.argv[2];
-const dir = path.join(process.cwd(), 'public', 'images');
+const page = String(process.argv[3] || '');
+const PAGE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const dir = page
+  ? path.join(process.cwd(), 'public', 'images', 'pages', page)
+  : path.join(process.cwd(), 'public', 'images');
 const fail = (reason) => {
   console.log(JSON.stringify({ ok: false, reason }));
   process.exit(1);
 };
 
 if (!name || name.includes('/') || name.includes('\\\\') || name.startsWith('.')) fail('bad-name');
+if (page && !PAGE.test(page)) fail('bad-page');
 if (!fs.existsSync(path.join(dir, name))) fail('not-found');
 const raw = fs.readFileSync(path.join(dir, name));
 console.log(JSON.stringify({ ok: true, content: raw.toString('base64') }));
@@ -2734,8 +2797,10 @@ const readmeMd = [
   "  the owner's call, not a cleanup.",
   "- Keep 'kit.manifest.json' and this file in step with the components: a field the",
   "  kit renders but the manifest does not list has no label in the studio.",
-  "- Images go to 'public' and are addressed as '/images/<name>'; the studio writes",
-  "  the url into the field, it does not upload into a page.",  '',
+  "- Images go to 'public/images' and are addressed as '/images/<name>'. One page's",
+  "  own pictures live in 'public/images/pages/<route-slug>/' (home for '/') and are",
+  "  addressed as '/images/pages/<route-slug>/<name>'. The studio writes the url into",
+  "  the field, it does not upload into a page.",  '',
   '',
 ].join('\n');
 const kitFiles = {

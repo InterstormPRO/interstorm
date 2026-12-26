@@ -233,9 +233,9 @@ func (s *Service) importOnePage(
 	}
 	res.Title, res.EntryPath, res.Blocks = title, slug+".md", len(blocks)
 
-	// Pictures: same-origin files are downloaded into the library and rewritten
-	// to /images/<name>; anything else keeps its absolute URL so the entry is
-	// still honest about what the page showed.
+	// Pictures: same-origin files are downloaded into the library, under the
+	// page's own folder, and rewritten to their library URL; anything else keeps
+	// its absolute URL so the entry is still honest about what the page showed.
 	markdown, images, remote := s.renderImportBody(pageCtx, site, env, dir, origin, st, slug, blocks)
 	res.Images = images
 	if remote > 0 {
@@ -498,8 +498,9 @@ func applySchemaRefusal(err error, data map[string]any, title string, st *import
 // -------------------------------------------------------------------------
 
 // renderImportBody turns the blocks into the entry's markdown, downloading
-// same-origin pictures into the library on the way. It returns the markdown,
-// how many pictures landed and how many stayed remote links.
+// same-origin pictures into the library on the way — into the page's own folder,
+// so the page's editor finds them again. It returns the markdown, how many
+// pictures landed and how many stayed remote links.
 func (s *Service) renderImportBody(
 	ctx context.Context,
 	site *sitedom.Site,
@@ -513,6 +514,9 @@ func (s *Service) renderImportBody(
 	var b strings.Builder
 	listOpen := false
 	st.pageImages = 0
+	// The entry's slug is the picture folder's name; a slug the folder rules refuse
+	// falls back to the library's root rather than losing the picture.
+	page := siteImagePageFromRoute(slug)
 	for _, blk := range blocks {
 		if listOpen && blk.Kind != webfetch.BlockListItem {
 			b.WriteString("\n")
@@ -549,8 +553,8 @@ func (s *Service) renderImportBody(
 					st.pageImages++
 					if name, raw, err := s.fetchImportImage(ctx, abs, slug); err == nil && name != "" {
 						st.imagesLeft--
-						if _, werr := s.writeImage(ctx, site, env, dir, name, raw); werr == nil {
-							ref = "/images/" + name
+						if _, werr := s.writeImage(ctx, site, env, dir, name, page, raw); werr == nil {
+							ref = siteImageURL(page, name)
 							landed++
 						}
 					} else {

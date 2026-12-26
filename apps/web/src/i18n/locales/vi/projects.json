@@ -1696,6 +1696,9 @@
 				"cancel": "Hủy",
 				"cropInvalid": "Vùng cắt phải nằm trong hình ảnh.",
 				"generateAction": "Tạo ảnh",
+				"pageLabel": "Trang",
+				"pageAll": "Mọi trang",
+				"emptyPage": "Thư mục “{{page}}” chưa có ảnh — tải ảnh đầu tiên lên.",
 				"generate": {
 					"title": "Tạo một ảnh",
 					"description": "Ảnh do nhà cung cấp hình ảnh của instance vẽ ra và được lưu vào thư viện ảnh của trang này.",
@@ -1711,6 +1714,17 @@
 					"nameInvalid": "Tên tệp này không dùng được — hãy dùng tên ảnh đơn giản như hero.png (chữ, số, dấu gạch, gạch dưới).",
 					"failed": "Không tạo được ảnh. Hãy thử lại hoặc viết lại câu lệnh."
 				}
+			},
+			"picker": {
+				"title": "Chọn ảnh",
+				"action": "Chọn",
+				"description": "Ảnh của trang này nằm trong public/images/pages/{{page}}/; tải lên và tạo ảnh mới cũng lưu vào đó.",
+				"descriptionAll": "Toàn bộ ảnh trong thư viện của site. Tải lên và tạo mới sẽ lưu vào thư mục gốc.",
+				"upload": "Tải lên",
+				"showAll": "Mọi ảnh của site",
+				"showPage": "Chỉ trang này",
+				"empty": "Ở đây chưa có gì — hãy tải ảnh lên.",
+				"cancel": "Hủy"
 			},
 			"ai": {
 				"title": "Sửa bằng AI",

@@ -17,7 +17,7 @@ vi.mock("./api-client", () => ({
 	},
 }));
 
-import type { Site } from "./site-api";
+import type { Site, SitePage } from "./site-api";
 import {
 	collectionRelativeEntry,
 	contentCollectionsQueryOptions,
@@ -25,13 +25,19 @@ import {
 	duplicateSlug,
 	EMPTY_SITE_BRANDING,
 	ensureSiteWorkspaceFolder,
+	filterSiteImagesByPage,
+	imagePageForEntry,
+	imagePageForSitePage,
 	isReservedSiteSlug,
 	isValidSiteSlug,
+	listSiteImages,
 	SITE_SLUG_MAX_LENGTH,
 	SITE_WORKSPACE_DIR,
+	siteImagePageFromRoute,
 	siteImagesQueryOptions,
 	siteWorkspaceDir,
 	slugifySiteName,
+	uploadSiteImage,
 } from "./site-api";
 
 // The dump hands back project-relative entry paths and the entry endpoints
@@ -293,5 +299,118 @@ describe("site content and image query options", () => {
 		expect(
 			contentEntryQueryOptions("proj-1", "site-1", "posts", "").enabled,
 		).toBe(false);
+	});
+});
+
+// Slice C: a page's own pictures live in public/images/pages/<slug>/, so the
+// folder name the UI shows and the slug the API accepts are one mapping, and the
+// library stays a single listing the panels filter rather than a fetch per page.
+describe("image library page folders", () => {
+	const pageFixture = (over: Partial<SitePage>): SitePage =>
+		({
+			route: "/about",
+			file: "src/content/pages/about.json",
+			kind: "entry",
+			entry: "about",
+			editable: true,
+			in_menu: false,
+			locale: "",
+			title: "About",
+			description: "",
+			updated_at: "2026-01-01T00:00:00.000Z",
+			size: 10,
+			...over,
+		}) as SitePage;
+
+	it("spells a route the way its folder is named", () => {
+		expect(siteImagePageFromRoute("/")).toBe("home");
+		expect(siteImagePageFromRoute("")).toBe("home");
+		expect(siteImagePageFromRoute("/About/")).toBe("about");
+		expect(siteImagePageFromRoute("/pricing/team")).toBe("pricing-team");
+		expect(siteImagePageFromRoute("/Blog_Post/")).toBe("blog-post");
+		// The API's own cap: a longer route names a folder nobody can ask for.
+		expect(siteImagePageFromRoute(`/${"a".repeat(90)}`)).toHaveLength(80);
+	});
+
+	it("maps a record onto its folder by the file's stem", () => {
+		expect(imagePageForEntry("index.json")).toBe("home");
+		expect(imagePageForEntry("home.json")).toBe("home");
+		expect(imagePageForEntry("about.json")).toBe("about");
+		expect(imagePageForEntry("src/content/pages/ru/team.json")).toBe("team");
+		// Nothing open is not a folder: the caller works on the library's root.
+		expect(imagePageForEntry("")).toBe("");
+
+		expect(imagePageForSitePage(pageFixture({ entry: "", file: "" }))).toBe(
+			"about",
+		);
+		expect(
+			imagePageForSitePage(
+				pageFixture({
+					route: "/",
+					entry: "",
+					file: "src/pages/index.astro",
+				}),
+			),
+		).toBe("home");
+		// A route the walk cannot name a folder for still answers for the home
+		// page rather than for the library's root.
+		expect(
+			imagePageForSitePage(pageFixture({ route: "/", entry: "", file: "" })),
+		).toBe("home");
+	});
+
+	it("filters the whole listing without asking the server again", () => {
+		const images = [
+			{ name: "hero.jpg", url: "/images/hero.jpg", size: 5 },
+			{
+				name: "one.png",
+				page: "about",
+				url: "/images/pages/about/one.png",
+				size: 7,
+			},
+			{
+				name: "hero.jpg",
+				page: "home",
+				url: "/images/pages/home/hero.jpg",
+				size: 9,
+			},
+		];
+		expect(filterSiteImagesByPage(images, "")).toHaveLength(3);
+		expect(filterSiteImagesByPage(images, "about")).toEqual([images[1]]);
+		// The root's picture is not "some page's": only an empty page selects it.
+		expect(filterSiteImagesByPage(images, "home")).toEqual([images[2]]);
+		expect(filterSiteImagesByPage(images, "missing")).toEqual([]);
+	});
+
+	// The page rides as a query parameter on reads and inside the body on the
+	// upload; an empty page is left out entirely, which is what keeps the old
+	// root-only calls byte-identical.
+	it("carries the page to the API only when one is named", async () => {
+		mockGet.mockReset();
+		mockPost.mockReset();
+		mockGet.mockResolvedValue({ data: { data: { images: [] } } });
+		mockPost.mockResolvedValue({ data: { data: { name: "hero.png" } } });
+
+		await listSiteImages("proj-1", "site-1");
+		expect(mockGet).toHaveBeenCalledWith(
+			"/projects/proj-1/sites/site-1/images",
+			{ params: undefined },
+		);
+		await listSiteImages("proj-1", "site-1", "about");
+		expect(mockGet).toHaveBeenLastCalledWith(
+			"/projects/proj-1/sites/site-1/images",
+			{ params: { page: "about" } },
+		);
+
+		await uploadSiteImage("proj-1", "site-1", "hero.png", "YWJj");
+		expect(mockPost).toHaveBeenLastCalledWith(
+			"/projects/proj-1/sites/site-1/images",
+			{ name: "hero.png", content_base64: "YWJj" },
+		);
+		await uploadSiteImage("proj-1", "site-1", "hero.png", "YWJj", "about");
+		expect(mockPost).toHaveBeenLastCalledWith(
+			"/projects/proj-1/sites/site-1/images",
+			{ name: "hero.png", content_base64: "YWJj", page: "about" },
+		);
 	});
 });

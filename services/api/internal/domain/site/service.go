@@ -290,24 +290,28 @@ type Service interface {
 	// round-trips is a preview that shows mixed content.
 	EnsurePreview(ctx context.Context, projectID, siteID uuid.UUID) (*PreviewState, error)
 	// ListSiteImages reports the site's image library (public/images and
-	// the details stored in .metadata.json beside it — growth-plan slice J).
-	ListSiteImages(ctx context.Context, projectID, siteID uuid.UUID) ([]SiteImage, error)
-	// UploadSiteImage lands one uploaded file into the library and
-	// auto-commits when the site has a Git repository linked.
+	// its per-page folders under public/images/pages, with the details each
+	// folder stores in .metadata.json — growth-plan slice J). An empty page
+	// asks for the whole library, otherwise for that page's folder alone.
+	ListSiteImages(ctx context.Context, projectID, siteID uuid.UUID, page string) ([]SiteImage, error)
+	// UploadSiteImage lands one uploaded file into the library — the page's
+	// folder when the input names one — and auto-commits when the site has a
+	// Git repository linked.
 	UploadSiteImage(ctx context.Context, projectID, siteID uuid.UUID, in UploadSiteImageInput) (*SiteImage, error)
 	// GenerateSiteImage draws one library image with the instance's
 	// configured image provider (growth-plan slice K) and lands it through
 	// the same write + auto-commit path as an upload.
 	GenerateSiteImage(ctx context.Context, projectID, siteID uuid.UUID, in GenerateSiteImageInput) (*SiteImage, error)
 	// UpdateSiteImageMetadata writes one image's alt/focalPoint/crop into
-	// .metadata.json — only the keys the patch carries change.
-	UpdateSiteImageMetadata(ctx context.Context, projectID, siteID uuid.UUID, name string, patch SiteImageMetadataPatch) (*SiteImage, error)
+	// the .metadata.json of the folder that holds it — only the keys the
+	// patch carries change.
+	UpdateSiteImageMetadata(ctx context.Context, projectID, siteID uuid.UUID, name, page string, patch SiteImageMetadataPatch) (*SiteImage, error)
 	// DeleteSiteImage removes one image and its metadata entry.
-	DeleteSiteImage(ctx context.Context, projectID, siteID uuid.UUID, name string) error
+	DeleteSiteImage(ctx context.Context, projectID, siteID uuid.UUID, name, page string) error
 	// GetSiteImageContent reads one library image's bytes as base64 — the
 	// library's thumbnails ride it (the browser has no route to the
 	// environment's filesystem).
-	GetSiteImageContent(ctx context.Context, projectID, siteID uuid.UUID, name string) (string, error)
+	GetSiteImageContent(ctx context.Context, projectID, siteID uuid.UUID, name, page string) (string, error)
 	// CommitSiteWorkspace commits the whole site workspace (growth-plan slice
 	// K, studio stage 2): the landing half of "Править с ИИ" — an agent turn that
 	// edited files in the environment finalizes through it and the auto-deploy

@@ -77,12 +77,15 @@ export function isImageField(
 export function SiteImageGenerateDialog({
 	projectId,
 	siteId,
+	page = "",
 	open,
 	onOpenChange,
 	onGenerated,
 }: {
 	projectId: string;
 	siteId: string;
+	/** The page's folder the picture is filed into ('' = the library's root). */
+	page?: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onGenerated?: (image: SiteImage) => void;
@@ -109,6 +112,7 @@ export function SiteImageGenerateDialog({
 				prompt: prompt.trim(),
 				...(name.trim() ? { name: name.trim() } : {}),
 				...(size.trim() ? { size: size.trim() } : {}),
+				...(page ? { page } : {}),
 			}),
 		onSuccess: (image) => {
 			// The library is a live listing of the environment's files — refresh

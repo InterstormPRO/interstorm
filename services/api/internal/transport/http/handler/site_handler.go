@@ -957,17 +957,26 @@ func (h *SiteHandler) EnsurePreview(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, body)
 }
 
+// siteImagePageParam is the optional ?page= query one of the library's routes
+// carries: the page whose folder holds the picture. Absent is the library's
+// root, exactly as before the per-page folders existed, and the service maps a
+// route to its folder name for the caller.
+func siteImagePageParam(r *http.Request) string {
+	return strings.TrimSpace(r.URL.Query().Get("page"))
+}
+
 // ListSiteImages handles GET .../sites/:siteId/images — the site's image
-// library (slice J): the public/images files with their size and the
-// details stored in .metadata.json. Read-only, so it sits on sites:read
-// like the content collections.
+// library (slice J): the public/images files plus those of the page folders
+// under public/images/pages, with their size and the details stored in the
+// .metadata.json of each folder. ?page= narrows the answer to one page.
+// Read-only, so it sits on sites:read like the content collections.
 func (h *SiteHandler) ListSiteImages(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	images, err := h.svc.ListSiteImages(r.Context(), projectID, siteID)
+	images, err := h.svc.ListSiteImages(r.Context(), projectID, siteID, siteImagePageParam(r))
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -976,8 +985,9 @@ func (h *SiteHandler) ListSiteImages(w http.ResponseWriter, r *http.Request) {
 }
 
 // UploadSiteImage handles POST .../sites/:siteId/images — one file into the
-// library (the content travels base64-encoded; the service chunks it into
-// the environment). It touches the workspace, so it sits on sites:write.
+// library (the content travels base64-encoded; the service chunks it into the
+// environment, and the body's optional page picks the page's folder). It touches
+// the workspace, so it sits on sites:write.
 func (h *SiteHandler) UploadSiteImage(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
@@ -991,6 +1001,7 @@ func (h *SiteHandler) UploadSiteImage(w http.ResponseWriter, r *http.Request) {
 	}
 	image, err := h.svc.UploadSiteImage(r.Context(), projectID, siteID, sitedom.UploadSiteImageInput{
 		Name:       req.Name,
+		Page:       req.Page,
 		ContentB64: req.ContentB64,
 		ContentLen: int64(len(req.ContentB64) * 3 / 4),
 	})
@@ -1004,7 +1015,8 @@ func (h *SiteHandler) UploadSiteImage(w http.ResponseWriter, r *http.Request) {
 // GenerateSiteImage handles POST .../sites/:siteId/images/generate — draws
 // one library image with the instance's configured image provider (slice K,
 // decision 14). Generation runs server-side and takes tens of seconds; the
-// finished bytes then land through the upload's write + auto-commit path.
+// finished bytes then land through the upload's write + auto-commit path, into
+// the folder the body's page names.
 func (h *SiteHandler) GenerateSiteImage(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
@@ -1020,6 +1032,7 @@ func (h *SiteHandler) GenerateSiteImage(w http.ResponseWriter, r *http.Request) 
 		Prompt: req.Prompt,
 		Name:   req.Name,
 		Size:   req.Size,
+		Page:   req.Page,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -1053,8 +1066,9 @@ func (h *SiteHandler) CommitSiteWorkspace(w http.ResponseWriter, r *http.Request
 }
 
 // UpdateSiteImageMetadata handles PUT .../sites/:siteId/images/:imageName/
-// metadata — alt/focalPoint/crop into the library's .metadata.json. Only
-// the keys the body carries change; an explicit null clears one.
+// metadata — alt/focalPoint/crop into the .metadata.json of the folder the
+// picture lives in (?page=). Only the keys the body carries change; an explicit
+// null clears one.
 func (h *SiteHandler) UpdateSiteImageMetadata(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
@@ -1094,7 +1108,7 @@ func (h *SiteHandler) UpdateSiteImageMetadata(w http.ResponseWriter, r *http.Req
 		}
 		patch.Crop = crop
 	}
-	image, err := h.svc.UpdateSiteImageMetadata(r.Context(), projectID, siteID, chi.URLParam(r, "imageName"), patch)
+	image, err := h.svc.UpdateSiteImageMetadata(r.Context(), projectID, siteID, chi.URLParam(r, "imageName"), siteImagePageParam(r), patch)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -1104,14 +1118,15 @@ func (h *SiteHandler) UpdateSiteImageMetadata(w http.ResponseWriter, r *http.Req
 
 // GetSiteImageContent handles GET .../sites/:siteId/images/:imageName/
 // content — one library image's bytes as base64, the library's thumbnail
-// source (the browser has no route to the environment's filesystem).
+// source (the browser has no route to the environment's filesystem). ?page=
+// names the folder the picture sits in.
 func (h *SiteHandler) GetSiteImageContent(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	content, err := h.svc.GetSiteImageContent(r.Context(), projectID, siteID, chi.URLParam(r, "imageName"))
+	content, err := h.svc.GetSiteImageContent(r.Context(), projectID, siteID, chi.URLParam(r, "imageName"), siteImagePageParam(r))
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -1120,14 +1135,14 @@ func (h *SiteHandler) GetSiteImageContent(w http.ResponseWriter, r *http.Request
 }
 
 // DeleteSiteImage handles DELETE .../sites/:siteId/images/:imageName —
-// unlinks the file and its metadata entry.
+// unlinks the file and its metadata entry from the folder ?page= names.
 func (h *SiteHandler) DeleteSiteImage(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	if err := h.svc.DeleteSiteImage(r.Context(), projectID, siteID, chi.URLParam(r, "imageName")); err != nil {
+	if err := h.svc.DeleteSiteImage(r.Context(), projectID, siteID, chi.URLParam(r, "imageName"), siteImagePageParam(r)); err != nil {
 		presenter.Error(w, r, err)
 		return
 	}

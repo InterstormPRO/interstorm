@@ -1696,6 +1696,9 @@
 				"cancel": "Cancelar",
 				"cropInvalid": "O recorte deve caber dentro da imagem.",
 				"generateAction": "Gerar",
+				"pageLabel": "Página",
+				"pageAll": "Todas as páginas",
+				"emptyPage": "Ainda não há imagens na pasta “{{page}}” — envie a primeira.",
 				"generate": {
 					"title": "Gerar uma imagem",
 					"description": "A imagem é criada pelo provedor de imagens da instância e salva na biblioteca deste site.",
@@ -1711,6 +1714,17 @@
 					"nameInvalid": "Esse nome de arquivo não serve — use um nome simples como hero.png (letras, dígitos, hífens, sublinhados).",
 					"failed": "Não foi possível gerar a imagem. Tente de novo ou reformule o prompt."
 				}
+			},
+			"picker": {
+				"title": "Escolher uma imagem",
+				"action": "Escolher",
+				"description": "As imagens desta página ficam em public/images/pages/{{page}}/; enviar e gerar salvam a nova ali.",
+				"descriptionAll": "Todas as imagens da biblioteca do site. Enviar e gerar salvam na raiz dela.",
+				"upload": "Enviar",
+				"showAll": "Todas as imagens do site",
+				"showPage": "Somente esta página",
+				"empty": "Ainda não há nada aqui — envie uma imagem.",
+				"cancel": "Cancelar"
 			},
 			"ai": {
 				"title": "Editar com IA",

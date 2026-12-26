@@ -1922,6 +1922,72 @@
 				"download": "Baixar",
 				"delete": "Excluir",
 				"deleteConfirm": "Excluir o arquivo?"
+			},
+			"chrome": {
+				"title": "Cabeçalho e rodapé",
+				"description": "A barra superior e o rodapé que todas as páginas do site trazem. Os valores ficam no arquivo de configurações do próprio site, então o editor de conteúdo e o agente leem exatamente a mesma coisa.",
+				"loadFailed": "Não foi possível ler as configurações do site.",
+				"noKit": "Este site é anterior ao cabeçalho e ao rodapé compartilhados. Aplicar o kit do site adiciona os dois, junto com estas configurações.",
+				"applyKit": "Aplicar o kit",
+				"applyKitSaving": "Aplicando…",
+				"applyKitFailed": "Não foi possível aplicar o kit.",
+				"noEntry": "O arquivo de configurações ainda não existe — salvar cria ele.",
+				"section": {
+					"head": "Metadados",
+					"headHint": "O nome, a descrição e a imagem que um link compartilhado mostra.",
+					"header": "Cabeçalho",
+					"headerHint": "O link da marca, o menu e o botão no topo das páginas.",
+					"footer": "Rodapé",
+					"footerHint": "Contato, redes e a nota legal no final."
+				},
+				"field": {
+					"name": "Nome do site",
+					"description": "Descrição",
+					"logo": "Logo",
+					"ogImage": "Imagem de pré-visualização",
+					"home": "Link inicial",
+					"menu": "Itens do menu",
+					"ctaLabel": "Texto do botão",
+					"ctaHref": "Link do botão",
+					"ctaForm": "Formulário do botão",
+					"email": "E-mail",
+					"phone": "Telefone",
+					"address": "Endereço",
+					"socials": "Redes sociais",
+					"legal": "Nota legal"
+				},
+				"hint": {
+					"name": "A marca do cabeçalho e o final do título de cada página.",
+					"description": "A meta descrição herdada por uma página que não tem a sua.",
+					"logo": "Um caminho dentro do site, ex.: /images/logo.svg.",
+					"ogImage": "A imagem de um link compartilhado, ex.: /images/og.png.",
+					"home": "Para onde leva um clique na marca. Vazio significa /.",
+					"ctaLabel": "Deixe vazio para ocultar o botão.",
+					"ctaHref": "A página para a qual o botão leva.",
+					"ctaForm": "O alias do formulário lead para o qual o botão rola.",
+					"email": "Aparece como link mailto:.",
+					"phone": "Aparece como link tel:.",
+					"address": "Uma linha de endereço postal.",
+					"legal": "Razão social, inscrição fiscal, link aos termos."
+				},
+				"row": {
+					"label": "Rótulo",
+					"href": "Caminho",
+					"socialLabel": "Rede"
+				},
+				"emptyMenu": "Ainda não há itens de menu.",
+				"emptySocials": "Ainda não há redes sociais.",
+				"addMenu": "Adicionar item",
+				"addSocial": "Adicionar rede",
+				"moveUp": "Subir",
+				"moveDown": "Descer",
+				"removeRow": "Remover",
+				"save": "Salvar",
+				"saving": "Salvando…",
+				"reset": "Descartar alterações",
+				"readOnly": "Estas configurações são somente para leitura.",
+				"nameRequired": "O nome do site não pode ficar vazio.",
+				"saveFailed": "As configurações não puderam ser salvas. Revise os valores e tente de novo."
 			}
 		},
 		"wizard": {
@@ -2072,7 +2138,8 @@
 				"design": "Aparência",
 				"domain": "Domínio",
 				"languages": "Idiomas",
-				"forms": "Formulários"
+				"forms": "Formulários",
+				"chrome": "Cabeçalho e rodapé"
 			}
 		},
 		"dev": {

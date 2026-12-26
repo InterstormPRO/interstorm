@@ -1922,6 +1922,72 @@
 				"download": "다운로드",
 				"delete": "삭제",
 				"deleteConfirm": "파일을 삭제할까요?"
+			},
+			"chrome": {
+				"title": "헤더와 푸터",
+				"description": "사이트의 모든 페이지가 공유하는 위·아래 부분입니다. 값은 사이트 자체의 설정 파일에 저장되므로 콘텐츠 편집기와 에이전트가 정확히 같은 것을 봅니다.",
+				"loadFailed": "사이트 설정을 읽을 수 없습니다.",
+				"noKit": "이 사이트는 공통 헤더와 푸터 이전에 만들어졌습니다. 사이트 키트를 적용하면 두 가지와 이 설정이 함께 추가됩니다.",
+				"applyKit": "키트 적용",
+				"applyKitSaving": "적용 중…",
+				"applyKitFailed": "키트를 적용할 수 없습니다.",
+				"noEntry": "설정 파일이 아직 없습니다 — 저장하면 생성됩니다.",
+				"section": {
+					"head": "메타 정보",
+					"headHint": "이름, 설명, 공유된 링크에 표시되는 이미지.",
+					"header": "헤더",
+					"headerHint": "브랜드 링크, 메뉴, 각 페이지 상단의 버튼.",
+					"footer": "푸터",
+					"footerHint": "연락처, 소셜 링크, 하단의 법적 문구."
+				},
+				"field": {
+					"name": "사이트 이름",
+					"description": "설명",
+					"logo": "로고",
+					"ogImage": "미리보기 이미지",
+					"home": "홈 링크",
+					"menu": "메뉴 항목",
+					"ctaLabel": "버튼 텍스트",
+					"ctaHref": "버튼 링크",
+					"ctaForm": "버튼 폼",
+					"email": "이메일",
+					"phone": "전화번호",
+					"address": "주소",
+					"socials": "소셜 링크",
+					"legal": "법적 문구"
+				},
+				"hint": {
+					"name": "헤더의 브랜드와 모든 페이지 제목의 끝부분.",
+					"description": "자체 설명이 없는 페이지가 물려받는 기본 설명.",
+					"logo": "사이트 내부 경로, 예: /images/logo.svg.",
+					"ogImage": "링크를 공유할 때 표시되는 이미지, 예: /images/og.png.",
+					"home": "브랜드를 클릭하면 이동하는 곳. 비워 두면 /.",
+					"ctaLabel": "버튼을 숨기려면 비워 두세요.",
+					"ctaHref": "버튼이 이동하는 페이지.",
+					"ctaForm": "버튼이 스크롤하는 리드 폼의 슬러그.",
+					"email": "mailto: 링크로 표시됩니다.",
+					"phone": "tel: 링크로 표시됩니다.",
+					"address": "우편 주소 한 줄.",
+					"legal": "회사 이름, 사업자 번호, 약관 링크."
+				},
+				"row": {
+					"label": "문구",
+					"href": "경로",
+					"socialLabel": "네트워크"
+				},
+				"emptyMenu": "아직 메뉴 항목이 없습니다.",
+				"emptySocials": "아직 소셜 링크가 없습니다.",
+				"addMenu": "메뉴 추가",
+				"addSocial": "소셜 링크 추가",
+				"moveUp": "위로",
+				"moveDown": "아래로",
+				"removeRow": "삭제",
+				"save": "저장",
+				"saving": "저장 중…",
+				"reset": "변경 취소",
+				"readOnly": "이 설정은 읽기만 가능합니다.",
+				"nameRequired": "사이트 이름은 비워 둘 수 없습니다.",
+				"saveFailed": "설정을 저장할 수 없습니다. 값을 확인한 뒤 다시 시도하세요."
 			}
 		},
 		"wizard": {
@@ -2072,7 +2138,8 @@
 				"design": "디자인",
 				"domain": "도메인",
 				"languages": "언어",
-				"forms": "양식"
+				"forms": "양식",
+				"chrome": "헤더와 푸터"
 			}
 		},
 		"dev": {

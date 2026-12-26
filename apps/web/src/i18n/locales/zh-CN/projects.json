@@ -1922,6 +1922,72 @@
 				"download": "下载",
 				"delete": "删除",
 				"deleteConfirm": "删除该文件？"
+			},
+			"chrome": {
+				"title": "页眉与页脚",
+				"description": "网站每个页面都带的顶部栏和底部区。这些值保存在站点自身的设置文件里，因此内容编辑器和智能体读到的是同一份。",
+				"loadFailed": "无法读取网站设置。",
+				"noKit": "该网站建于共用页眉页脚之前。应用站点套件会同时添加它们和这些设置。",
+				"applyKit": "应用套件",
+				"applyKitSaving": "正在应用…",
+				"applyKitFailed": "套件应用失败。",
+				"noEntry": "设置文件还不存在 — 保存时会创建它。",
+				"section": {
+					"head": "页面信息",
+					"headHint": "名称、描述以及分享链接时显示的图片。",
+					"header": "页眉",
+					"headerHint": "品牌链接、菜单和每个页面顶部的按钮。",
+					"footer": "页脚",
+					"footerHint": "联系方式、社交链接和底部的法律说明。"
+				},
+				"field": {
+					"name": "网站名称",
+					"description": "描述",
+					"logo": "标志",
+					"ogImage": "预览图",
+					"home": "首页链接",
+					"menu": "菜单项",
+					"ctaLabel": "按钮文字",
+					"ctaHref": "按钮链接",
+					"ctaForm": "按钮表单",
+					"email": "邮箱",
+					"phone": "电话",
+					"address": "地址",
+					"socials": "社交链接",
+					"legal": "法律说明"
+				},
+				"hint": {
+					"name": "页眉中的品牌名以及每个页面标题的后缀。",
+					"description": "没有自身描述的页面会沿用的默认描述。",
+					"logo": "站内的路径，例如 /images/logo.svg。",
+					"ogImage": "分享链接时显示的图片，例如 /images/og.png。",
+					"home": "点击品牌后前往的位置。留空即 /。",
+					"ctaLabel": "留空则不显示按钮。",
+					"ctaHref": "按钮指向的页面。",
+					"ctaForm": "按钮滚动到的线索表单标识。",
+					"email": "以 mailto: 链接形式显示。",
+					"phone": "以 tel: 链接形式显示。",
+					"address": "一行通讯地址。",
+					"legal": "公司名称、税号、条款链接。"
+				},
+				"row": {
+					"label": "文字",
+					"href": "路径",
+					"socialLabel": "平台"
+				},
+				"emptyMenu": "还没有菜单项。",
+				"emptySocials": "还没有社交链接。",
+				"addMenu": "添加菜单项",
+				"addSocial": "添加社交链接",
+				"moveUp": "上移",
+				"moveDown": "下移",
+				"removeRow": "移除",
+				"save": "保存",
+				"saving": "正在保存…",
+				"reset": "放弃更改",
+				"readOnly": "这些设置只能查看。",
+				"nameRequired": "网站名称不能为空。",
+				"saveFailed": "设置未能保存。请检查数值后重试。"
 			}
 		},
 		"wizard": {
@@ -2072,7 +2138,8 @@
 				"design": "外观",
 				"domain": "域名",
 				"languages": "语言",
-				"forms": "表单"
+				"forms": "表单",
+				"chrome": "页眉与页脚"
 			}
 		},
 		"dev": {

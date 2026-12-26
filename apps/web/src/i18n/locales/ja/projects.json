@@ -1922,6 +1922,72 @@
 				"download": "ダウンロード",
 				"delete": "削除",
 				"deleteConfirm": "ファイルを削除しますか？"
+			},
+			"chrome": {
+				"title": "ヘッダーとフッター",
+				"description": "サイトのすべてのページに共通する上部と下部です。値はサイト自身の設定ファイルに保存されるので、コンテンツエディタもエージェントも同じものを読みます。",
+				"loadFailed": "サイトの設定を読めませんでした。",
+				"noKit": "このサイトは共通のヘッダーとフッターより前で作られています。サイトキットを適用すると、両方とこれらの設定が追加されます。",
+				"applyKit": "キットを適用",
+				"applyKitSaving": "適用中…",
+				"applyKitFailed": "キットを適用できませんでした。",
+				"noEntry": "設定ファイルはまだありません — 保存すると作成されます。",
+				"section": {
+					"head": "ヘッド情報",
+					"headHint": "名前、説明、共有リンクに表示される画像。",
+					"header": "ヘッダー",
+					"headerHint": "ブランドリンク、メニュー、各ページ上部のボタン。",
+					"footer": "フッター",
+					"footerHint": "連絡先、SNS、ページ下部の法的情報。"
+				},
+				"field": {
+					"name": "サイト名",
+					"description": "説明",
+					"logo": "ロゴ",
+					"ogImage": "プレビュー画像",
+					"home": "ホームへのリンク",
+					"menu": "メニュー項目",
+					"ctaLabel": "ボタンのテキスト",
+					"ctaHref": "ボタンのリンク",
+					"ctaForm": "ボタンのフォーム",
+					"email": "メール",
+					"phone": "電話",
+					"address": "住所",
+					"socials": "SNSリンク",
+					"legal": "法的情報"
+				},
+				"hint": {
+					"name": "ヘッダーのブランドと各ページタイトルの末尾。",
+					"description": "独自の説明がないページが引き継ぐ既定の説明。",
+					"logo": "サイト内のパス、例 /images/logo.svg。",
+					"ogImage": "リンク共有時に表示される画像、例 /images/og.png。",
+					"home": "ブランドをクリックしたときの移動先。空なら /。",
+					"ctaLabel": "空にするとボタンは表示されません。",
+					"ctaHref": "ボタンが移動するページ。",
+					"ctaForm": "ボタンがスクロールするリードフォームのスラッグ。",
+					"email": "mailto: リンクとして表示されます。",
+					"phone": "tel: リンクとして表示されます。",
+					"address": "郵便住所を1行で。",
+					"legal": "会社名、納税番号、利用規約へのリンク。"
+				},
+				"row": {
+					"label": "表示テキスト",
+					"href": "パス",
+					"socialLabel": "ネットワーク"
+				},
+				"emptyMenu": "メニュー項目はまだありません。",
+				"emptySocials": "SNSリンクはまだありません。",
+				"addMenu": "メニューを追加",
+				"addSocial": "SNSを追加",
+				"moveUp": "上に移動",
+				"moveDown": "下に移動",
+				"removeRow": "削除",
+				"save": "保存",
+				"saving": "保存中…",
+				"reset": "変更を破棄",
+				"readOnly": "この設定は閲覧のみ可能です。",
+				"nameRequired": "サイト名は必須です。",
+				"saveFailed": "設定を保存できませんでした。値を確認して再試行してください。"
 			}
 		},
 		"wizard": {
@@ -2072,7 +2138,8 @@
 				"design": "デザイン",
 				"domain": "ドメイン",
 				"languages": "言語",
-				"forms": "フォーム"
+				"forms": "フォーム",
+				"chrome": "ヘッダーとフッター"
 			}
 		},
 		"dev": {

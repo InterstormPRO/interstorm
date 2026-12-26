@@ -1922,6 +1922,72 @@
 				"download": "Tải xuống",
 				"delete": "Xóa",
 				"deleteConfirm": "Xóa tệp này?"
+			},
+			"chrome": {
+				"title": "Đầu trang và cuối trang",
+				"description": "Thanh trên và phần cuối có trên mọi trang của site. Giá trị nằm trong tệp cấu hình của chính site, nên trình sửa nội dung và agent đọc đúng cùng một thứ.",
+				"loadFailed": "Không đọc được cấu hình của site.",
+				"noKit": "Site này tạo trước khi có đầu trang và cuối trang chung. Áp dụng bộ kit site sẽ thêm cả hai cùng các cấu hình ở đây.",
+				"applyKit": "Áp dụng bộ kit",
+				"applyKitSaving": "Đang áp dụng…",
+				"applyKitFailed": "Không áp dụng được bộ kit.",
+				"noEntry": "Tệp cấu hình chưa tồn tại — lưu sẽ tạo ra.",
+				"section": {
+					"head": "Siêu dữ liệu",
+					"headHint": "Tên, mô tả và ảnh hiển thị khi chia sẻ liên kết.",
+					"header": "Đầu trang",
+					"headerHint": "Liên kết thương hiệu, menu và nút trên mỗi trang.",
+					"footer": "Cuối trang",
+					"footerHint": "Thông tin liên hệ, mạng xã hội và dòng pháp lý."
+				},
+				"field": {
+					"name": "Tên site",
+					"description": "Mô tả",
+					"logo": "Biểu trưng",
+					"ogImage": "Ảnh xem trước",
+					"home": "Liên kết trang chủ",
+					"menu": "Mục menu",
+					"ctaLabel": "Chữ trên nút",
+					"ctaHref": "Liên kết của nút",
+					"ctaForm": "Biểu mẫu của nút",
+					"email": "Email",
+					"phone": "Điện thoại",
+					"address": "Địa chỉ",
+					"socials": "Mạng xã hội",
+					"legal": "Dòng pháp lý"
+				},
+				"hint": {
+					"name": "Thương hiệu ở đầu trang và phần cuối tiêu đề mỗi trang.",
+					"description": "Mô tả meta mặc định mà trang chưa có sẽ kế thừa.",
+					"logo": "Đường dẫn trong site, ví dụ /images/logo.svg.",
+					"ogImage": "Ảnh hiển thị khi chia sẻ liên kết, ví dụ /images/og.png.",
+					"home": "Nhấp vào thương hiệu sẽ đi đâu. Để trống nghĩa là /.",
+					"ctaLabel": "Để trống để ẩn nút.",
+					"ctaHref": "Trang mà nút dẫn tới.",
+					"ctaForm": "Định danh biểu mẫu khách hàng mà nút cuộn tới.",
+					"email": "Hiển thị dưới dạng liên kết mailto:.",
+					"phone": "Hiển thị dưới dạng liên kết tel:.",
+					"address": "Một dòng địa chỉ bưu chính.",
+					"legal": "Tên công ty, mã số thuế, liên kết điều khoản."
+				},
+				"row": {
+					"label": "Nhãn",
+					"href": "Đường dẫn",
+					"socialLabel": "Mạng"
+				},
+				"emptyMenu": "Chưa có mục menu nào.",
+				"emptySocials": "Chưa có mạng xã hội nào.",
+				"addMenu": "Thêm mục menu",
+				"addSocial": "Thêm mạng xã hội",
+				"moveUp": "Lên trên",
+				"moveDown": "Xuống dưới",
+				"removeRow": "Xóa",
+				"save": "Lưu",
+				"saving": "Đang lưu…",
+				"reset": "Bỏ thay đổi",
+				"readOnly": "Bạn chỉ xem được các cấu hình này.",
+				"nameRequired": "Tên site không được để trống.",
+				"saveFailed": "Không lưu được cấu hình. Hãy kiểm tra giá trị rồi thử lại."
 			}
 		},
 		"wizard": {
@@ -2072,7 +2138,8 @@
 				"design": "Giao diện",
 				"domain": "Tên miền",
 				"languages": "Ngôn ngữ",
-				"forms": "Biểu mẫu"
+				"forms": "Biểu mẫu",
+				"chrome": "Đầu trang và cuối trang"
 			}
 		},
 		"dev": {

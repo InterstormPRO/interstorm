@@ -1922,6 +1922,72 @@
 				"download": "Download",
 				"delete": "Delete",
 				"deleteConfirm": "Delete the file?"
+			},
+			"chrome": {
+				"title": "Header and footer",
+				"description": "The bar and the footer every page of the site carries. The values live in the site's own settings file, so the content editor and the agent read exactly the same thing.",
+				"loadFailed": "Could not read the site's settings.",
+				"noKit": "This site predates the shared header and footer. Applying the site kit adds both, together with these settings.",
+				"applyKit": "Apply the kit",
+				"applyKitSaving": "Applying…",
+				"applyKitFailed": "The kit could not be applied.",
+				"noEntry": "The settings file does not exist yet — saving creates it.",
+				"section": {
+					"head": "Head",
+					"headHint": "The name, the description and the picture a shared link shows.",
+					"header": "Header",
+					"headerHint": "The brand link, the menu and the button at the top of every page.",
+					"footer": "Footer",
+					"footerHint": "Contacts, social links and the legal line at the bottom."
+				},
+				"field": {
+					"name": "Site name",
+					"description": "Description",
+					"logo": "Logo",
+					"ogImage": "Preview image",
+					"home": "Home link",
+					"menu": "Menu items",
+					"ctaLabel": "Button text",
+					"ctaHref": "Button link",
+					"ctaForm": "Button form",
+					"email": "Email",
+					"phone": "Phone",
+					"address": "Address",
+					"socials": "Social links",
+					"legal": "Legal line"
+				},
+				"hint": {
+					"name": "The brand in the header and the ending of every page title.",
+					"description": "The default meta description a page without one inherits.",
+					"logo": "A path inside the site, e.g. /images/logo.svg.",
+					"ogImage": "The picture a shared link shows, e.g. /images/og.png.",
+					"home": "Where a click on the brand goes. Empty means /.",
+					"ctaLabel": "Leave it empty to hide the button.",
+					"ctaHref": "The page the button links to.",
+					"ctaForm": "The slug of the lead form the button scrolls to.",
+					"email": "Shown as a mailto: link.",
+					"phone": "Shown as a tel: link.",
+					"address": "One line of postal text.",
+					"legal": "Company name, tax id, a link to the terms."
+				},
+				"row": {
+					"label": "Label",
+					"href": "Path",
+					"socialLabel": "Network"
+				},
+				"emptyMenu": "No menu items yet.",
+				"emptySocials": "No social links yet.",
+				"addMenu": "Add menu item",
+				"addSocial": "Add social link",
+				"moveUp": "Move up",
+				"moveDown": "Move down",
+				"removeRow": "Remove",
+				"save": "Save",
+				"saving": "Saving…",
+				"reset": "Discard changes",
+				"readOnly": "You can read these settings but not change them.",
+				"nameRequired": "The site name cannot be empty.",
+				"saveFailed": "The settings could not be saved. Check the values and try again."
 			}
 		},
 		"wizard": {
@@ -2072,7 +2138,8 @@
 				"design": "Design",
 				"domain": "Domain",
 				"languages": "Languages",
-				"forms": "Forms"
+				"forms": "Forms",
+				"chrome": "Header and footer"
 			}
 		},
 		"dev": {

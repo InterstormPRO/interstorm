@@ -1922,6 +1922,72 @@
 				"download": "Descargar",
 				"delete": "Eliminar",
 				"deleteConfirm": "¿Eliminar el archivo?"
+			},
+			"chrome": {
+				"title": "Encabezado y pie",
+				"description": "La barra superior y el pie que lleva cada página del sitio. Los valores se guardan en el archivo de ajustes del sitio, así que el editor de contenido y el agente ven exactamente lo mismo.",
+				"loadFailed": "No se pudieron leer los ajustes del sitio.",
+				"noKit": "Este sitio es anterior al encabezado y el pie compartidos. Aplicar el conjunto del sitio añade ambos, junto con estos ajustes.",
+				"applyKit": "Aplicar el conjunto",
+				"applyKitSaving": "Aplicando…",
+				"applyKitFailed": "No se pudo aplicar el conjunto.",
+				"noEntry": "El archivo de ajustes aún no existe: guardar lo creará.",
+				"section": {
+					"head": "Metadatos",
+					"headHint": "El nombre, la descripción y la imagen que muestra un enlace compartido.",
+					"header": "Encabezado",
+					"headerHint": "El enlace de inicio, el menú y el botón de cada página.",
+					"footer": "Pie de página",
+					"footerHint": "Contacto, redes y la nota legal al final."
+				},
+				"field": {
+					"name": "Nombre del sitio",
+					"description": "Descripción",
+					"logo": "Logotipo",
+					"ogImage": "Imagen de vista previa",
+					"home": "Enlace de inicio",
+					"menu": "Elementos del menú",
+					"ctaLabel": "Texto del botón",
+					"ctaHref": "Enlace del botón",
+					"ctaForm": "Formulario del botón",
+					"email": "Correo",
+					"phone": "Teléfono",
+					"address": "Dirección",
+					"socials": "Redes sociales",
+					"legal": "Nota legal"
+				},
+				"hint": {
+					"name": "La marca del encabezado y el final del título de cada página.",
+					"description": "La descripción meta que hereda una página sin una propia.",
+					"logo": "Una ruta dentro del sitio, p. ej. /images/logo.svg.",
+					"ogImage": "La imagen de un enlace compartido, p. ej. /images/og.png.",
+					"home": "A dónde lleva un clic en la marca. Vacío significa /.",
+					"ctaLabel": "Déjelo vacío para ocultar el botón.",
+					"ctaHref": "La página a la que lleva el botón.",
+					"ctaForm": "El alias del formulario al que desplaza el botón.",
+					"email": "Se muestra como enlace mailto:.",
+					"phone": "Se muestra como enlace tel:.",
+					"address": "Una línea de dirección postal.",
+					"legal": "Razón social, identificador fiscal, enlace a las condiciones."
+				},
+				"row": {
+					"label": "Texto",
+					"href": "Ruta",
+					"socialLabel": "Red"
+				},
+				"emptyMenu": "Todavía no hay elementos de menú.",
+				"emptySocials": "Todavía no hay redes sociales.",
+				"addMenu": "Añadir elemento",
+				"addSocial": "Añadir red",
+				"moveUp": "Subir",
+				"moveDown": "Bajar",
+				"removeRow": "Quitar",
+				"save": "Guardar",
+				"saving": "Guardando…",
+				"reset": "Descartar cambios",
+				"readOnly": "Estos ajustes solo se pueden leer.",
+				"nameRequired": "El nombre del sitio no puede estar vacío.",
+				"saveFailed": "No se pudieron guardar los ajustes. Revise los valores e inténtelo de nuevo."
 			}
 		},
 		"wizard": {
@@ -2072,7 +2138,8 @@
 				"design": "Diseño",
 				"domain": "Dominio",
 				"languages": "Idiomas",
-				"forms": "Formularios"
+				"forms": "Formularios",
+				"chrome": "Encabezado y pie"
 			}
 		},
 		"dev": {

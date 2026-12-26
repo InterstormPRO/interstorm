@@ -1924,6 +1924,72 @@
 				"download": "Télécharger",
 				"delete": "Supprimer",
 				"deleteConfirm": "Supprimer le fichier ?"
+			},
+			"chrome": {
+				"title": "En-tête et pied de page",
+				"description": "La barre du haut et le pied que porte chaque page du site. Les valeurs sont écrites dans le fichier de réglages du site : l'éditeur de contenu et l'agent voient exactement la même chose.",
+				"loadFailed": "Impossible de lire les réglages du site.",
+				"noKit": "Ce site est antérieur à l'en-tête et au pied partagés. Appliquer le kit du site ajoute les deux, ainsi que ces réglages.",
+				"applyKit": "Appliquer le kit",
+				"applyKitSaving": "Application…",
+				"applyKitFailed": "Le kit n'a pas pu être appliqué.",
+				"noEntry": "Le fichier de réglages n'existe pas encore : l'enregistrement le créera.",
+				"section": {
+					"head": "Métadonnées",
+					"headHint": "Le nom, la description et l'image affichés par un lien partagé.",
+					"header": "En-tête",
+					"headerHint": "Le lien d'accueil, le menu et le bouton du haut de page.",
+					"footer": "Pied de page",
+					"footerHint": "Contact, réseaux et mention légale en bas."
+				},
+				"field": {
+					"name": "Nom du site",
+					"description": "Description",
+					"logo": "Logo",
+					"ogImage": "Image d'aperçu",
+					"home": "Lien d'accueil",
+					"menu": "Éléments du menu",
+					"ctaLabel": "Texte du bouton",
+					"ctaHref": "Lien du bouton",
+					"ctaForm": "Formulaire du bouton",
+					"email": "E-mail",
+					"phone": "Téléphone",
+					"address": "Adresse",
+					"socials": "Réseaux sociaux",
+					"legal": "Mention légale"
+				},
+				"hint": {
+					"name": "La marque de l'en-tête et la fin du titre de chaque page.",
+					"description": "La meta description héritée par une page qui n'en a pas.",
+					"logo": "Un chemin du site, par ex. /images/logo.svg.",
+					"ogImage": "L'image d'un lien partagé, par ex. /images/og.png.",
+					"home": "Où mène un clic sur la marque. Vide signifie /.",
+					"ctaLabel": "Laissez vide pour masquer le bouton.",
+					"ctaHref": "La page vers laquelle mène le bouton.",
+					"ctaForm": "L'identifiant du formulaire vers lequel le bouton fait défiler.",
+					"email": "Affiché comme lien mailto:.",
+					"phone": "Affiché comme lien tel:.",
+					"address": "Une ligne d'adresse postale.",
+					"legal": "Raison sociale, numéro fiscal, lien vers les conditions."
+				},
+				"row": {
+					"label": "Libellé",
+					"href": "Chemin",
+					"socialLabel": "Réseau"
+				},
+				"emptyMenu": "Aucun élément de menu pour l'instant.",
+				"emptySocials": "Aucun réseau social pour l'instant.",
+				"addMenu": "Ajouter un élément",
+				"addSocial": "Ajouter un réseau",
+				"moveUp": "Monter",
+				"moveDown": "Descendre",
+				"removeRow": "Retirer",
+				"save": "Enregistrer",
+				"saving": "Enregistrement…",
+				"reset": "Annuler les modifications",
+				"readOnly": "Ces réglages ne sont qu'en lecture.",
+				"nameRequired": "Le nom du site ne peut pas être vide.",
+				"saveFailed": "Les réglages n'ont pas pu être enregistrés. Vérifiez les valeurs et réessayez."
 			}
 		},
 		"wizard": {
@@ -2074,7 +2140,8 @@
 				"design": "Apparence",
 				"domain": "Domaine",
 				"languages": "Langues",
-				"forms": "Formulaires"
+				"forms": "Formulaires",
+				"chrome": "En-tête et pied de page"
 			}
 		},
 		"dev": {

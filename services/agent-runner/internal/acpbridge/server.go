@@ -75,6 +75,11 @@ type Server struct {
 	// individual request, not server startup.
 	SandboxMgr      sandbox.FullBackend
 	EnvironmentRepo *postgres.EnvironmentRepository
+	// portsPendingRestartSetter overrides where setPortsPendingRestart writes
+	// the flag; nil means EnvironmentRepo.SetPortsPendingRestart. Unexported
+	// so only tests in this package swap it to observe the write without a
+	// database.
+	portsPendingRestartSetter func(ctx context.Context, environmentID uuid.UUID, pending bool) error
 	// SSHKeyRepo backs both ExecuteCreateEnvironment's post-create sshd
 	// bootstrap and the ssh-keys/sync endpoint (rendering
 	// authorized_keys). SSHPortRangeStart/End gate the whole SSH feature —

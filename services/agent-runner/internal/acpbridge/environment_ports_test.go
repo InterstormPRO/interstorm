@@ -166,12 +166,16 @@ func TestBuildPortMappings_AssignsFirstPortTheProbeDidNotClaim(t *testing.T) {
 		PortProbe:             stubProbe{busy: map[int]bool{2300: true, 2301: true}},
 	}
 
-	got := portsFromMappings(s.buildPortMappings(context.Background(), uuid.New(), 0))
+	mappings, assigned := s.buildPortMappings(context.Background(), uuid.New(), 0)
+	got := portsFromMappings(mappings)
 	// 2300/2301 are busy on the host, so the two rows land on 2302/2303 — and
 	// the second row must not be handed 2302 just because the probe never said
 	// it was busy: this call's own first assignment counts.
 	if len(got) != 2 || got[0] != 2302 || got[1] != 2303 {
 		t.Errorf("buildPortMappings published %v, want [2302 2303]", got)
+	}
+	if !assigned {
+		t.Error("buildPortMappings reported no assignment, want true — both rows were assigned here")
 	}
 }
 
@@ -180,11 +184,152 @@ func TestBuildPortMappings_RangeNotConfiguredPublishesNothing(t *testing.T) {
 	store := newFakeStore(row)
 	s := &Server{Log: testLogger(), PortForwardRepo: store, PortProbe: stubProbe{}}
 
-	if got := s.buildPortMappings(context.Background(), uuid.New(), 0); len(got) != 0 {
+	got, assigned := s.buildPortMappings(context.Background(), uuid.New(), 0)
+	if len(got) != 0 {
 		t.Errorf("buildPortMappings with no configured range = %v, want no mappings", got)
+	}
+	if assigned {
+		t.Error("buildPortMappings reported an assignment, want false")
 	}
 	if len(store.assigns()) != 0 {
 		t.Errorf("an unconfigured deployment must never assign a port, got %d AssignHostPort calls", len(store.assigns()))
+	}
+}
+
+// -----------------------------------------------------------------------
+// StartEnvironmentByID — ports_pending_restart when a host port is assigned
+// -----------------------------------------------------------------------
+
+// startBackend stands in for the sandbox backend in the StartEnvironmentByID
+// tests: it publishes nothing itself, but records the mapping set each start
+// asked for and, when newRef is set, reports a recreated backend (docker's
+// self-heal-gone-container path).
+type startBackend struct {
+	sandbox.FullBackend
+	mu     sync.Mutex
+	newRef string
+	seen   [][]sandbox.PortMapping
+}
+
+func (b *startBackend) StartEnvironment(_ context.Context, backendRef string, cfg sandbox.EnvironmentConfig) (*sandbox.EnvironmentHandle, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.seen = append(b.seen, append([]sandbox.PortMapping(nil), cfg.PortMappings...))
+	ref := backendRef
+	if b.newRef != "" {
+		ref = b.newRef
+	}
+	return &sandbox.EnvironmentHandle{Backend: "docker", BackendRef: ref, VolumeRef: "vol-x", BaseURL: "http://x"}, nil
+}
+
+// ExecEnvironment keeps the post-start CLI-home bootstrap (which runs in its
+// own goroutine inside StartEnvironmentByID) from hitting the nil embedded
+// backend.
+func (b *startBackend) ExecEnvironment(_ context.Context, _ string, _ []string) (string, int, error) {
+	return "", 0, nil
+}
+
+func (b *startBackend) mappings() [][]int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	sets := make([][]int, 0, len(b.seen))
+	for _, m := range b.seen {
+		sets = append(sets, portsFromMappings(m))
+	}
+	return sets
+}
+
+// newStartServer builds a Server for StartEnvironmentByID tests. pendingCalls
+// non-nil swaps in a fake that records every SetPortsPendingRestart write
+// (there is no EnvironmentRepo row in these tests).
+func newStartServer(store portForwardStore, backend sandbox.FullBackend, pendingCalls *[]bool) *Server {
+	s := &Server{
+		Log:                   testLogger(),
+		Backend:               "docker",
+		SandboxMgr:            backend,
+		PortForwardRepo:       store,
+		PortForwardRangeStart: 2300,
+		PortForwardRangeEnd:   2399,
+		PortProbe:             stubProbe{},
+	}
+	if pendingCalls != nil {
+		s.portsPendingRestartSetter = func(_ context.Context, _ uuid.UUID, pending bool) error {
+			*pendingCalls = append(*pendingCalls, pending)
+			return nil
+		}
+	}
+	return s
+}
+
+func TestStartEnvironmentByID_MarksPortsPendingRestartWhenAssigningHostPort(t *testing.T) {
+	// Boot reconciliation after PORT_FORWARD_RANGE_* is configured: the forward
+	// row has no host port, the container already exists, and a plain start
+	// cannot add the binding — so the assignment must be flagged pending,
+	// otherwise the next preview finds HostPort set + pending=false and answers
+	// 502 forever.
+	envID := uuid.New()
+	store := newFakeStore(forwardRow(4321, 0))
+	backend := &startBackend{}
+	var pendingCalls []bool
+	s := newStartServer(store, backend, &pendingCalls)
+
+	handle, _, recreated, err := s.StartEnvironmentByID(context.Background(), envID, "interstorm-env-existing", sandbox.EnvironmentConfig{EnvironmentID: envID.String()})
+	if err != nil {
+		t.Fatalf("StartEnvironmentByID = %v, want success", err)
+	}
+	if recreated != "" {
+		t.Fatalf("recreatedBackendRef = %q, want empty for an existing container", recreated)
+	}
+	if handle == nil || handle.BackendRef != "interstorm-env-existing" {
+		t.Fatalf("handle = %+v, want the existing backend ref echoed back", handle)
+	}
+	if len(pendingCalls) != 1 || !pendingCalls[0] {
+		t.Errorf("SetPortsPendingRestart calls = %v, want [true]", pendingCalls)
+	}
+	if sets := backend.mappings(); len(sets) != 1 || len(sets[0]) != 1 || sets[0][0] != 2300 {
+		t.Errorf("StartEnvironment asked to publish %v, want [[2300]]", sets)
+	}
+}
+
+func TestStartEnvironmentByID_DoesNotMarkPendingWhenNothingAssigned(t *testing.T) {
+	// Row already has a host port: this start assigned nothing new, so it
+	// must not touch the pending flag.
+	envID := uuid.New()
+	store := newFakeStore(forwardRow(4321, 2300))
+	backend := &startBackend{}
+	var pendingCalls []bool
+	s := newStartServer(store, backend, &pendingCalls)
+
+	if _, _, _, err := s.StartEnvironmentByID(context.Background(), envID, "interstorm-env-existing", sandbox.EnvironmentConfig{EnvironmentID: envID.String()}); err != nil {
+		t.Fatalf("StartEnvironmentByID = %v, want success", err)
+	}
+	if len(pendingCalls) != 0 {
+		t.Errorf("SetPortsPendingRestart calls = %v, want none", pendingCalls)
+	}
+	if sets := backend.mappings(); len(sets) != 1 || len(sets[0]) != 1 || sets[0][0] != 2300 {
+		t.Errorf("StartEnvironment asked to publish %v, want [[2300]]", sets)
+	}
+}
+
+func TestStartEnvironmentByID_RecreatedBackendAdoptsAssignedPortsWithoutPending(t *testing.T) {
+	// A container recreated by the self-heal path is built from cfg.PortMappings,
+	// so the freshly assigned port is already bound — nothing is owed, and
+	// flagging pending would force a pointless second restart.
+	envID := uuid.New()
+	store := newFakeStore(forwardRow(4321, 0))
+	backend := &startBackend{newRef: "interstorm-env-recreated"}
+	var pendingCalls []bool
+	s := newStartServer(store, backend, &pendingCalls)
+
+	_, _, recreated, err := s.StartEnvironmentByID(context.Background(), envID, "interstorm-env-gone", sandbox.EnvironmentConfig{EnvironmentID: envID.String()})
+	if err != nil {
+		t.Fatalf("StartEnvironmentByID = %v, want success", err)
+	}
+	if recreated != "interstorm-env-recreated" {
+		t.Fatalf("recreatedBackendRef = %q, want the self-healed ref", recreated)
+	}
+	if len(pendingCalls) != 0 {
+		t.Errorf("SetPortsPendingRestart calls = %v, want none for a recreated backend", pendingCalls)
 	}
 }
 

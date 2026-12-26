@@ -61,8 +61,11 @@ type Environment struct {
 	// "Restart" click on the Connect page applies the change (see
 	// docs/ai-agent/environment-management.md's "Port Forwarding"
 	// section); coldStartEnvironment's own attach path never applies it
-	// either. Read-only from agent-runner's side, same as DockerEnabled —
-	// used by executor.buildEnvironmentContext to caveat the agent-facing
+	// either. agent-runner also sets it itself via SetPortsPendingRestart
+	// when StartEnvironmentByID assigns a host port to a row while the
+	// backend already exists (see buildPortMappings) — the existing
+	// container/Pod can't adopt that binding without a restart either.
+	// Read by executor.buildEnvironmentContext to caveat the agent-facing
 	// port list rather than assert every listed address is live right
 	// now.
 	PortsPendingRestart bool `db:"ports_pending_restart"`
@@ -455,6 +458,26 @@ func (r *EnvironmentRepository) TryLockEnvironmentForStart(ctx context.Context, 
 		_, _ = conn.ExecContext(unlockCtx, `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, lockKey)
 		_ = conn.Close()
 	}, nil
+}
+
+// SetPortsPendingRestart writes environments.ports_pending_restart for id —
+// agent-runner's counterpart of services/api's identically named setter.
+// Called by acpbridge.StartEnvironmentByID when it assigns a host port to a
+// port-forward row on an environment whose container/Pod already exists: a
+// plain start never changes an existing container's bindings (and the
+// kubernetes backend only patches its Service in RestartEnvironmentPorts),
+// so without this flag nothing would ever publish the newly assigned port.
+// Marking it makes the next Restart/EnsurePreview recreate the backend with
+// the full port-mapping set.
+func (r *EnvironmentRepository) SetPortsPendingRestart(ctx context.Context, id uuid.UUID, pending bool) error {
+	if _, err := r.db.ExecContext(ctx, `
+		UPDATE environments
+		SET ports_pending_restart = $1, updated_at = now()
+		WHERE id = $2
+	`, pending, id); err != nil {
+		return fmt.Errorf("postgres: set environment %s ports_pending_restart: %w", id, err)
+	}
+	return nil
 }
 
 // AssignSSHPort picks the lowest currently-unused port in [rangeStart,

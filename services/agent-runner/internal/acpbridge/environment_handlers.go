@@ -356,22 +356,29 @@ func (s *Server) BootstrapEnvironment(ctx context.Context, environmentID uuid.UU
 // PortForwardRangeStart/End are configured. Used by ExecuteCreateEnvironment
 // (sshPort only — a brand-new environment has no forwards yet) and
 // ExecuteRestartEnvironmentPorts (the full set).
-func (s *Server) buildPortMappings(ctx context.Context, environmentID uuid.UUID, sshPort int) []sandbox.PortMapping {
+//
+// The second return value reports whether this call assigned at least one
+// host port to a row that had none. StartEnvironmentByID uses it to flag
+// ports_pending_restart: assigning a port is only bookkeeping until the
+// backend publishes it, and a plain start of an already-existing container/
+// Pod never applies a new binding (see EnvironmentConfig.PortMappings).
+func (s *Server) buildPortMappings(ctx context.Context, environmentID uuid.UUID, sshPort int) ([]sandbox.PortMapping, bool) {
 	var mappings []sandbox.PortMapping
 	if sshPort != 0 {
 		mappings = append(mappings, sandbox.PortMapping{ContainerPort: sandbox.EnvironmentSSHPort, HostPort: sshPort})
 	}
 	if s.PortForwardRepo == nil {
-		return mappings
+		return mappings, false
 	}
 	forwards, err := s.PortForwardRepo.ListForEnvironment(ctx, environmentID)
 	if err != nil {
 		s.Log.Warn("acpbridge: buildPortMappings: failed to list port forwards", "environment_id", environmentID, "error", err)
-		return mappings
+		return mappings, false
 	}
 	// Asked once for the whole set, not once per row: a fresh bind per row would
 	// re-ask the kernel about ports this same call is about to hand out.
 	exclude := s.portExcludes(ctx, s.PortForwardRangeStart, s.PortForwardRangeEnd)
+	assigned := false
 	for _, pf := range forwards {
 		if pf.HostPort == nil {
 			if s.PortForwardRangeStart == 0 || s.PortForwardRangeEnd < s.PortForwardRangeStart {
@@ -386,13 +393,14 @@ func (s *Server) buildPortMappings(ctx context.Context, environmentID uuid.UUID,
 				continue
 			}
 			pf.HostPort = &port
+			assigned = true
 			// Keep the freshly claimed number out of the next row's pick too —
 			// the probe's answer predates this call's own assignments.
 			exclude = append(exclude, port)
 		}
 		mappings = append(mappings, sandbox.PortMapping{ContainerPort: pf.ContainerPort, HostPort: *pf.HostPort})
 	}
-	return mappings
+	return mappings, assigned
 }
 
 // -----------------------------------------------------------------------
@@ -472,7 +480,7 @@ func (s *Server) ExecuteCreateEnvironment(ctx context.Context, req createEnviron
 		SecretKey:       req.SecretKey,
 		MCPDevSourceDir: s.MCPDevSourceDir,
 	}
-	cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+	cfg.PortMappings, _ = s.buildPortMappings(ctx, environmentID, sshPort)
 
 	handle, err := s.SandboxMgr.CreateEnvironment(ctx, cfg)
 	if err != nil && portcheck.IsPortAllocationError(err) &&
@@ -483,7 +491,7 @@ func (s *Server) ExecuteCreateEnvironment(ctx context.Context, req createEnviron
 		s.Log.Warn("acpbridge: environment port collided with the host, reassigning and retrying create",
 			"environment_id", req.EnvironmentID, "error", err)
 		sshPort = s.assignSSHPort(ctx, environmentID)
-		cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+		cfg.PortMappings, _ = s.buildPortMappings(ctx, environmentID, sshPort)
 		handle, err = s.SandboxMgr.CreateEnvironment(ctx, cfg)
 	}
 	if err != nil {
@@ -670,7 +678,8 @@ func (s *Server) StartEnvironmentByID(ctx context.Context, environmentID uuid.UU
 			}
 		}
 	}
-	cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+	var assigned bool
+	cfg.PortMappings, assigned = s.buildPortMappings(ctx, environmentID, sshPort)
 
 	handle, err = s.SandboxMgr.StartEnvironment(ctx, backendRef, cfg)
 	if err != nil && portcheck.IsPortAllocationError(err) &&
@@ -688,7 +697,7 @@ func (s *Server) StartEnvironmentByID(ctx context.Context, environmentID uuid.UU
 				sshPort = p
 			}
 		}
-		cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+		cfg.PortMappings, assigned = s.buildPortMappings(ctx, environmentID, sshPort)
 		handle, err = s.SandboxMgr.StartEnvironment(ctx, backendRef, cfg)
 	}
 	if err != nil {
@@ -698,8 +707,40 @@ func (s *Server) StartEnvironmentByID(ctx context.Context, environmentID uuid.UU
 	if handle.BackendRef != "" && handle.BackendRef != backendRef {
 		recreatedBackendRef = handle.BackendRef
 	}
+	// A host port assigned above is only bookkeeping until the backend
+	// publishes it. A plain start of an already-existing container/Pod never
+	// changes its bindings (see EnvironmentConfig.PortMappings), so unless
+	// StartEnvironment had to recreate it, the freshly assigned ports are not
+	// live yet — flag them so the API's Restart/EnsurePreview path recreates
+	// the backend with the full mapping set. Without this, boot reconciliation
+	// after PORT_FORWARD_RANGE_* is configured assigns host ports that no
+	// container ever binds, and the preview answers 502 while all bookkeeping
+	// says the port is published.
+	if assigned && recreatedBackendRef == "" {
+		if err := s.setPortsPendingRestart(ctx, environmentID, true); err != nil {
+			s.Log.Warn("acpbridge: failed to mark ports pending restart after assigning host port",
+				"environment_id", environmentID, "error", err)
+		} else {
+			s.Log.Info("acpbridge: assigned host port(s) to an existing backend, marked ports pending restart",
+				"environment_id", environmentID)
+		}
+	}
 	s.runPostStartBootstrap(ctx, environmentID, firstNonEmpty(recreatedBackendRef, backendRef), sshPort)
 	return handle, sshPort, recreatedBackendRef, nil
+}
+
+// setPortsPendingRestart records whether environmentID has port bindings the
+// backend still owes — hands off to EnvironmentRepo (nil means there is no
+// row to update, as in tests) unless portsPendingRestartSetter is set, which
+// lets unit tests observe the write without a database.
+func (s *Server) setPortsPendingRestart(ctx context.Context, environmentID uuid.UUID, pending bool) error {
+	if s.portsPendingRestartSetter != nil {
+		return s.portsPendingRestartSetter(ctx, environmentID, pending)
+	}
+	if s.EnvironmentRepo == nil {
+		return nil
+	}
+	return s.EnvironmentRepo.SetPortsPendingRestart(ctx, environmentID, pending)
 }
 
 // -----------------------------------------------------------------------
@@ -1352,7 +1393,7 @@ func (s *Server) ExecuteRestartEnvironmentPorts(ctx context.Context, req restart
 		SecretKey:       req.SecretKey,
 		MCPDevSourceDir: s.MCPDevSourceDir,
 	}
-	cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+	cfg.PortMappings, _ = s.buildPortMappings(ctx, environmentID, sshPort)
 
 	handle, err := s.SandboxMgr.RestartEnvironmentPorts(ctx, req.BackendRef, req.VolumeRef, cfg)
 	if err != nil && portcheck.IsPortAllocationError(err) &&
@@ -1366,7 +1407,7 @@ func (s *Server) ExecuteRestartEnvironmentPorts(ctx context.Context, req restart
 		if p := s.assignSSHPort(ctx, environmentID); p != 0 {
 			sshPort = p
 		}
-		cfg.PortMappings = s.buildPortMappings(ctx, environmentID, sshPort)
+		cfg.PortMappings, _ = s.buildPortMappings(ctx, environmentID, sshPort)
 		handle, err = s.SandboxMgr.RestartEnvironmentPorts(ctx, req.BackendRef, req.VolumeRef, cfg)
 	}
 	if err != nil {

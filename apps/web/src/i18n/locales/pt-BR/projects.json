@@ -1725,7 +1725,6 @@
 				"start": "Enviar ao agente",
 				"starting": "Iniciando…",
 				"startFailed": "Não foi possível iniciar o chat. Tente de novo.",
-				"sessionTitle": "Editar o site {{name}}",
 				"promptTemplate": "Edite o site Astro \"{{name}}\" no ambiente ligado a esta conversa.\n\nO projeto fica em {{dir}} (slug do site: {{slug}}) — leia os arquivos lá e mude no lugar, sem copiar para outro ponto.\n\nO que mudar: {{instruction}}\n\nRegras:\n- Siga o layout do starter: conteúdo em src/content, páginas em src/pages, imagens em public/images.\n- Mantenha o build passando: depois das mudanças rode as checagens do próprio site (npm run build ou astro check) e corrija o que aparecer.\n- Imagens novas vêm da ferramenta generate_site_image, assim caem em public/images e na biblioteca; referencie como /images/<arquivo>.\n- Ao terminar, chame commit_site com uma mensagem curta — o deploy automático publica esse push.",
 				"filesLabel": "Arquivos para o agente",
 				"filesUpload": "Enviar arquivos",
@@ -1991,8 +1990,31 @@
 			"chat": {
 				"title": "Assistente",
 				"new": "Nova conversa",
-				"pick": "Histórico",
-				"untitled": "Sem título"
+				"history": "Histórico",
+				"untitled": "Sem título",
+				"list": {
+					"title": "Histórico de chats",
+					"close": "Fechar",
+					"empty": "Nenhum chat ainda — o primeiro aparece aqui.",
+					"current": "Aberto",
+					"rename": "Renomear",
+					"nameLabel": "Nome do chat",
+					"renameSave": "Salvar",
+					"renameCancel": "Cancelar",
+					"delete": "Excluir",
+					"deleteConfirmTitle": "Excluir este chat?",
+					"deleteConfirmBody": "\"{{title}}\" e suas mensagens serão removidos para toda a equipe. Os arquivos do site permanecem como estão.",
+					"loadMore": "Mostrar mais",
+					"status": {
+						"queued": "Na fila",
+						"running": "Em execução",
+						"paused": "Aguardando resposta",
+						"finished": "Concluído",
+						"failed": "Falhou",
+						"stopped": "Parado"
+					},
+					"deleteConfirmAction": "Excluir chat"
+				}
 			},
 			"pages": {
 				"create": "Nova página",

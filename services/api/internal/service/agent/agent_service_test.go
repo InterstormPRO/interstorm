@@ -3,6 +3,7 @@ package agentsvc
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -76,6 +77,7 @@ type mockAgentRepo struct {
 	createAgent                          func(ctx context.Context, agent *agentdom.Agent) error
 	createAgentWithMembership            func(ctx context.Context, agent *agentdom.Agent, memberID, projectID, projectRoleID uuid.UUID) error
 	ensureEscalationAgent                func(ctx context.Context, chatAgentID uuid.UUID, sandbox *agentdom.Agent) (uuid.UUID, error)
+	setConversationTitleIfUnset          func(ctx context.Context, id uuid.UUID, title string) (bool, error)
 	updateAgent                          func(ctx context.Context, agent *agentdom.Agent) error
 	softDeleteAgent                      func(ctx context.Context, id uuid.UUID) error
 	softDeleteAgentWithMembership        func(ctx context.Context, projectID, agentID uuid.UUID) error
@@ -504,7 +506,13 @@ func (m *mockAgentRepo) EnsureEscalationAgent(ctx context.Context, chatAgentID u
 	return sandbox.ID, nil
 }
 
-func (m *mockAgentRepo) SetConversationTitleIfUnset(_ context.Context, _ uuid.UUID, _ string) (bool, error) {
+// SetConversationTitleIfUnset reports whether a title actually landed: the real
+// query affects zero rows once a user has renamed the conversation, and the
+// service only mirrors the title onto its in-memory copy when it did.
+func (m *mockAgentRepo) SetConversationTitleIfUnset(ctx context.Context, id uuid.UUID, title string) (bool, error) {
+	if m.setConversationTitleIfUnset != nil {
+		return m.setConversationTitleIfUnset(ctx, id, title)
+	}
 	return true, nil
 }
 
@@ -2970,13 +2978,181 @@ func TestStartChatSession_Success(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	resultSession, resultConv, err := svc.StartChatSession(context.Background(), projectID, agentID, memberID, "Hello", nil, nil, nil, "")
+	resultSession, resultConv, err := svc.StartChatSession(context.Background(), projectID, agentID, memberID, "", "Hello", nil, nil, nil, "")
 
 	assert.NoError(t, err)
 	assert.NotNil(t, resultSession)
 	assert.NotNil(t, resultConv)
 	assert.Equal(t, agentID, resultSession.AgentID)
 	assert.Equal(t, projectID, resultSession.ProjectID)
+}
+
+// TestStartChatSession_TitlesConversationFromFirstMessage is the chat-archive
+// half of the sites studio history list: a conversation started through
+// StartChatSession used to reach the list with no title at all (the request
+// body's title was decoded by nobody), so every chat read "Без названия" until
+// goose happened to name the ACP session — which never happens for a plain chat
+// agent. The name now comes from the opening message, through the same helper a
+// "Диалог" uses.
+func TestStartChatSession_TitlesConversationFromFirstMessage(t *testing.T) {
+	projectID := uuid.New()
+	agentID := uuid.New()
+	memberID := uuid.New()
+	var written string
+	repo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id}, nil
+		},
+		setConversationTitleIfUnset: func(_ context.Context, _ uuid.UUID, title string) (bool, error) {
+			written = title
+			return true, nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	_, conv, err := svc.StartChatSession(context.Background(), projectID, agentID, memberID, "",
+		"Сделай шапку прозрачной\nи добавь соцсети", nil, nil, nil, "")
+
+	assert.NoError(t, err)
+	// Only the first line, so a multi-paragraph request stays a readable row.
+	assert.Equal(t, "Сделай шапку прозрачной", written)
+	if assert.NotNil(t, conv.Title) {
+		assert.Equal(t, written, *conv.Title)
+	}
+}
+
+// TestStartChatSession_ExplicitTitleWins covers the studio's own case: the
+// message it sends is a boilerplate-wrapped prompt, so its first line would make
+// a useless archive row. The caller therefore names the chat, and the server
+// still normalizes what it was given (one line, rune-safe cap) instead of
+// trusting the client.
+func TestStartChatSession_ExplicitTitleWins(t *testing.T) {
+	projectID := uuid.New()
+	agentID := uuid.New()
+	memberID := uuid.New()
+	var written string
+	repo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id}, nil
+		},
+		setConversationTitleIfUnset: func(_ context.Context, _ uuid.UUID, title string) (bool, error) {
+			written = title
+			return true, nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	long := strings.Repeat("а", maxDerivedDialogTitleRunes+50)
+	_, _, err := svc.StartChatSession(context.Background(), projectID, agentID, memberID,
+		"  Переделать  hero\nостальное позже ", "Edit the Astro site …", nil, nil, nil, "")
+	assert.NoError(t, err)
+	assert.Equal(t, "Переделать hero", written)
+
+	_, _, err = svc.StartChatSession(context.Background(), projectID, agentID, memberID,
+		long, "x", nil, nil, nil, "")
+	assert.NoError(t, err)
+	assert.Len(t, []rune(written), maxDerivedDialogTitleRunes+1) // + the ellipsis
+	assert.True(t, strings.HasSuffix(written, "…"))
+}
+
+// TestStartChatSession_TitleNotClaimedWhenWriteMisses: SetConversationTitleIfUnset
+// affects zero rows once the user has renamed the conversation (or goose has
+// titled it), and the service must not report a title the row does not carry.
+func TestStartChatSession_TitleNotClaimedWhenWriteMisses(t *testing.T) {
+	projectID := uuid.New()
+	agentID := uuid.New()
+	memberID := uuid.New()
+	repo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id}, nil
+		},
+		setConversationTitleIfUnset: func(context.Context, uuid.UUID, string) (bool, error) {
+			return false, nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	_, conv, err := svc.StartChatSession(context.Background(), projectID, agentID, memberID, "", "Hello", nil, nil, nil, "")
+
+	assert.NoError(t, err)
+	assert.Nil(t, conv.Title)
+}
+
+// TestSendChatMessage_TitlesUntitledConversation covers the draft session: the
+// studio creates it empty to attach materials, so StartChatSession had no message
+// to name it from and the first real turn is SendChatMessage.
+func TestSendChatMessage_TitlesUntitledConversation(t *testing.T) {
+	projectID := uuid.New()
+	agentID := uuid.New()
+	memberID := uuid.New()
+	sessionID := uuid.New()
+	session := &agentdom.AgentChatSession{ID: sessionID, AgentID: agentID, ProjectID: projectID, MemberID: memberID}
+	paused := &agentdom.AgentConversation{
+		ID: uuid.New(), AgentID: agentID, ProjectID: projectID,
+		ChatSessionID: &sessionID, Status: "paused",
+	}
+	var written string
+	repo := &mockAgentRepo{
+		findAgentByID:           func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) { return &agentdom.Agent{ID: id}, nil },
+		findChatSessionByID:     func(_ context.Context, _ uuid.UUID) (*agentdom.AgentChatSession, error) { return session, nil },
+		claimConversationStatus: func(context.Context, uuid.UUID, string, string) (bool, error) { return true, nil },
+		updateChatSession:       func(_ context.Context, _ *agentdom.AgentChatSession) error { return nil },
+		findLatestConversationBySession: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentConversation, error) {
+			return paused, nil
+		},
+		setConversationTitleIfUnset: func(_ context.Context, _ uuid.UUID, title string) (bool, error) {
+			written = title
+			return true, nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID,
+		"Добавь форму записи в подвал", nil, nil, "")
+
+	assert.NoError(t, err)
+	assert.Equal(t, "Добавь форму записи в подвал", written)
+	if assert.NotNil(t, resultConv.Title) {
+		assert.Equal(t, written, *resultConv.Title)
+	}
+}
+
+// TestSendChatMessage_KeepsExistingTitle: a conversation the user renamed (or
+// goose titled) is never re-titled from a later reply — otherwise every answer
+// would rename the thread out from under them.
+func TestSendChatMessage_KeepsExistingTitle(t *testing.T) {
+	projectID := uuid.New()
+	agentID := uuid.New()
+	memberID := uuid.New()
+	sessionID := uuid.New()
+	owned := "Редизайн шапки"
+	session := &agentdom.AgentChatSession{ID: sessionID, AgentID: agentID, ProjectID: projectID, MemberID: memberID}
+	paused := &agentdom.AgentConversation{
+		ID: uuid.New(), AgentID: agentID, ProjectID: projectID,
+		ChatSessionID: &sessionID, Status: "paused", Title: &owned,
+	}
+	called := false
+	repo := &mockAgentRepo{
+		findAgentByID:           func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) { return &agentdom.Agent{ID: id}, nil },
+		findChatSessionByID:     func(_ context.Context, _ uuid.UUID) (*agentdom.AgentChatSession, error) { return session, nil },
+		claimConversationStatus: func(context.Context, uuid.UUID, string, string) (bool, error) { return true, nil },
+		updateChatSession:       func(_ context.Context, _ *agentdom.AgentChatSession) error { return nil },
+		findLatestConversationBySession: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentConversation, error) {
+			return paused, nil
+		},
+		setConversationTitleIfUnset: func(context.Context, uuid.UUID, string) (bool, error) {
+			called = true
+			return true, nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID,
+		"и ещё уменьши отступы", nil, nil, "")
+
+	assert.NoError(t, err)
+	assert.False(t, called, "an already-named conversation must not be re-titled")
+	assert.Equal(t, owned, *resultConv.Title)
 }
 
 // TestStartChatSession_WrongProject_ReturnsNotFound is the regression test
@@ -3004,7 +3180,7 @@ func TestStartChatSession_WrongProject_ReturnsNotFound(t *testing.T) {
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	_, _, err := svc.StartChatSession(context.Background(), projectID, agentID, memberID, "Hello", nil, nil, nil, "")
+	_, _, err := svc.StartChatSession(context.Background(), projectID, agentID, memberID, "", "Hello", nil, nil, nil, "")
 
 	assert.ErrorIs(t, err, agentdom.ErrAgentNotFound)
 }
@@ -5093,7 +5269,7 @@ func TestStartChatSession_RejectsInvalidOnBusy(t *testing.T) {
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	_, _, err := svc.StartChatSession(context.Background(), uuid.New(), uuid.New(), uuid.New(), "hi", nil, nil, nil, "explode")
+	_, _, err := svc.StartChatSession(context.Background(), uuid.New(), uuid.New(), uuid.New(), "", "hi", nil, nil, nil, "explode")
 
 	assert.ErrorIs(t, err, agentdom.ErrOnBusyInvalid)
 }

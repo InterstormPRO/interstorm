@@ -1725,7 +1725,6 @@
 				"start": "エージェントに送信",
 				"starting": "起動中…",
 				"startFailed": "チャットを開始できませんでした。もう一度お試しください。",
-				"sessionTitle": "サイト {{name}} を編集",
 				"promptTemplate": "この会話に紐づいた環境で Astro サイト「{{name}}」を編集してください。\n\nプロジェクトは {{dir}}（サイトスラッグ: {{slug}}）にあります。その場でファイルを読み、同じ場所で変更し、他所にコピーしないでください。\n\n変更内容: {{instruction}}\n\n決まり:\n- スターターの構成に従う: コンテンツは src/content、ページは src/pages、画像は public/images。\n- ビルドを通す: 編集後にサイト自身のチェック（npm run build や astro check）を実行し、指摘を直す。\n- 新しい画像は generate_site_image ツールで作成して public/images とライブラリに入り、/images/<ファイル> として参照する。\n- 完了したら commit_site を短いメッセージで呼びます。自動デプロイがその push を公開します。",
 				"filesLabel": "エージェントへのファイル",
 				"filesUpload": "ファイルをアップロード",
@@ -1991,8 +1990,31 @@
 			"chat": {
 				"title": "アシスタント",
 				"new": "新しいチャット",
-				"pick": "履歴",
-				"untitled": "無題"
+				"history": "履歴",
+				"untitled": "無題",
+				"list": {
+					"title": "チャット履歴",
+					"close": "閉じる",
+					"empty": "まだチャットはありません。最初のチャットがここに表示されます。",
+					"current": "開画中",
+					"rename": "名前を変更",
+					"nameLabel": "チャット名",
+					"renameSave": "保存",
+					"renameCancel": "キャンセル",
+					"delete": "削除",
+					"deleteConfirmTitle": "このチャットを削除しますか？",
+					"deleteConfirmBody": "「{{title}}」とそのメッセージはチーム全員から削除されます。サイトのファイルは変更されません。",
+					"loadMore": "さらに表示",
+					"status": {
+						"queued": "キュー内",
+						"running": "実行中",
+						"paused": "返信待ち",
+						"finished": "完了",
+						"failed": "失敗",
+						"stopped": "停止"
+					},
+					"deleteConfirmAction": "チャットを削除"
+				}
 			},
 			"pages": {
 				"create": "新しいページ",

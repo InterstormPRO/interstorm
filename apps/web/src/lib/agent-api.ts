@@ -432,13 +432,20 @@ export interface AgentConversation {
 	error_message?: string | null;
 	branch_name?: string | null;
 	pr_url?: string | null;
-	// Null until either goose names the underlying ACP session itself
-	// (agent-runner's best-effort copy) or the user renames the
-	// conversation directly (see updateConversationTitle below). There is
-	// no server-generated default string — fall back to the agent's name
-	// when this is absent, same as every conversation looked before this
-	// field existed.
+	// Set at creation from the opening message (or the title the caller passed),
+	// then overwritten by goose naming the underlying ACP session itself
+	// (agent-runner's best-effort copy) or by the user renaming the conversation
+	// directly (see updateConversationTitle below). There is no server-generated
+	// default string — fall back to the agent's name when this is absent.
 	title?: string | null;
+	/**
+	 * The transcript's newest dialogue line, truncated server-side to 160
+	 * characters and computed in the list query itself — a chat archive shows a
+	 * preview without fetching every conversation's events. Absent for a
+	 * conversation with no message text yet (a draft, a run that only called
+	 * tools), so the row falls back to the date alone.
+	 */
+	last_message_snippet?: string | null;
 	started_at?: string | null;
 	finished_at?: string | null;
 	created_at: string;

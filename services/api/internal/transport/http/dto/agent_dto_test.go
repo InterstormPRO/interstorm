@@ -49,6 +49,45 @@ func TestConversationFromEntity_ErrorMessageNil(t *testing.T) {
 	}
 }
 
+// TestConversationFromEntity_LastMessageSnippet is the chat archive's preview
+// line: it must survive the mapping, and a conversation with nothing to preview
+// must omit the key rather than send an empty string the UI would render as a
+// blank row.
+func TestConversationFromEntity_LastMessageSnippet(t *testing.T) {
+	snippet := "Сделай шапку прозрачной"
+	c := &agentdom.AgentConversation{
+		ID:                 uuid.New(),
+		AgentID:            uuid.New(),
+		Status:             "finished",
+		LastMessageSnippet: &snippet,
+	}
+
+	resp := ConversationFromEntity(c, ConversationCostView{})
+	if resp.LastMessageSnippet == nil || *resp.LastMessageSnippet != snippet {
+		t.Fatalf("LastMessageSnippet = %v, want %q", resp.LastMessageSnippet, snippet)
+	}
+	body, err := json.Marshal(resp)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if !strings.Contains(string(body), `"last_message_snippet":"Сделай шапку прозрачной"`) {
+		t.Errorf("response JSON lacks the preview: %s", body)
+	}
+
+	empty := ConversationFromEntity(&agentdom.AgentConversation{
+		ID:      uuid.New(),
+		AgentID: uuid.New(),
+		Status:  "paused",
+	}, ConversationCostView{})
+	body, err = json.Marshal(empty)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(body), "last_message_snippet") {
+		t.Errorf("a conversation with no preview must omit the key, got %s", body)
+	}
+}
+
 // TestConversationFromEntity_CostView is the money matrix: which currency is
 // displayed, whether the conversion is computable yet, and whether the caller
 // holds settings.cost:write. Only the last one may see cost_usd — that field is

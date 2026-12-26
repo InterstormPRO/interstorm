@@ -272,6 +272,8 @@ type ConversationService interface {
 type ChatSessionService interface {
 	ListChatSessions(ctx context.Context, projectID, agentID, memberID uuid.UUID) ([]*AgentChatSession, error)
 	// StartChatSession creates a new chat session and its first conversation.
+	// title names that conversation; empty means it is derived from message, the
+	// same contract CreateChatDialog offers above.
 	// environmentID/folderID are optional (nil means "no override" —
 	// environmentID falls back to the agent's own DefaultEnvironmentID;
 	// folderID auto-selects if the resolved environment has exactly one
@@ -279,7 +281,7 @@ type ChatSessionService interface {
 	// onBusy is one of "" (ask, the default) | OnBusyQueue | OnBusyForce —
 	// see OnBusyQueue's doc comment for what each does when agentID is
 	// already at ParallelismLimit running conversations.
-	StartChatSession(ctx context.Context, projectID, agentID, memberID uuid.UUID, message string, environmentID, folderID *uuid.UUID, contextItems []ContextItemRef, onBusy string) (*AgentChatSession, *AgentConversation, error)
+	StartChatSession(ctx context.Context, projectID, agentID, memberID uuid.UUID, title, message string, environmentID, folderID *uuid.UUID, contextItems []ContextItemRef, onBusy string) (*AgentChatSession, *AgentConversation, error)
 	SendChatMessage(ctx context.Context, projectID, agentID, sessionID, memberID uuid.UUID, message string, contextItems []ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) (*AgentConversation, error)
 	ListChatMessages(ctx context.Context, sessionID, memberID uuid.UUID, offset, limit int) ([]*AgentConversationEvent, int64, error)
 

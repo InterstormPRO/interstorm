@@ -1727,7 +1727,6 @@
 				"start": "Envoyer à l’agent",
 				"starting": "Démarrage…",
 				"startFailed": "Impossible de démarrer la conversation. Réessayez.",
-				"sessionTitle": "Modifier le site {{name}}",
 				"promptTemplate": "Modifie le site Astro « {{name}} » dans l’environnement lié à cette conversation.\n\nLe projet est dans {{dir}} (slug du site : {{slug}}) : lis ses fichiers sur place et modifie-les là, sans le copier ailleurs.\n\nÀ modifier : {{instruction}}\n\nRègles :\n- Respecte la structure du starter : contenu dans src/content, pages dans src/pages, images dans public/images.\n- Garde le build valide : après les modifications, lance les contrôles du site (npm run build ou astro check) et corrige ce qu’ils signalent.\n- Les nouvelles images passent par l’outil generate_site_image pour aterrir dans public/images et la bibliothèque ; référence-les en /images/<fichier>.\n- Une fois le travail fini, appelle commit_site avec un message court : le déploiement automatique publiera ce push.",
 				"filesLabel": "Fichiers pour l'agent",
 				"filesUpload": "Téléverser des fichiers",
@@ -1993,8 +1992,31 @@
 			"chat": {
 				"title": "Assistant",
 				"new": "Nouvelle discussion",
-				"pick": "Historique",
-				"untitled": "Sans titre"
+				"history": "Historique",
+				"untitled": "Sans titre",
+				"list": {
+					"title": "Historique des chats",
+					"close": "Fermer",
+					"empty": "Aucun chat pour l'instant — le premier apparaîtra ici.",
+					"current": "Ouvert",
+					"rename": "Renommer",
+					"nameLabel": "Nom du chat",
+					"renameSave": "Enregistrer",
+					"renameCancel": "Annuler",
+					"delete": "Supprimer",
+					"deleteConfirmTitle": "Supprimer ce chat ?",
+					"deleteConfirmBody": "« {{title}} » et ses messages seront supprimés pour toute l'équipe. Les fichiers du site restent inchangés.",
+					"loadMore": "Afficher plus",
+					"status": {
+						"queued": "En file",
+						"running": "En cours",
+						"paused": "Attend une réponse",
+						"finished": "Terminé",
+						"failed": "Échoué",
+						"stopped": "Arrêté"
+					},
+					"deleteConfirmAction": "Supprimer le chat"
+				}
 			},
 			"pages": {
 				"create": "Nouvelle page",

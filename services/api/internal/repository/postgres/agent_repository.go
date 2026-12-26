@@ -153,23 +153,27 @@ type agentConversationRecord struct {
 	EnvironmentFolderID *string `db:"environment_folder_id"`
 	// CodeInterpreter/EscalatedAgentID are phase 3's per-conversation
 	// sandbox mode — see agentdom.AgentConversation's doc comments.
-	CodeInterpreter  bool       `db:"code_interpreter"`
-	EscalatedAgentID *string    `db:"escalated_agent_id"`
-	IterationCount   int64      `db:"iteration_count"`
-	InputTokens      int64      `db:"input_tokens"`
-	OutputTokens     int64      `db:"output_tokens"`
-	TotalTokens      int64      `db:"total_tokens"`
-	CostUSD          *float64   `db:"cost_usd"`
-	ErrorMessage     *string    `db:"error_message"`
-	RepoPluginID     *string    `db:"repo_plugin_id"`
-	PRUrl            *string    `db:"pr_url"`
-	Title            *string    `db:"title"`
-	TitleSetByUser   bool       `db:"title_set_by_user"`
-	DeletedAt        *time.Time `db:"deleted_at"`
-	StartedAt        *time.Time `db:"started_at"`
-	FinishedAt       *time.Time `db:"finished_at"`
-	CreatedAt        time.Time  `db:"created_at"`
-	UpdatedAt        time.Time  `db:"updated_at"`
+	CodeInterpreter  bool     `db:"code_interpreter"`
+	EscalatedAgentID *string  `db:"escalated_agent_id"`
+	IterationCount   int64    `db:"iteration_count"`
+	InputTokens      int64    `db:"input_tokens"`
+	OutputTokens     int64    `db:"output_tokens"`
+	TotalTokens      int64    `db:"total_tokens"`
+	CostUSD          *float64 `db:"cost_usd"`
+	// LastMessageSnippet is computed, never stored — see lastMessageSnippetCol.
+	// conversationToRecord deliberately does not copy it back: there is no column
+	// to write.
+	LastMessageSnippet *string    `db:"last_message_snippet"`
+	ErrorMessage       *string    `db:"error_message"`
+	RepoPluginID       *string    `db:"repo_plugin_id"`
+	PRUrl              *string    `db:"pr_url"`
+	Title              *string    `db:"title"`
+	TitleSetByUser     bool       `db:"title_set_by_user"`
+	DeletedAt          *time.Time `db:"deleted_at"`
+	StartedAt          *time.Time `db:"started_at"`
+	FinishedAt         *time.Time `db:"finished_at"`
+	CreatedAt          time.Time  `db:"created_at"`
+	UpdatedAt          time.Time  `db:"updated_at"`
 }
 
 type agentConversationEventRecord struct {
@@ -1538,6 +1542,34 @@ func (r *AgentRepository) DeleteEnvVar(ctx context.Context, id uuid.UUID) error 
 // notification, backed by totals.accumulated_cost for goose), so only the
 // latest row's value is used, not a sum — summing it would double-count
 // every earlier turn's already-cumulative figure.
+
+// last_message_snippet is computed live for the same reason and from the same
+// table: a conversation list (the sites studio chat archive above all) wants one
+// preview line without a second round trip per row. Only the transcript's
+// dialogue events count — 'user_message' and the streamed 'agent_message_chunk'
+// plus the non-chunked 'agent_message' shape — so a tool_call's JSON payload
+// never becomes the preview. Text lives in ACP's content block, at
+// payload.content.text; a plain string content is accepted too for the older
+// rows the same helper still has to read. supersededEventsHidden is applied so a
+// regenerated turn shows its live answer, not the struck-out one — the same rule
+// ListConversationEvents renders the transcript by.
+//
+// left(..., 160) is the cap: Postgres counts characters, not bytes, so a Cyrillic
+// preview is never cut mid-rune. Empty becomes NULL through NULLIF, so the DTO
+// omits the field entirely for a conversation that has no dialogue text yet (a
+// draft session, a task run that only called tools).
+const lastMessageSnippetCol = `NULLIF(left(COALESCE((
+	SELECT snippet FROM (
+		SELECT e.event_index AS event_index,
+			CASE WHEN jsonb_typeof(e.payload -> 'content') = 'string'
+				THEN e.payload ->> 'content'
+				ELSE e.payload -> 'content' ->> 'text' END AS snippet
+		FROM agent_conversation_events e
+		WHERE e.conversation_id = agent_conversations.id
+		  AND e.event_type IN ('user_message', 'agent_message_chunk', 'agent_message')
+		  AND ` + supersededEventsHidden + `
+	) d WHERE d.snippet <> '' ORDER BY d.event_index DESC LIMIT 1), ''), 160), '') AS last_message_snippet`
+
 const conversationCols = `id, agent_id, project_id, source_channel, trigger_type, task_id, comment_id, chat_session_id,
 	triggered_by_member_id, actor_account_id, audience, status, environment_id, environment_folder_id,
 	code_interpreter, escalated_agent_id,
@@ -1552,6 +1584,7 @@ const conversationCols = `id, agent_id, project_id, source_channel, trigger_type
 	(SELECT (e.payload->>'cost_usd')::numeric FROM agent_conversation_events e
 	 WHERE e.conversation_id = agent_conversations.id AND e.event_type = 'turn_usage' AND e.payload ? 'cost_usd'
 	 ORDER BY e.event_index DESC LIMIT 1) AS cost_usd,
+	` + lastMessageSnippetCol + `,
 	error_message,
 	repo_plugin_id, pr_url,
 	title, title_set_by_user, deleted_at,
@@ -2659,27 +2692,28 @@ func envVarFromRecord(rec agentEnvVarRecord) *agentdom.AgentEnvironmentVariable 
 
 func conversationFromRecord(rec agentConversationRecord) *agentdom.AgentConversation {
 	c := &agentdom.AgentConversation{
-		ID:             mustParseUUID(rec.ID),
-		AgentID:        mustParseUUID(rec.AgentID),
-		ProjectID:      uuidFromNullable(rec.ProjectID),
-		SourceChannel:  rec.SourceChannel,
-		TriggerType:    rec.TriggerType,
-		Audience:       agentdom.ConversationAudience(rec.Audience),
-		Status:         rec.Status,
-		IterationCount: int(rec.IterationCount),
-		InputTokens:    rec.InputTokens,
-		OutputTokens:   rec.OutputTokens,
-		TotalTokens:    rec.TotalTokens,
-		CostUSD:        rec.CostUSD,
-		ErrorMessage:   rec.ErrorMessage,
-		PRUrl:          rec.PRUrl,
-		Title:          rec.Title,
-		TitleSetByUser: rec.TitleSetByUser,
-		DeletedAt:      rec.DeletedAt,
-		StartedAt:      rec.StartedAt,
-		FinishedAt:     rec.FinishedAt,
-		CreatedAt:      rec.CreatedAt,
-		UpdatedAt:      rec.UpdatedAt,
+		ID:                 mustParseUUID(rec.ID),
+		AgentID:            mustParseUUID(rec.AgentID),
+		ProjectID:          uuidFromNullable(rec.ProjectID),
+		SourceChannel:      rec.SourceChannel,
+		TriggerType:        rec.TriggerType,
+		Audience:           agentdom.ConversationAudience(rec.Audience),
+		Status:             rec.Status,
+		IterationCount:     int(rec.IterationCount),
+		InputTokens:        rec.InputTokens,
+		OutputTokens:       rec.OutputTokens,
+		TotalTokens:        rec.TotalTokens,
+		CostUSD:            rec.CostUSD,
+		LastMessageSnippet: rec.LastMessageSnippet,
+		ErrorMessage:       rec.ErrorMessage,
+		PRUrl:              rec.PRUrl,
+		Title:              rec.Title,
+		TitleSetByUser:     rec.TitleSetByUser,
+		DeletedAt:          rec.DeletedAt,
+		StartedAt:          rec.StartedAt,
+		FinishedAt:         rec.FinishedAt,
+		CreatedAt:          rec.CreatedAt,
+		UpdatedAt:          rec.UpdatedAt,
 	}
 	if rec.TaskID != nil {
 		id := mustParseUUID(*rec.TaskID)

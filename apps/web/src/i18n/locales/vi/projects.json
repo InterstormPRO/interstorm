@@ -1725,7 +1725,6 @@
 				"start": "Gửi cho agent",
 				"starting": "Đang khởi động…",
 				"startFailed": "Không thể bắt đầu cuộc trò chuyện. Hãy thử lại.",
-				"sessionTitle": "Sửa trang {{name}}",
 				"promptTemplate": "Sửa trang Astro \"{{name}}\" ngay trong môi trường gắn với cuộc trò chuyện này.\n\nDự án nằm ở {{dir}} (slug của trang: {{slug}}) — hãy đọc tệp tại đó và sửa ngay tại chỗ, đừng sao chép đi nơi khác.\n\nCần thay đổi: {{instruction}}\n\nQuy tắc:\n- Theo cấu trúc của starter: nội dung ở src/content, trang ở src/pages, ảnh ở public/images.\n- Giữ cho dự án build được: sau khi sửa hãy chạy các kiểm tra của chính trang (npm run build hoặc astro check) và sửa những gì chúng báo.\n- Ảnh mới hãy tạo bằng công cụ generate_site_image để chúng vào public/images và thư viện trang; tham chiếu dạng /images/<tệp>.\n- Khi xong việc, gọi commit_site với mô tả ngắn — tự động triển khai sẽ đăng push đó.",
 				"filesLabel": "Tệp cho tác nhân",
 				"filesUpload": "Tải lên tệp",
@@ -1991,8 +1990,31 @@
 			"chat": {
 				"title": "Trợ lý",
 				"new": "Cuộc trò chuyện mới",
-				"pick": "Lịch sử",
-				"untitled": "Chưa đặt tên"
+				"history": "Lịch sử",
+				"untitled": "Chưa đặt tên",
+				"list": {
+					"title": "Lịch sử trò chuyện",
+					"close": "Đóng",
+					"empty": "Chưa có trò chuyện — cuộc đầu tiên sẽ xuất hiện ở đây.",
+					"current": "Đang mở",
+					"rename": "Đổi tên",
+					"nameLabel": "Tên cuộc trò chuyện",
+					"renameSave": "Lưu",
+					"renameCancel": "Hủy",
+					"delete": "Xóa",
+					"deleteConfirmTitle": "Xóa cuộc trò chuyện này?",
+					"deleteConfirmBody": "\"{{title}}\" và các tin nhắn sẽ bị xóa với toàn bộ đội. Các tệp của site giữ nguyên.",
+					"loadMore": "Hiển thị thêm",
+					"status": {
+						"queued": "Trong hàng chờ",
+						"running": "Đang chạy",
+						"paused": "Đang chờ phản hồi",
+						"finished": "Hoàn tất",
+						"failed": "Thất bại",
+						"stopped": "Đã dừng"
+					},
+					"deleteConfirmAction": "Xóa trò chuyện"
+				}
 			},
 			"pages": {
 				"create": "Trang mới",

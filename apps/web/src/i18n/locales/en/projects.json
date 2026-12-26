@@ -1725,7 +1725,6 @@
 				"start": "Send to agent",
 				"starting": "Starting…",
 				"startFailed": "Couldn't start the chat. Try again.",
-				"sessionTitle": "Edit site {{name}}",
 				"promptTemplate": "Edit the Astro site \"{{name}}\" inside the environment attached to this conversation.\n\nThe project lives at {{dir}} (site slug: {{slug}}) — read its files there and change them in place, don't copy it elsewhere.\n\nWhat to change: {{instruction}}\n\nGround rules:\n- Follow the starter's layout: content collections under src/content, pages under src/pages, pictures under public/images.\n- Keep it building: run the site's own checks (npm run build, or astro check) after the edits and fix what they report.\n- New pictures come from the generate_site_image tool so they land in public/images and the site library; reference them as /images/<file>.\n- When the work is done, call commit_site with a short message — auto-deploy publishes that push.",
 				"filesLabel": "Files for the agent",
 				"filesUpload": "Upload files",
@@ -1991,8 +1990,31 @@
 			"chat": {
 				"title": "Assistant",
 				"new": "New chat",
-				"pick": "History",
-				"untitled": "Untitled"
+				"history": "History",
+				"untitled": "Untitled",
+				"list": {
+					"title": "Chat history",
+					"close": "Close",
+					"empty": "No chats yet — the first one appears here.",
+					"current": "Open",
+					"rename": "Rename",
+					"nameLabel": "Chat name",
+					"renameSave": "Save",
+					"renameCancel": "Cancel",
+					"delete": "Delete",
+					"deleteConfirmTitle": "Delete this chat?",
+					"deleteConfirmBody": "“{{title}}” and its messages are removed for the whole team. The site's files stay as they are.",
+					"loadMore": "Show more",
+					"status": {
+						"queued": "Queued",
+						"running": "Running",
+						"paused": "Waiting for reply",
+						"finished": "Finished",
+						"failed": "Failed",
+						"stopped": "Stopped"
+					},
+					"deleteConfirmAction": "Delete chat"
+				}
 			},
 			"pages": {
 				"create": "New page",

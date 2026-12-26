@@ -689,9 +689,17 @@ type AgentConversation struct {
 	OutputTokens int64
 	TotalTokens  int64
 	CostUSD      *float64
-	ErrorMessage *string
-	RepoPluginID *uuid.UUID
-	PRUrl        *string
+	// LastMessageSnippet is the transcript's newest dialogue line, truncated by
+	// the server to 160 characters. Computed live from agent_conversation_events
+	// on read (see conversationCols's lastMessageSnippetCol), never stored, and
+	// nil when the conversation has no message text yet — a draft session or a
+	// run that only called tools. It exists for list surfaces (the sites studio
+	// chat archive) that must show a preview without fetching each
+	// conversation's events; nothing writes back to it.
+	LastMessageSnippet *string
+	ErrorMessage       *string
+	RepoPluginID       *uuid.UUID
+	PRUrl              *string
 	// Title is nil until either goose names the underlying ACP session
 	// itself (agent-runner's best-effort copy — see
 	// docs/ai-agent/agent-runner-service.md) or the user renames the

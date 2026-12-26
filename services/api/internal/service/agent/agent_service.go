@@ -3057,6 +3057,10 @@ func (s *Service) ListChatSessions(ctx context.Context, projectID, agentID, memb
 }
 
 // StartChatSession creates a new chat session and publishes the initial message trigger.
+// title is the session's display name, exactly as in CreateChatDialog: empty
+// means the server derives one from message (see deriveChatDialogTitle), and a
+// caller-supplied title is normalized through the same helper so an archive
+// never stores a 5 KB line. Neither case sets title_set_by_user — see below.
 // environmentID/folderID come from the request and are optional:
 // environmentID nil falls back to the agent's own DefaultEnvironmentID (see
 // resolveChatEnvironment); folderID nil auto-selects the environment's sole
@@ -3066,7 +3070,7 @@ func (s *Service) ListChatSessions(ctx context.Context, projectID, agentID, memb
 // An empty message creates a draft session and dispatches nothing — see
 // CreateChatDialog's draft branch for why the composer needs that (a file has
 // to live in a conversation before the message that names it exists).
-func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memberID uuid.UUID, message string, environmentID, folderID *uuid.UUID, contextItems []agentdom.ContextItemRef, onBusy string) (*agentdom.AgentChatSession, *agentdom.AgentConversation, error) {
+func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memberID uuid.UUID, title, message string, environmentID, folderID *uuid.UUID, contextItems []agentdom.ContextItemRef, onBusy string) (*agentdom.AgentChatSession, *agentdom.AgentConversation, error) {
 	if err := validateOnBusy(onBusy); err != nil {
 		return nil, nil, err
 	}
@@ -3121,6 +3125,35 @@ func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memb
 	})
 	if err != nil {
 		return nil, nil, err
+	}
+
+	// The conversation is named before the turn goes out, so a chat list has a
+	// readable row from the first moment. Until now StartChatSession was the only
+	// chat entry point with no title at all: the request body's `title` was
+	// decoded by nobody, so the conversation stayed unnamed unless goose happened
+	// to name the underlying ACP session — which never occurs for a plain chat
+	// agent. An explicit title wins over the derived one and both are run through
+	// deriveChatDialogTitle, so a caller cannot store a 5 KB line; a draft (no
+	// message) is therefore titled only by an explicit title, which is how the
+	// studio's "materials ride the first message" flow still gets a name.
+	// SetConversationTitleIfUnset is the right seam rather than a direct write:
+	// title_set_by_user stays false, so a later goose auto-title
+	// (agent-runner's UpdateTitleFromGoose) and an explicit rename in the UI both
+	// still overwrite this guess. Best-effort, exactly as CreateChatDialog's
+	// identical block is — a title that failed to write is a cosmetic miss, not a
+	// reason to fail the turn the user just asked for.
+	if title == "" {
+		title = deriveChatDialogTitle(message)
+	} else if normalized := deriveChatDialogTitle(title); normalized != "" {
+		title = normalized
+	}
+	if title != "" {
+		// The bool matters: zero rows updated means the conversation already
+		// carries another name, so mirroring this one onto the in-memory copy
+		// would report a title the list will never show.
+		if ok, err := s.repo.SetConversationTitleIfUnset(ctx, conv.ID, title); err == nil && ok {
+			conv.Title = &title
+		}
 	}
 
 	if draft {
@@ -3417,6 +3450,22 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 	}
 	// else: resume — reuse the same conversation_id so ai-agent reattaches
 	// to the sandbox it kept alive rather than cold-starting a new one.
+
+	// A draft session reaches here with its first real message, and this is the
+	// only place that message's text can still become a title — StartChatSession
+	// had nothing to derive from. Guarded on the conversation having no title
+	// rather than on "this is turn one", because an absent title is exactly what
+	// the UI shows a placeholder for: a goose auto-title or a user rename is
+	// always kept, and an untitled conversation the user only now replies to is
+	// better named by their reply than left blank. Best-effort, same contract as
+	// StartChatSession's identical block above.
+	if (conv.Title == nil || *conv.Title == "") && strings.TrimSpace(message) != "" {
+		if title := deriveChatDialogTitle(message); title != "" {
+			if ok, err := s.repo.SetConversationTitleIfUnset(ctx, conv.ID, title); err == nil && ok {
+				conv.Title = &title
+			}
+		}
+	}
 
 	// Re-resolve conv's environment/folder into a live (environmentID,
 	// workdir) pair for the trigger payload — needed on every turn, not

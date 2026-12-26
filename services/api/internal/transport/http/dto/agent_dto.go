@@ -705,6 +705,12 @@ type AgentConversationResponse struct {
 	// expressed in, from the admin settings' cost section.
 	CostCurrency string  `json:"cost_currency,omitempty"`
 	ErrorMessage *string `json:"error_message,omitempty"`
+	// LastMessageSnippet is the transcript's newest dialogue line, already
+	// truncated server-side to 160 characters. Absent for a conversation with no
+	// message text yet. Only list surfaces need it (the sites studio chat archive);
+	// it is computed per row, so a caller that lists conversations it will never
+	// preview still pays nothing extra to receive it.
+	LastMessageSnippet *string `json:"last_message_snippet,omitempty"`
 	// BranchName was dropped along with agent_conversations.branch_name
 	// (migration 000042_add_environments.sql) — that column
 	// encoded 1-conversation-owns-1-container, a shape static environments
@@ -717,12 +723,18 @@ type AgentConversationResponse struct {
 	// UpdateConversationTitleRequest). apps/web falls back to displaying
 	// the agent's name when this is absent — there is no server-generated
 	// default string.
-	Title       *string    `json:"title,omitempty"`
-	StartedAt   *time.Time `json:"started_at,omitempty"`
-	FinishedAt  *time.Time `json:"finished_at,omitempty"`
-	CreatedAt   time.Time  `json:"created_at"`
-	AgentName   string     `json:"agent_name,omitempty"`
-	AgentHandle string     `json:"agent_handle,omitempty"`
+	Title      *string    `json:"title,omitempty"`
+	StartedAt  *time.Time `json:"started_at,omitempty"`
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	// UpdatedAt is the row's last write — a turn starting, settling or being
+	// renamed. The list is ordered by created_at (its keyset cursor), but a person
+	// scanning a chat archive reads "when did anything last happen here", which is
+	// this. apps/web's AgentConversation has declared the field all along; the
+	// server simply never sent it.
+	UpdatedAt   time.Time `json:"updated_at"`
+	AgentName   string    `json:"agent_name,omitempty"`
+	AgentHandle string    `json:"agent_handle,omitempty"`
 	// EnvironmentID mirrors agentdom.AgentConversation.EnvironmentID: set only
 	// when this conversation is attached to a static environment rather than
 	// an ephemeral sandbox. The web app uses its presence to keep the
@@ -848,12 +860,14 @@ func ConversationFromEntity(c *agentdom.AgentConversation, cost ConversationCost
 		InputTokens:         c.InputTokens,
 		OutputTokens:        c.OutputTokens,
 		TotalTokens:         c.TotalTokens,
+		LastMessageSnippet:  c.LastMessageSnippet,
 		ErrorMessage:        c.ErrorMessage,
 		PRUrl:               c.PRUrl,
 		Title:               c.Title,
 		StartedAt:           c.StartedAt,
 		FinishedAt:          c.FinishedAt,
 		CreatedAt:           c.CreatedAt,
+		UpdatedAt:           c.UpdatedAt,
 		AgentName:           c.AgentName,
 		AgentHandle:         c.AgentHandle,
 		EnvironmentID:       c.EnvironmentID,
@@ -954,6 +968,13 @@ type StartChatSessionRequest struct {
 	// Message is the session's opening turn — required unless Draft asks for an
 	// empty session instead.
 	Message string `json:"message"`
+	// Title names the session in the conversation lists. Optional: when empty
+	// the server derives one from Message (see agent.StartChatSession) — the same
+	// contract dto.CreateChatDialogRequest.Title offers. Worth sending when
+	// Message is a boilerplate-wrapped prompt (the sites studio's case): the
+	// caller knows the user's actual request, the first line of the template is
+	// not a title anybody wants to read in an archive.
+	Title string `json:"title,omitempty"`
 	// Draft creates the session and its conversation and dispatches nothing. The
 	// chat composer needs it to put a file in the very first message: an upload
 	// is bound to a conversation, so the conversation has to exist before the

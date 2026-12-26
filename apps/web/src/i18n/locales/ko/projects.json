@@ -1725,7 +1725,6 @@
 				"start": "에이전트에게 보내기",
 				"starting": "시작하는 중…",
 				"startFailed": "채팅을 시작하지 못했습니다. 다시 시도해 주세요.",
-				"sessionTitle": "{{name}} 사이트 편집",
 				"promptTemplate": "이 대화에 연결된 환경에서 Astro 사이트 “{{name}}”을(를) 수정하세요.\n\n프로젝트는 {{dir}}(사이트 슬러그: {{slug}})에 있습니다. 그 파일들을 제자리에서 읽고 같은 곳에서 수정하며 다른 곳으로 복사하지 마세요.\n\n요청 사항: {{instruction}}\n\n규칙:\n- 스타터 구조를 따를 것: 콘텐츠는 src/content, 페이지는 src/pages, 이미지는 public/images.\n- 빌드가 유지되게 할 것: 수정 후 사이트 자체 점검(npm run build 또는 astro check)을 돌리고 지적 사항을 고칠 것.\n- 새 이미지는 generate_site_image 도구를 써서 public/images와 라이브러리에 담고, /images/<파일> 경로로 참조할 것.\n- 작업이 끝나면 짧은 메시지로 commit_site를 호출하세요. 자동 배포가 그 push를 게시합니다.",
 				"filesLabel": "에이전트용 파일",
 				"filesUpload": "파일 업로드",
@@ -1991,8 +1990,31 @@
 			"chat": {
 				"title": "어시스턴트",
 				"new": "새 대화",
-				"pick": "기록",
-				"untitled": "제목 없음"
+				"history": "기록",
+				"untitled": "제목 없음",
+				"list": {
+					"title": "채팅 기록",
+					"close": "닫기",
+					"empty": "아직 채팅이 없습니다 — 첫 채팅이 여기에 표시됩니다.",
+					"current": "열림",
+					"rename": "이름 변경",
+					"nameLabel": "채팅 이름",
+					"renameSave": "저장",
+					"renameCancel": "취소",
+					"delete": "삭제",
+					"deleteConfirmTitle": "이 채팅을 삭제할까요?",
+					"deleteConfirmBody": "\"{{title}}\"과 메시지가 팀 전체에서 삭제됩니다. 사이트 파일은 그대로입니다.",
+					"loadMore": "더 보기",
+					"status": {
+						"queued": "대기 중",
+						"running": "실행 중",
+						"paused": "답변 대기",
+						"finished": "완료",
+						"failed": "실패",
+						"stopped": "중지"
+					},
+					"deleteConfirmAction": "채팅 삭제"
+				}
 			},
 			"pages": {
 				"create": "새 페이지",

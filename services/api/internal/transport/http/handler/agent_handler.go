@@ -1587,6 +1587,9 @@ func decodeChatSessionRequest(r *http.Request) (dto.StartChatSessionRequest, err
 		return req, apierr.New(apierr.CodeBadRequest, "invalid request body")
 	}
 	req.Message = strings.TrimSpace(req.Message)
+	// Trimmed here, normalized/truncated in the service: an all-whitespace title
+	// must read as "not supplied" so the derived one still applies.
+	req.Title = strings.TrimSpace(req.Title)
 	if req.Draft {
 		if req.Message != "" {
 			return req, apierr.New(apierr.CodeBadRequest, "draft must not carry a message")
@@ -1623,7 +1626,7 @@ func (h *AgentHandler) StartChatSession(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	session, conv, err := h.svc.StartChatSession(r.Context(), projectID, agentID, memberID, req.Message, req.EnvironmentID, req.FolderID, req.ContextItems, req.OnBusy)
+	session, conv, err := h.svc.StartChatSession(r.Context(), projectID, agentID, memberID, req.Title, req.Message, req.EnvironmentID, req.FolderID, req.ContextItems, req.OnBusy)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

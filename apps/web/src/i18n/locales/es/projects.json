@@ -1725,7 +1725,6 @@
 				"start": "Enviar al agente",
 				"starting": "Iniciando…",
 				"startFailed": "No se pudo iniciar el chat. Inténtalo de nuevo.",
-				"sessionTitle": "Editar el sitio {{name}}",
 				"promptTemplate": "Edita el sitio Astro \"{{name}}\" en el entorno asociado a esta conversación.\n\nEl proyecto está en {{dir}} (slug del sitio: {{slug}}): lee sus ficheros ahí y modifícalos en el sitio, sin copiarlo a otro lado.\n\nQué cambiar: {{instruction}}\n\nReglas:\n- Respeta la estructura del starter: contenido en src/content, páginas en src/pages, imágenes en public/images.\n- Que siga compilando: tras los cambios ejecuta las comprobaciones del sitio (npm run build o astro check) y corrige lo que informen.\n- Las imágenes nuevas salen con la herramienta generate_site_image, así acaban en public/images y en la biblioteca; referéncialas como /images/<archivo>.\n- Al terminar, llama a commit_site con un mensaje breve: el despliegue automático publicará ese push.",
 				"filesLabel": "Archivos para el agente",
 				"filesUpload": "Subir archivos",
@@ -1991,8 +1990,31 @@
 			"chat": {
 				"title": "Asistente",
 				"new": "Nueva conversación",
-				"pick": "Historial",
-				"untitled": "Sin título"
+				"history": "Historial",
+				"untitled": "Sin título",
+				"list": {
+					"title": "Historial de chats",
+					"close": "Cerrar",
+					"empty": "Aún no hay chats: el primero aparecerá aquí.",
+					"current": "Abierto",
+					"rename": "Renombrar",
+					"nameLabel": "Nombre del chat",
+					"renameSave": "Guardar",
+					"renameCancel": "Cancelar",
+					"delete": "Eliminar",
+					"deleteConfirmTitle": "¿Eliminar este chat?",
+					"deleteConfirmBody": "«{{title}}» y sus mensajes se eliminarán para todo el equipo. Los archivos del sitio no cambian.",
+					"loadMore": "Mostrar más",
+					"status": {
+						"queued": "En cola",
+						"running": "En ejecución",
+						"paused": "Espera respuesta",
+						"finished": "Finalizado",
+						"failed": "Fallido",
+						"stopped": "Detenido"
+					},
+					"deleteConfirmAction": "Eliminar chat"
+				}
 			},
 			"pages": {
 				"create": "Nueva página",

@@ -509,7 +509,7 @@
 				"updateFailed": "保存失败，请重试。"
 			},
 			"feedbackLabel": "反馈",
-			"feedbackDescription": "在用户菜单中显示“发送反馈”，并在错误页面显示“报告此问题”，二者都会打开预填好的 GitHub issue。私有或自托管实例请关闭。"
+			"feedbackDescription": "在错误页面上显示“报告此问题”按钮，将错误及其日志发送到“错误报告”选项卡中设置的地址。在配置 SMTP 服务器之前，该按钮保持隐藏。"
 		},
 		"sso": {
 			"title": "单点登录 (SSO)",
@@ -759,7 +759,8 @@
 			"image": "图像生成",
 			"blocks": "自动化区块",
 			"cost": "费用",
-			"mail": "邮件服务商"
+			"mail": "邮件服务商",
+			"feedback": "错误报告"
 		},
 		"security": {
 			"roles": {
@@ -1261,6 +1262,40 @@
 					"generic": "无法保存该注册。"
 				}
 			}
+		},
+		"feedback": {
+			"title": "错误报告",
+			"description": "通过专用的 SMTP 服务器将应用内错误报告发送到你的邮箱。邮件包含错误、其日志以及失败请求的服务器日志片段。",
+			"disabledNote": "尚未配置：在保存服务器、发件人和至少一个收件人之前，“报告此问题”按钮保持隐藏。",
+			"fields": {
+				"host": "SMTP 服务器",
+				"hostHint": "仅填写主机名，例如 smtp.gmail.com",
+				"port": "端口",
+				"portHint": "STARTTLS 用 587，隐式 TLS 用 465",
+				"username": "用户名",
+				"password": "密码",
+				"passwordSetPlaceholder": "已保存 — 留空则保持不变",
+				"passwordPlaceholder": "SMTP 密码或应用专用密码",
+				"clearPassword": "清除已保存的密码",
+				"fromAddress": "发件人地址",
+				"fromAddressHint": "邮件的发件地址；通常与用户名对应的邮箱一致",
+				"fromName": "发件人名称",
+				"to": "收件地址",
+				"toHint": "一个或多个地址，用逗号分隔"
+			},
+			"test": "发送测试邮件",
+			"testing": "发送中…",
+			"save": "保存更改",
+			"saving": "保存中…",
+			"saved": "错误报告设置已保存",
+			"testOk": "测试邮件已送达，耗时 {{ms}} 毫秒",
+			"testFailed": "邮件服务器拒绝了测试邮件",
+			"testError": "无法发送测试邮件",
+			"portInvalid": "端口必须是 1 到 65535 之间的整数",
+			"requiredNote": "请填写 SMTP 服务器、发件人地址和至少一个收件人。",
+			"loadFailed": "无法加载错误报告设置",
+			"saveFailed": "无法保存错误报告设置",
+			"updated": "上次保存于 {{date}}"
 		}
 	},
 	"serviceAccounts": {

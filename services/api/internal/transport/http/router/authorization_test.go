@@ -92,6 +92,10 @@ var openRouteGroups = []struct {
 			"GET /api/v1/users/me/notifications",
 			"PATCH /api/v1/users/me/notifications/{notificationId}/read",
 			"POST /api/v1/users/me/notifications/read-all",
+			// Every signed-in member may report an error they hit; the
+			// service scopes the report to the caller's own session and
+			// rate-limits it per account.
+			"POST /api/v1/feedback/reports",
 		},
 	},
 	{
@@ -329,10 +333,13 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Conversation:  handler.NewConversationHandler(nil),
 		Automation:    handler.NewAutomationHandler(nil),
 		Settings:      handler.NewSettingsHandler(nil),
-		LLMCatalog:    handler.NewLLMCatalogHandler(nil),
-		Knowledge:     handler.NewKnowledgeHandler(nil),
-		SQLConn:       handler.NewSQLConnectionHandler(nil),
-		Drive:         handler.NewDriveHandler(nil),
+		// Registered so the feedback intake and admin settings routes appear as
+		// guarded routes; the handler is never called by these assertions.
+		Feedback:   handler.NewFeedbackHandler(nil),
+		LLMCatalog: handler.NewLLMCatalogHandler(nil),
+		Knowledge:  handler.NewKnowledgeHandler(nil),
+		SQLConn:    handler.NewSQLConnectionHandler(nil),
+		Drive:      handler.NewDriveHandler(nil),
 		// Registered so the mail service desk's routes appear as gated routes; the
 		// handler is never called by these assertions, only its middleware chain is.
 		Mail: handler.NewMailHandler(nil),

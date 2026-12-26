@@ -84,7 +84,11 @@
 				"attachmentLimits": "附件限制"
 			}
 		},
-		"copyFailed": "无法复制到剪贴板"
+		"copyFailed": "无法复制到剪贴板",
+		"reportSent": "报告已发送",
+		"reportSentDescription": "错误及其日志已通过邮件发送给管理员。",
+		"reportFailed": "无法发送报告",
+		"reportFailedDescription": "无法将报告加入队列。请检查网络连接后重试。"
 	},
 	"dialog": {
 		"closeLabel": "关闭",

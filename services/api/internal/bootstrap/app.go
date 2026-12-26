@@ -51,6 +51,7 @@ import (
 	embeddingsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/embedding"
 	environmentsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/environment"
 	exportsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/export"
+	feedbacksvc "github.com/InterstormPRO/interstorm/services/api/internal/service/feedback"
 	gitsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/git"
 	"github.com/InterstormPRO/interstorm/services/api/internal/service/httpsecret"
 	imagegensvc "github.com/InterstormPRO/interstorm/services/api/internal/service/imagegen"
@@ -115,6 +116,9 @@ type App struct {
 	// needs no configuration to exist, so this worker always runs; a deployment with no
 	// connected mailbox spends one indexed query per tick.
 	mailSyncWorker *worker.MailSyncWorker
+	// feedbackWorker drains the feedback_reports queue. Always runs — with the
+	// module unconfigured the queue stays empty and the tick is one indexed query.
+	feedbackWorker *worker.FeedbackReportWorker
 	gitRouter      *gitsvc.Router
 	stopGitRouter  context.CancelFunc
 	// kbDB is the knowledge-base database, nil when RAG is not configured.
@@ -141,7 +145,10 @@ type App struct {
 
 // New builds all dependencies and returns a ready-to-run App.
 func New(cfg *config.Config) (*App, error) {
-	log := logger.New(cfg.Env)
+	// The stdout logger plus the in-memory ring buffer that lets an in-app
+	// error report carry the server-side slice of its failed request_id.
+	log, logBuffer := logger.NewWithBuffer(cfg.Env, logger.DefaultBufferCapacity)
+	slog.SetDefault(log)
 
 	// --- Platform -----------------------------------------------------------
 	db, err := database.Open(database.Config{
@@ -618,6 +625,17 @@ func New(cfg *config.Config) (*App, error) {
 	// the blocks fail their run step with "mail access is not configured" rather than
 	// panicking — the shape every other optional dependency takes.
 	automationConsumer.WithMail(mailService)
+
+	// In-app error reports. The same SMTP transport the mail service desk
+	// dials through, but a workspace-wide singleton row an admin fills in the
+	// settings tab rather than a per-project mailbox: a report is stored
+	// first and mailed by the worker below, so a slow server never loses an
+	// error someone took the time to send. The client's X-Request-ID is
+	// resolved against the log ring buffer at intake time.
+	feedbackRepo := pgRepo.NewFeedbackRepository(db)
+	feedbackService := feedbacksvc.New(feedbackRepo, feedbackRepo, encryptor, mailPrivateHosts, logBuffer, userRepo)
+	feedbackWorker := worker.NewFeedbackReportWorker(feedbackRepo, feedbackService, log)
+	feedbackHandler := handler.NewFeedbackHandler(feedbackService)
 
 	// Outbound HTTP credentials and the ledger that guards the two blocks that
 	// use them. A call_api or docauto_send_document node now stores a
@@ -1197,7 +1215,8 @@ func New(cfg *config.Config) (*App, error) {
 		AutomationBlocks: handler.NewAutomationBlockHandler(blockSettingsService),
 		Docauto:          handler.NewDocautoHandler(docautoService),
 		DocautoProviders: handler.NewDocautoProviderHandler(docautoProviders),
-		Settings:         handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService).WithUserRepo(userRepo),
+		Settings:         handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService).WithUserRepo(userRepo).WithFeedbackReady(feedbackService.Ready),
+		Feedback:         feedbackHandler,
 		LLMCatalog:       handler.NewLLMCatalogHandler(llmCatalogService),
 		Embedding:        handler.NewEmbeddingHandler(embeddingService),
 		Rag:              ragHandler,
@@ -1229,7 +1248,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, automationRunPurger: automationRunPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, mailSyncWorker: mailSyncWorker, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, meetingProtocolWorker: meetingProtocolWorker, siteProvisioningWorker: siteProvisioningWorker, siteService: siteService, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, automationRunPurger: automationRunPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, mailSyncWorker: mailSyncWorker, feedbackWorker: feedbackWorker, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, meetingProtocolWorker: meetingProtocolWorker, siteProvisioningWorker: siteProvisioningWorker, siteService: siteService, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -1284,6 +1303,7 @@ func (a *App) Run() error {
 	a.docHashBackfill.Start(context.Background())
 	a.waitScheduler.Start(context.Background())
 	a.mailSyncWorker.Start(context.Background())
+	a.feedbackWorker.Start(context.Background())
 	if a.kbIngestWorker != nil {
 		a.kbIngestWorker.Start(context.Background())
 	}
@@ -1337,6 +1357,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 	a.docHashBackfill.Stop()
 	a.waitScheduler.Stop()
 	a.mailSyncWorker.Stop()
+	a.feedbackWorker.Stop()
 	if a.kbIngestWorker != nil {
 		a.kbIngestWorker.Stop()
 	}

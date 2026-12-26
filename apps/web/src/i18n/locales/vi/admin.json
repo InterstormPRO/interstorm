@@ -509,7 +509,7 @@
 				"updateFailed": "Lưu thất bại. Vui lòng thử lại."
 			},
 			"feedbackLabel": "Phản hồi",
-			"feedbackDescription": "Hiển thị “Gửi phản hồi” trong menu người dùng và “Báo cáo sự cố này” trên màn hình lỗi, mở một issue GitHub đã điền sẵn. Hãy tắt với các phiên bản riêng tư hoặc tự lưu trữ."
+			"feedbackDescription": "Hiển thị nút “Báo cáo sự cố này” trên màn hình lỗi, gửi lỗi và nhật ký đến các địa chỉ trong tab Báo cáo lỗi. Nút bị ẩn cho đến khi máy chủ SMTP được cấu hình tại đó."
 		},
 		"sso": {
 			"title": "Đăng nhập một lần (SSO)",
@@ -759,7 +759,8 @@
 			"image": "Tạo hình ảnh",
 			"blocks": "Khối tự động hóa",
 			"cost": "Chi phí",
-			"mail": "Nhà cung cấp thư"
+			"mail": "Nhà cung cấp thư",
+			"feedback": "Báo cáo lỗi"
 		},
 		"security": {
 			"roles": {
@@ -1261,6 +1262,40 @@
 					"generic": "Không lưu được đăng ký."
 				}
 			}
+		},
+		"feedback": {
+			"title": "Báo cáo lỗi",
+			"description": "Gửi báo cáo lỗi trong ứng dụng về hộp thư của bạn qua một máy chủ SMTP riêng. Thư gồm lỗi, nhật ký của lỗi và một đoạn nhật ký máy chủ của yêu cầu bị lỗi.",
+			"disabledNote": "Chưa được cấu hình: nút “Báo cáo sự cố này” bị ẩn cho đến khi máy chủ, người gửi và ít nhất một người nhận được lưu.",
+			"fields": {
+				"host": "Máy chủ SMTP",
+				"hostHint": "Chỉ tên máy chủ, ví dụ smtp.gmail.com",
+				"port": "Cổng",
+				"portHint": "587 với STARTTLS, 465 với TLS ngầm định",
+				"username": "Tên đăng nhập",
+				"password": "Mật khẩu",
+				"passwordSetPlaceholder": "Đã lưu — để trống để giữ nguyên",
+				"passwordPlaceholder": "Mật khẩu SMTP hoặc mật khẩu ứng dụng",
+				"clearPassword": "Xóa mật khẩu đã lưu",
+				"fromAddress": "Địa chỉ người gửi",
+				"fromAddressHint": "Địa chỉ gửi thư đi; thường là hộp thư tương ứng với tên đăng nhập",
+				"fromName": "Tên người gửi",
+				"to": "Gửi đến",
+				"toHint": "Một hoặc nhiều địa chỉ, phân tách bằng dấu phẩy"
+			},
+			"test": "Gửi thư thử",
+			"testing": "Đang gửi…",
+			"save": "Lưu thay đổi",
+			"saving": "Đang lưu…",
+			"saved": "Đã lưu cài đặt báo cáo lỗi",
+			"testOk": "Đã gửi thư thử trong {{ms}} ms",
+			"testFailed": "Máy chủ thư đã từ chối thư thử",
+			"testError": "Không thể gửi thư thử",
+			"portInvalid": "Cổng phải là số nguyên từ 1 đến 65535",
+			"requiredNote": "Điền máy chủ SMTP, địa chỉ người gửi và ít nhất một người nhận.",
+			"loadFailed": "Không thể tải cài đặt báo cáo lỗi",
+			"saveFailed": "Không thể lưu cài đặt báo cáo lỗi",
+			"updated": "Lần lưu cuối: {{date}}"
 		}
 	},
 	"serviceAccounts": {

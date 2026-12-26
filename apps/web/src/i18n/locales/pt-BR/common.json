@@ -84,7 +84,11 @@
 				"attachmentLimits": "Limites de anexos"
 			}
 		},
-		"copyFailed": "Não foi possível copiar para a área de transferência"
+		"copyFailed": "Não foi possível copiar para a área de transferência",
+		"reportSent": "Relatório enviado",
+		"reportSentDescription": "O erro e seus logs foram enviados ao administrador.",
+		"reportFailed": "Não foi possível enviar o relatório",
+		"reportFailedDescription": "Não foi possível colocar o relatório na fila. Verifique sua conexão e tente novamente."
 	},
 	"dialog": {
 		"closeLabel": "Fechar",

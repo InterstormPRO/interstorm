@@ -84,7 +84,11 @@
 				"attachmentLimits": "Attachment limits"
 			}
 		},
-		"copyFailed": "Couldn't copy to the clipboard"
+		"copyFailed": "Couldn't copy to the clipboard",
+		"reportSent": "Report sent",
+		"reportSentDescription": "The error and its logs were mailed to the administrator.",
+		"reportFailed": "Could not send the report",
+		"reportFailedDescription": "The report could not be queued. Check your connection and try again."
 	},
 	"dialog": {
 		"closeLabel": "Close",

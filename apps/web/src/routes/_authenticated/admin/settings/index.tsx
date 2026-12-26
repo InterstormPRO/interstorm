@@ -4,6 +4,7 @@ import {
 	BookOpen,
 	Bot,
 	BrainCircuit,
+	Bug,
 	Coins,
 	Database,
 	Files,
@@ -22,6 +23,7 @@ import { ConnectionsSettings } from "@/components/admin/settings/ConnectionsSett
 import { CostDisplaySettings } from "@/components/admin/settings/CostDisplaySettings";
 import { DocautoProvidersSettings } from "@/components/admin/settings/DocautoProvidersSettings";
 import { EmbeddingSettings } from "@/components/admin/settings/EmbeddingSettings";
+import { FeedbackSettings } from "@/components/admin/settings/FeedbackSettings";
 import { ImageProviderSettings } from "@/components/admin/settings/ImageProviderSettings";
 import { KnowledgeSettings } from "@/components/admin/settings/KnowledgeSettings";
 import { LLMCatalogSettings } from "@/components/admin/settings/LLMCatalogSettings";
@@ -47,6 +49,7 @@ type Section =
 	| "docauto"
 	| "blocks"
 	| "cost"
+	| "feedback"
 	| "sso"
 	| "security";
 
@@ -62,6 +65,7 @@ const SECTIONS: Section[] = [
 	"docauto",
 	"blocks",
 	"cost",
+	"feedback",
 	"sso",
 	"security",
 ];
@@ -111,6 +115,10 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			// their own superadmin action rather than the general settings tier —
 			// ADMIN changes branding without ever reading the purchase rate.
 			cost: hasPermission(permissions, "settings.cost:write"),
+			// Error reports are mailed through the workspace's own SMTP server,
+			// whose credentials are a superadmin secret like the cost numbers —
+			// hence a dedicated action rather than the general settings tier.
+			feedback: hasPermission(permissions, "settings.feedback:write"),
 			sso: hasPermission(permissions, "settings.sso:write"),
 			security: hasPermission(permissions, "settings.security:write"),
 		};
@@ -122,6 +130,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			!can.docauto &&
 			!can.blocks &&
 			!can.cost &&
+			!can.feedback &&
 			!can.sso &&
 			!can.security
 		) {
@@ -147,6 +156,7 @@ const ICONS = {
 	docauto: Files,
 	blocks: Blocks,
 	cost: Coins,
+	feedback: Bug,
 	sso: KeyRound,
 	security: Lock,
 } as const;
@@ -175,7 +185,8 @@ function SettingsPage() {
 					s === "llm" ||
 					s === "docauto" ||
 					s === "blocks" ||
-					s === "cost",
+					s === "cost" ||
+					s === "feedback",
 			),
 		},
 		{
@@ -252,6 +263,7 @@ function SettingsPage() {
 					{active === "docauto" ? <DocautoProvidersSettings /> : null}
 					{active === "blocks" ? <AutomationBlocksSettings /> : null}
 					{active === "cost" ? <CostDisplaySettings /> : null}
+					{active === "feedback" ? <FeedbackSettings /> : null}
 					{active === "sso" ? <SsoSettings /> : null}
 					{/* What may be uploaded into a dialog is a security question —
 						a file lands in a sandbox that runs code on it — so the policy

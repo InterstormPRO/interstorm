@@ -134,6 +134,12 @@ const (
 	// "settings" platform root and only SUPER_ADMIN holds it by default. It also
 	// gates reading the raw cost_usd back out of the conversation payloads.
 	ActionSettingsCostWrite Action = "settings.cost:write"
+	// ActionSettingsFeedbackWrite controls the error-report module's SMTP
+	// server and recipient list — the one place a report leaves the
+	// installation. Not root-equivalent (it opens no account), so it stays
+	// under the plain "settings" platform root and only SUPER_ADMIN holds it
+	// by default, like the cost display.
+	ActionSettingsFeedbackWrite Action = "settings.feedback:write"
 
 	ActionPluginsRead  Action = "plugins:read"
 	ActionPluginsWrite Action = "plugins:write"
@@ -181,7 +187,7 @@ func BuiltinActions() []Action {
 		ActionSitesRead, ActionSitesWrite,
 		ActionWorkflowsRead, ActionWorkflowsWrite,
 		ActionAnnotationsRead, ActionAnnotationsWrite, ActionAnnotationsResolve,
-		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsLLMWrite, ActionSettingsSecurityWrite, ActionSettingsBlocksWrite, ActionSettingsCostWrite, ActionPluginsRead, ActionPluginsWrite,
+		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsLLMWrite, ActionSettingsSecurityWrite, ActionSettingsBlocksWrite, ActionSettingsCostWrite, ActionSettingsFeedbackWrite, ActionPluginsRead, ActionPluginsWrite,
 		ActionGitRead, ActionGitWrite, ActionGitApprove, ActionGitMerge, ActionGitConnectionsManage, ActionGitIdentitiesManage,
 	}
 }

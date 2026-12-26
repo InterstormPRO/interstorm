@@ -1,20 +1,34 @@
-import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReportIssueButton } from "./report-issue-button";
 
+const notify = vi.hoisted(() => ({ send: vi.fn() }));
+vi.mock("@/lib/notify", () => ({ sendFeedbackReport: notify.send }));
+
+const READY_BRANDING = JSON.stringify({
+	feedback_enabled: true,
+	feedback_delivery_ready: true,
+});
+
 describe("ReportIssueButton", () => {
+	beforeEach(() => {
+		notify.send.mockReset();
+		notify.send.mockResolvedValue(true);
+		window.localStorage.setItem("interstorm:branding-cache", READY_BRANDING);
+	});
 	afterEach(() => window.localStorage.clear());
 
-	it("opens a pre-filled bug report with the error details", () => {
-		const open = vi.spyOn(window, "open").mockImplementation(() => null);
-		render(<ReportIssueButton error={new Error("kaput")} />);
+	it("sends the error report through the feedback API", async () => {
+		const user = userEvent.setup();
+		const error = new Error("kaput");
+		render(<ReportIssueButton error={error} />);
 
-		screen.getByRole("button", { name: /report this issue/i }).click();
+		await user.click(
+			screen.getByRole("button", { name: /report this issue/i }),
+		);
 
-		const url = new URL(String(open.mock.calls[0][0]));
-		expect(url.searchParams.get("template")).toBe("bug_report.yml");
-		expect(url.searchParams.get("logs")).toContain("kaput");
-		open.mockRestore();
+		await waitFor(() => expect(notify.send).toHaveBeenCalledWith(error));
 	});
 
 	it("renders nothing for a permission error", () => {
@@ -25,11 +39,32 @@ describe("ReportIssueButton", () => {
 		expect(container).toBeEmptyDOMElement();
 	});
 
+	it("renders nothing until the feedback SMTP settings are configured", () => {
+		window.localStorage.setItem(
+			"interstorm:branding-cache",
+			JSON.stringify({
+				feedback_enabled: true,
+				feedback_delivery_ready: false,
+			}),
+		);
+		const { container } = render(<ReportIssueButton error={new Error("x")} />);
+		expect(container).toBeEmptyDOMElement();
+	});
+
 	it("renders nothing when an admin disabled feedback", () => {
 		window.localStorage.setItem(
 			"interstorm:branding-cache",
-			JSON.stringify({ feedback_enabled: false }),
+			JSON.stringify({
+				feedback_enabled: false,
+				feedback_delivery_ready: true,
+			}),
 		);
+		const { container } = render(<ReportIssueButton error={new Error("x")} />);
+		expect(container).toBeEmptyDOMElement();
+	});
+
+	it("renders nothing on a cold cache", () => {
+		window.localStorage.clear();
 		const { container } = render(<ReportIssueButton error={new Error("x")} />);
 		expect(container).toBeEmptyDOMElement();
 	});

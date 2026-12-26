@@ -24,6 +24,7 @@ import (
 	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
 	embeddingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/embedding"
 	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	feedbackdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/feedback"
 	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
 	httpsecretdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/httpsecret"
 	imagegendom "github.com/InterstormPRO/interstorm/services/api/internal/domain/imagegen"
@@ -275,6 +276,17 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeImageGenPromptInvalid
 	case errors.Is(err, imagegendom.ErrInvalidSettings), errors.Is(err, imagegendom.ErrEncryptionUnavailable):
 		return http.StatusBadRequest, apierr.CodeImageGenInvalidSettings
+	// --- Error reports (feedback module) ------------------------------------
+	case errors.Is(err, feedbackdom.ErrInvalidSettings), errors.Is(err, feedbackdom.ErrEncryptionUnavailable):
+		return http.StatusBadRequest, apierr.CodeFeedbackInvalidSettings
+	case errors.Is(err, feedbackdom.ErrReportInvalid):
+		return http.StatusBadRequest, apierr.CodeFeedbackReportInvalid
+	case errors.Is(err, feedbackdom.ErrRateLimited):
+		return http.StatusTooManyRequests, apierr.CodeFeedbackRateLimited
+	case errors.Is(err, feedbackdom.ErrNotConfigured):
+		// The caller's request was well-formed; the installation simply has no
+		// SMTP delivery settings yet.
+		return http.StatusServiceUnavailable, apierr.CodeFeedbackNotConfigured
 	// --- Agent web tools ----------------------------------------------------
 	//
 	// Only the infrastructure-level failures arrive here as errors. The outcomes a
@@ -1579,6 +1591,12 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeMailSendFailed:
 		return http.StatusBadGateway
 	case apierr.CodeMailUnreachable:
+		return http.StatusServiceUnavailable
+	case apierr.CodeFeedbackInvalidSettings, apierr.CodeFeedbackReportInvalid:
+		return http.StatusBadRequest
+	case apierr.CodeFeedbackRateLimited:
+		return http.StatusTooManyRequests
+	case apierr.CodeFeedbackNotConfigured:
 		return http.StatusServiceUnavailable
 	case apierr.CodeBadRequest:
 		return http.StatusBadRequest

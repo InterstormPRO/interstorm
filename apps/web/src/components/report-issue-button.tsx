@@ -1,18 +1,21 @@
 import { Bug } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { isForbiddenError } from "@/lib/api-error";
-import { draftFromError, openIssue } from "@/lib/feedback";
-import { isFeedbackEnabledCached } from "@/lib/settings-api";
+import { sendFeedbackReport } from "@/lib/notify";
+import { isFeedbackDeliveryReadyCached } from "@/lib/settings-api";
 
 /**
- * Opens GitHub's bug-report form pre-filled with the full error (message,
- * stack, failed request/response, page path, browser). Opens GitHub directly
- * rather than through a dialog so it also works where no app provider is
- * mounted (e.g. the root route's own error screen).
+ * Sends the error (message, stack, failed request/response, page path,
+ * browser and recent client log) to the admin's feedback inbox. Submits
+ * directly rather than through a dialog so it also works where no app
+ * provider is mounted (e.g. the root route's own error screen).
  *
  * Renders nothing for a permission (403) error (that's an access decision,
- * not something to report) or when an admin has turned feedback off.
+ * not something to report) or until the feedback SMTP settings are configured
+ * and an admin has left feedback on.
  */
 export function ReportIssueButton({
 	error,
@@ -22,16 +25,30 @@ export function ReportIssueButton({
 	className?: string;
 }) {
 	const { t } = useTranslation();
-	if (!isFeedbackEnabledCached() || isForbiddenError(error)) return null;
+	const [sending, setSending] = useState(false);
+	if (!isFeedbackDeliveryReadyCached() || isForbiddenError(error)) return null;
+	const handleClick = async () => {
+		setSending(true);
+		try {
+			await sendFeedbackReport(error);
+		} finally {
+			setSending(false);
+		}
+	};
 	return (
 		<Button
 			type="button"
 			variant="outline"
 			size="sm"
 			className={className ?? "gap-1.5"}
-			onClick={() => openIssue(draftFromError(error))}
+			disabled={sending}
+			onClick={() => void handleClick()}
 		>
-			<Bug className="size-3.5" />
+			{sending ? (
+				<Spinner aria-hidden="true" className="size-3.5" />
+			) : (
+				<Bug className="size-3.5" />
+			)}
 			{t("common.reportIssue", "Report this issue")}
 		</Button>
 	);

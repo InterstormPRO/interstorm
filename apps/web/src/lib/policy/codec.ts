@@ -32,6 +32,7 @@ const PLATFORM_ROOTS: Record<string, readonly string[]> = {
 	settings: ["settings"],
 	"settings.blocks": ["settings"],
 	"settings.cost": ["settings"],
+	"settings.feedback": ["settings"],
 	"settings.sso": ["sso"],
 	"settings.security": ["sso"],
 	"settings.llm": ["sso"],

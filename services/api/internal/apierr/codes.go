@@ -1257,6 +1257,17 @@ const (
 	// for. The board may already hold the task with the link not yet written, so the
 	// screen's answer is to wait and reread the request, never to click again.
 	CodeMailTaskInProgress Code = "MAIL_TASK_IN_PROGRESS"
+	// CodeFeedbackInvalidSettings indicates a rejected SMTP settings form:
+	// an empty host, a port out of range or a malformed address.
+	CodeFeedbackInvalidSettings Code = "FEEDBACK_INVALID_SETTINGS"
+	// CodeFeedbackReportInvalid indicates a rejected error-report body.
+	CodeFeedbackReportInvalid Code = "FEEDBACK_REPORT_INVALID"
+	// CodeFeedbackRateLimited indicates one account sent too many error
+	// reports inside the hourly window.
+	CodeFeedbackRateLimited Code = "FEEDBACK_RATE_LIMITED"
+	// CodeFeedbackNotConfigured indicates the installation has no working
+	// SMTP delivery settings for error reports.
+	CodeFeedbackNotConfigured Code = "FEEDBACK_NOT_CONFIGURED"
 )
 
 // Error carries a machine-readable Code alongside a human-readable Message.

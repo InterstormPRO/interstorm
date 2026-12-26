@@ -20,6 +20,9 @@ export interface BrandingResponse {
 	primary_color_dark?: string | null;
 	/** Absent (older API / cold cache) means enabled. */
 	feedback_enabled?: boolean;
+	/** True once the feedback SMTP settings can deliver a report. Absent
+	 *  (fresh install / older API) keeps the report button hidden. */
+	feedback_delivery_ready?: boolean;
 }
 
 // Branding drives CSS variables/favicon/title applied on every page load —
@@ -49,12 +52,18 @@ function writeCachedBranding(data: BrandingResponse): void {
 }
 
 /**
- * Whether the in-app feedback entry points are enabled, read from the cached
- * branding response. Synchronous and provider-free so it also works on the
- * root route's error screen, where no React Query provider may be mounted.
+ * Whether the in-app "Report this issue" entry points should be shown: an
+ * admin left feedback on AND the feedback SMTP settings can deliver a report.
+ * Read from the cached branding response. Synchronous and provider-free so it
+ * also works on the root route's error screen, where no React Query provider
+ * may be mounted.
  */
-export function isFeedbackEnabledCached(): boolean {
-	return readCachedBranding()?.feedback_enabled !== false;
+export function isFeedbackDeliveryReadyCached(): boolean {
+	const branding = readCachedBranding();
+	return (
+		branding?.feedback_enabled !== false &&
+		branding?.feedback_delivery_ready === true
+	);
 }
 
 export async function getBranding(): Promise<BrandingResponse> {

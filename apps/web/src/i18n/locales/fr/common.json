@@ -84,7 +84,11 @@
 				"attachmentLimits": "Limites des pièces jointes"
 			}
 		},
-		"copyFailed": "Impossible de copier dans le presse-papiers"
+		"copyFailed": "Impossible de copier dans le presse-papiers",
+		"reportSent": "Rapport envoyé",
+		"reportSentDescription": "L’erreur et ses journaux ont été envoyés à l’administrateur par e-mail.",
+		"reportFailed": "Impossible d’envoyer le rapport",
+		"reportFailedDescription": "Le rapport n’a pas pu être mis en file d’attente. Vérifiez votre connexion et réessayez."
 	},
 	"dialog": {
 		"closeLabel": "Fermer",

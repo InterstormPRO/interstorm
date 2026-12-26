@@ -95,6 +95,9 @@ type Deps struct {
 	// two docauto blocks work with; optional.
 	Docauto  *handler.DocautoHandler
 	Settings *handler.SettingsHandler
+	// Feedback serves the in-app error-report intake and the superadmin
+	// SMTP/recipient settings tab; optional.
+	Feedback *handler.FeedbackHandler
 	// LLMCatalog serves the superadmin provider/model overrides and the
 	// effective catalog used by agent forms; optional.
 	LLMCatalog *handler.LLMCatalogHandler
@@ -316,6 +319,18 @@ func New(deps Deps) http.Handler {
 				})
 			})
 
+			// In-app error reports. Any signed-in member may send one — the
+			// report is about their own session — and the service scopes it
+			// to the caller and rate-limits it per account. Delivery happens
+			// asynchronously in the feedback worker.
+			if deps.Feedback != nil {
+				r.Group(func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireFreshPassword())
+					r.Post("/feedback/reports", deps.Feedback.CreateReport)
+				})
+			}
+
 			// Admin
 			r.Route("/admin", func(r chi.Router) {
 				r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
@@ -487,6 +502,17 @@ func New(deps Deps) http.Handler {
 					cost := require.Global(iam.ActionSettingsCostWrite)
 					r.With(cost).Get("/settings/cost-display", deps.Settings.GetCostDisplay)
 					r.With(cost).Put("/settings/cost-display", deps.Settings.UpdateCostDisplay)
+				}
+
+				// Error-report delivery: the SMTP server and recipient list
+				// that receive the in-app "Report this issue" letters — the
+				// one place a report leaves the installation. A separate
+				// privilege from settings:write, like the cost display.
+				if deps.Feedback != nil {
+					fb := require.Global(iam.ActionSettingsFeedbackWrite)
+					r.With(fb).Get("/settings/feedback", deps.Feedback.GetSettings)
+					r.With(fb).Put("/settings/feedback", deps.Feedback.UpdateSettings)
+					r.With(fb).Post("/settings/feedback/test", deps.Feedback.TestSettings)
 				}
 
 				// What a person may bring into a dialog from their own disk

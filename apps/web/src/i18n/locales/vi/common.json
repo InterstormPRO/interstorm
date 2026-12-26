@@ -84,7 +84,11 @@
 				"attachmentLimits": "Giới hạn tệp đính kèm"
 			}
 		},
-		"copyFailed": "Không thể sao chép vào bộ nhớ tạm"
+		"copyFailed": "Không thể sao chép vào bộ nhớ tạm",
+		"reportSent": "Đã gửi báo cáo",
+		"reportSentDescription": "Lỗi và nhật ký đã được gửi qua email cho quản trị viên.",
+		"reportFailed": "Không thể gửi báo cáo",
+		"reportFailedDescription": "Không thể đưa báo cáo vào hàng đợi. Kiểm tra kết nối và thử lại."
 	},
 	"dialog": {
 		"closeLabel": "Đóng",

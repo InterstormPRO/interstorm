@@ -84,7 +84,11 @@
 				"attachmentLimits": "첨부 파일 제한"
 			}
 		},
-		"copyFailed": "클립보드에 복사하지 못했습니다"
+		"copyFailed": "클립보드에 복사하지 못했습니다",
+		"reportSent": "보고서가 전송되었습니다",
+		"reportSentDescription": "오류와 로그가 관리자에게 메일로 전송되었습니다.",
+		"reportFailed": "보고서를 보내지 못했습니다",
+		"reportFailedDescription": "보고서를 대기열에 넣지 못했습니다. 연결을 확인한 후 다시 시도하세요."
 	},
 	"dialog": {
 		"closeLabel": "닫기",

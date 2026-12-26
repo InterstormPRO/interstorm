@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "@/components/ui/toast";
 
-const feedback = vi.hoisted(() => ({ enabled: true, openIssue: vi.fn() }));
+const state = vi.hoisted(() => ({
+	ready: true,
+	submit: vi.fn(),
+}));
 vi.mock("@/lib/settings-api", () => ({
-	isFeedbackEnabledCached: () => feedback.enabled,
+	isFeedbackDeliveryReadyCached: () => state.ready,
 }));
 vi.mock("@/lib/feedback", () => ({
-	draftFromError: (e: unknown) => ({ kind: "bug", title: String(e) }),
-	openIssue: feedback.openIssue,
+	submitErrorReport: state.submit,
 }));
 
-import { notifyError, showErrorToast } from "./notify";
+import { notifyError, sendFeedbackReport, showErrorToast } from "./notify";
 
 function lastToast() {
 	const spy = vi.mocked(toast.add);
@@ -26,11 +28,12 @@ describe("error toasts", () => {
 	beforeEach(() => {
 		vi.restoreAllMocks();
 		vi.spyOn(toast, "add").mockReturnValue("id");
-		feedback.enabled = true;
-		feedback.openIssue.mockClear();
+		state.ready = true;
+		state.submit.mockReset();
+		state.submit.mockResolvedValue("report-1");
 	});
 
-	it("offers a report button that opens a pre-filled issue", () => {
+	it("offers a report action that submits the error", async () => {
 		const err = new Error("boom");
 		notifyError(err, "Could not save");
 		const t = lastToast();
@@ -38,14 +41,11 @@ describe("error toasts", () => {
 		expect(t.title).toBe("Could not save");
 		expect(t.actionProps?.children).toBe("Report this issue");
 		t.actionProps?.onClick();
-		expect(feedback.openIssue).toHaveBeenCalledWith({
-			kind: "bug",
-			title: "Error: boom",
-		});
+		await vi.waitFor(() => expect(state.submit).toHaveBeenCalledWith(err));
 	});
 
-	it("has no report button when feedback is turned off", () => {
-		feedback.enabled = false;
+	it("has no report button until feedback delivery is configured", () => {
+		state.ready = false;
 		notifyError(new Error("boom"));
 		expect(lastToast().actionProps).toBeUndefined();
 	});
@@ -66,5 +66,48 @@ describe("error toasts", () => {
 		expect(lastToast().description).toBe("Name is taken");
 		showErrorToast({ title: "Name is taken", description: "", error: err });
 		expect(lastToast().description).toBeUndefined();
+	});
+});
+
+describe("sendFeedbackReport", () => {
+	beforeEach(() => {
+		vi.restoreAllMocks();
+		vi.spyOn(toast, "add").mockReturnValue("id");
+		state.submit.mockReset();
+	});
+
+	it("confirms a queued report with a success toast", async () => {
+		state.submit.mockResolvedValueOnce("report-1");
+		await expect(sendFeedbackReport(new Error("boom"))).resolves.toBe(true);
+		expect(lastToast()).toMatchObject({
+			type: "success",
+			title: "Report sent",
+		});
+	});
+
+	it("shows the server refusal when the report is rejected", async () => {
+		state.submit.mockRejectedValueOnce({
+			response: {
+				status: 429,
+				data: { error: "at most 10 reports per hour" },
+			},
+		});
+		await expect(sendFeedbackReport(new Error("boom"))).resolves.toBe(false);
+		expect(lastToast()).toMatchObject({
+			type: "error",
+			title: "Could not send the report",
+			description: "at most 10 reports per hour",
+		});
+	});
+
+	it("falls back to a generic failure description for a network error", async () => {
+		state.submit.mockRejectedValueOnce(new Error("offline"));
+		await expect(sendFeedbackReport(new Error("boom"))).resolves.toBe(false);
+		expect(lastToast()).toMatchObject({
+			type: "error",
+			title: "Could not send the report",
+			description:
+				"The report could not be queued. Check your connection and try again.",
+		});
 	});
 });

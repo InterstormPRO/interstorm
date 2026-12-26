@@ -509,7 +509,7 @@
 				"updateFailed": "저장에 실패했습니다. 다시 시도해 주세요."
 			},
 			"feedbackLabel": "피드백",
-			"feedbackDescription": "사용자 메뉴에 '피드백 보내기'를, 오류 화면에 '이 문제 신고'를 표시하며, 미리 채워진 GitHub 이슈가 열립니다. 비공개 또는 자체 호스팅 인스턴스에서는 끄세요."
+			"feedbackDescription": "오류 화면에 '이 문제 신고' 버튼을 표시하며, 오류와 로그를 '오류 보고서' 탭에 설정한 주소로 보냅니다. 해당 탭에서 SMTP 서버를 설정하기 전까지 버튼은 숨겨집니다."
 		},
 		"sso": {
 			"title": "싱글 사인온 (SSO)",
@@ -759,7 +759,8 @@
 			"image": "이미지 생성",
 			"blocks": "자동화 블록",
 			"cost": "비용",
-			"mail": "메일 제공자"
+			"mail": "메일 제공자",
+			"feedback": "오류 보고서"
 		},
 		"security": {
 			"roles": {
@@ -1261,6 +1262,40 @@
 					"generic": "등록을 저장하지 못했습니다."
 				}
 			}
+		},
+		"feedback": {
+			"title": "오류 보고서",
+			"description": "전용 SMTP 서버를 통해 앱 내 오류 보고서를 내 받은편지함으로 받아보세요. 오류, 관련 로그, 실패한 요청의 서버 로그 일부가 아래의 모든 주소로 전송됩니다.",
+			"disabledNote": "아직 설정되지 않았습니다: 서버, 발신자, 수신자가 하나 이상 저장될 때까지 '이 문제 신고' 버튼은 표시되지 않습니다.",
+			"fields": {
+				"host": "SMTP 서버",
+				"hostHint": "호스트 이름만 입력하세요 (예: smtp.gmail.com)",
+				"port": "포트",
+				"portHint": "STARTTLS 587, 암시적 TLS 465",
+				"username": "사용자 이름",
+				"password": "비밀번호",
+				"passwordSetPlaceholder": "저장됨 — 비워 두면 유지됩니다",
+				"passwordPlaceholder": "SMTP 비밀번호 또는 앱 비밀번호",
+				"clearPassword": "저장된 비밀번호 삭제",
+				"fromAddress": "발신자 주소",
+				"fromAddressHint": "메일을 보내는 주소. 보통 사용자 이름과 같은 사서함입니다",
+				"fromName": "발신자 이름",
+				"to": "받는 곳",
+				"toHint": "쉼표로 구분하여 하나 이상의 주소"
+			},
+			"test": "테스트 메일 보내기",
+			"testing": "보내는 중…",
+			"save": "변경 사항 저장",
+			"saving": "저장 중…",
+			"saved": "오류 보고서 설정이 저장되었습니다",
+			"testOk": "테스트 메일이 {{ms}} ms 만에 전달되었습니다",
+			"testFailed": "메일 서버가 테스트 메일을 거부했습니다",
+			"testError": "테스트 메일을 보내지 못했습니다",
+			"portInvalid": "포트는 1에서 65535 사이의 정수여야 합니다",
+			"requiredNote": "SMTP 서버, 발신자 주소, 수신자를 하나 이상 입력하세요.",
+			"loadFailed": "오류 보고서 설정을 불러오지 못했습니다",
+			"saveFailed": "오류 보고서 설정을 저장하지 못했습니다",
+			"updated": "마지막 저장: {{date}}"
 		}
 	},
 	"serviceAccounts": {

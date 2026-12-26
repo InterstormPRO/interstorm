@@ -84,7 +84,11 @@
 				"attachmentLimits": "添付ファイルの制限"
 			}
 		},
-		"copyFailed": "クリップボードにコピーできませんでした"
+		"copyFailed": "クリップボードにコピーできませんでした",
+		"reportSent": "レポートを送信しました",
+		"reportSentDescription": "エラーとログが管理者にメールで送信されました。",
+		"reportFailed": "レポートを送信できませんでした",
+		"reportFailedDescription": "レポートを送信キューに入れられませんでした。接続を確認して再試行してください。"
 	},
 	"dialog": {
 		"closeLabel": "閉じる",

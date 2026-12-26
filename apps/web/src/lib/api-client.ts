@@ -12,6 +12,7 @@ import {
 	newClientOp,
 	rememberOwnOp,
 } from "./client-ops";
+import { recordFailedRequest } from "./error-log-buffer";
 
 const API_BASE_URL = window.location.origin;
 
@@ -119,6 +120,25 @@ export class ApiClient {
 				const originalRequest = error.config as InternalAxiosRequestConfig & {
 					_retry?: boolean;
 				};
+
+				// Keep the failed call in the client log ring an in-app error report
+				// carries. The forced password-change redirect below is a normal
+				// flow, not a failure worth remembering.
+				if (
+					!(
+						error.response?.status === 403 &&
+						error.response?.data?.error_code ===
+							ApiErrorCode.PasswordChangeRequired
+					)
+				) {
+					const requestID = error.response?.headers?.["x-request-id"];
+					recordFailedRequest(
+						originalRequest?.method,
+						originalRequest?.url,
+						error.response?.status,
+						typeof requestID === "string" ? requestID : undefined,
+					);
+				}
 
 				// Redirect to the forced password-change page on this specific 403.
 				// Guard: skip navigation when already on /change-password to prevent

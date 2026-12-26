@@ -509,7 +509,7 @@
 				"updateFailed": "Failed to save. Please try again."
 			},
 			"feedbackLabel": "Feedback",
-			"feedbackDescription": "Show “Send feedback” in the user menu and “Report this issue” on error screens, which open a pre-filled GitHub issue. Turn off for private or self-hosted instances."
+			"feedbackDescription": "Show the “Report this issue” button on error screens, which mails the error and its logs to the addresses set in the Error reports tab. The button stays hidden until an SMTP server is configured there."
 		},
 		"sso": {
 			"title": "Single sign-on (SSO)",
@@ -610,7 +610,8 @@
 			"image": "Image generation",
 			"blocks": "Automation blocks",
 			"cost": "Cost",
-			"mail": "Mail providers"
+			"mail": "Mail providers",
+			"feedback": "Error reports"
 		},
 		"security": {
 			"roles": {
@@ -1261,6 +1262,40 @@
 					"generic": "Could not save the registration."
 				}
 			}
+		},
+		"feedback": {
+			"title": "Error reports",
+			"description": "Mail in-app error reports to your own inbox through a dedicated SMTP server. The letter carries the error, its logs and the server log slice of the failed request.",
+			"disabledNote": "Not set up yet: the “Report this issue” button stays hidden until the server, sender and at least one recipient are saved.",
+			"fields": {
+				"host": "SMTP server",
+				"hostHint": "Hostname only, for example smtp.gmail.com",
+				"port": "Port",
+				"portHint": "587 with STARTTLS, 465 with implicit TLS",
+				"username": "Username",
+				"password": "Password",
+				"passwordSetPlaceholder": "Saved — leave empty to keep",
+				"passwordPlaceholder": "SMTP password or app password",
+				"clearPassword": "Clear the saved password",
+				"fromAddress": "Sender address",
+				"fromAddressHint": "Address the letters are sent from; usually the mailbox matching the username",
+				"fromName": "Sender name",
+				"to": "Send to",
+				"toHint": "One or more addresses, separated by commas"
+			},
+			"test": "Send test letter",
+			"testing": "Sending…",
+			"save": "Save changes",
+			"saving": "Saving…",
+			"saved": "Error report settings saved",
+			"testOk": "Test letter delivered in {{ms}} ms",
+			"testFailed": "The mail server refused the test letter",
+			"testError": "Could not send the test letter",
+			"portInvalid": "Port must be a whole number between 1 and 65535",
+			"requiredNote": "Fill in the SMTP server, the sender address and at least one recipient.",
+			"loadFailed": "Failed to load the error report settings",
+			"saveFailed": "Failed to save the error report settings",
+			"updated": "Last saved {{date}}"
 		}
 	},
 	"serviceAccounts": {

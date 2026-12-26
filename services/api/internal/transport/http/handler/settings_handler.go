@@ -24,6 +24,10 @@ type SettingsHandler struct {
 	// userRepo names the account that last saved the cost modifiers. Optional:
 	// without it the admin form simply shows no "обновил" line.
 	userRepo userdom.Repository
+	// feedbackReady reports whether the error-report module has a working SMTP
+	// configuration. Optional: without it the public branding answer says
+	// delivery is not ready, which is also the truthful default.
+	feedbackReady func(context.Context) bool
 }
 
 // NewSettingsHandler returns a SettingsHandler wired to the provided settings service.
@@ -43,6 +47,13 @@ func (h *SettingsHandler) WithUserRepo(repo userdom.Repository) *SettingsHandler
 	return h
 }
 
+// WithFeedbackReady configures the error-report delivery readiness flag that
+// GET /branding publishes as feedback_delivery_ready.
+func (h *SettingsHandler) WithFeedbackReady(fn func(context.Context) bool) *SettingsHandler {
+	h.feedbackReady = fn
+	return h
+}
+
 // toBrandingResponse maps ws to a BrandingResponse and, if an AvatarService
 // is configured, resolves its image keys into presigned display URLs.
 func (h *SettingsHandler) toBrandingResponse(ctx context.Context, ws *settingsdom.WorkspaceSettings) dto.BrandingResponse {
@@ -51,6 +62,9 @@ func (h *SettingsHandler) toBrandingResponse(ctx context.Context, ws *settingsdo
 		PrimaryColorLight: ws.PrimaryColorLight,
 		PrimaryColorDark:  ws.PrimaryColorDark,
 		FeedbackEnabled:   ws.FeedbackEnabled,
+	}
+	if h.feedbackReady != nil {
+		resp.FeedbackDeliveryReady = h.feedbackReady(ctx)
 	}
 	if h.avatarSvc != nil {
 		resp.LogoURL, _ = h.avatarSvc.ResolveAvatarURL(ctx, ws.LogoKey)

@@ -509,7 +509,7 @@
 				"updateFailed": "No se pudo guardar. Inténtalo de nuevo."
 			},
 			"feedbackLabel": "Comentarios",
-			"feedbackDescription": "Muestra «Enviar comentarios» en el menú de usuario y «Informar de este problema» en las pantallas de error, que abren una incidencia de GitHub rellenada previamente. Desactívalo en instancias privadas o autoalojadas."
+			"feedbackDescription": "Muestra el botón «Informar de este problema» en las pantallas de error, que envía el error y sus registros a las direcciones de la pestaña Informes de errores. El botón permanece oculto hasta que se configure allí un servidor SMTP."
 		},
 		"sso": {
 			"title": "Inicio de sesión único (SSO)",
@@ -759,7 +759,8 @@
 			"image": "Generación de imágenes",
 			"blocks": "Bloques de automatización",
 			"cost": "Costes",
-			"mail": "Proveedores de correo"
+			"mail": "Proveedores de correo",
+			"feedback": "Informes de errores"
 		},
 		"security": {
 			"roles": {
@@ -1261,6 +1262,40 @@
 					"generic": "No se pudo guardar el registro."
 				}
 			}
+		},
+		"feedback": {
+			"title": "Informes de errores",
+			"description": "Envía a tu propio buzón los informes de error de la aplicación mediante un servidor SMTP dedicado. El correo incluye el error, sus registros y un fragmento del registro del servidor de la petición fallida.",
+			"disabledNote": "Aún no está configurado: el botón «Informar de este problema» permanece oculto hasta que se guarden el servidor, el remitente y al menos un destinatario.",
+			"fields": {
+				"host": "Servidor SMTP",
+				"hostHint": "Solo el nombre de host, por ejemplo smtp.gmail.com",
+				"port": "Puerto",
+				"portHint": "587 con STARTTLS, 465 con TLS implícito",
+				"username": "Usuario",
+				"password": "Contraseña",
+				"passwordSetPlaceholder": "Guardada; déjalo vacío para conservarla",
+				"passwordPlaceholder": "Contraseña SMTP o contraseña de aplicación",
+				"clearPassword": "Borrar la contraseña guardada",
+				"fromAddress": "Dirección del remitente",
+				"fromAddressHint": "Dirección desde la que se envían los correos; normalmente el buzón que corresponde al usuario",
+				"fromName": "Nombre del remitente",
+				"to": "Enviar a",
+				"toHint": "Una o varias direcciones, separadas por comas"
+			},
+			"test": "Enviar correo de prueba",
+			"testing": "Enviando…",
+			"save": "Guardar cambios",
+			"saving": "Guardando…",
+			"saved": "Configuración de informes de errores guardada",
+			"testOk": "Correo de prueba entregado en {{ms}} ms",
+			"testFailed": "El servidor de correo rechazó el correo de prueba",
+			"testError": "No se pudo enviar el correo de prueba",
+			"portInvalid": "El puerto debe ser un número entero entre 1 y 65535",
+			"requiredNote": "Indica el servidor SMTP, la dirección del remitente y al menos un destinatario.",
+			"loadFailed": "No se pudo cargar la configuración de informes de errores",
+			"saveFailed": "No se pudo guardar la configuración de informes de errores",
+			"updated": "Último guardado: {{date}}"
 		}
 	},
 	"serviceAccounts": {

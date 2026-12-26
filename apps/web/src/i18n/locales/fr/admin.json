@@ -509,7 +509,7 @@
 				"updateFailed": "Échec de l’enregistrement. Veuillez réessayer."
 			},
 			"feedbackLabel": "Commentaires",
-			"feedbackDescription": "Affiche « Envoyer des commentaires » dans le menu utilisateur et « Signaler ce problème » sur les écrans d’erreur, qui ouvrent un ticket GitHub prérempli. À désactiver pour les instances privées ou auto-hébergées."
+			"feedbackDescription": "Affiche le bouton « Signaler ce problème » sur les écrans d’erreur, qui envoie l’erreur et ses journaux aux adresses de l’onglet Rapports d’erreur. Le bouton reste masqué tant qu’aucun serveur SMTP n’y est configuré."
 		},
 		"sso": {
 			"title": "Authentification unique (SSO)",
@@ -759,7 +759,8 @@
 			"image": "Génération d'images",
 			"blocks": "Blocs d'automatisation",
 			"cost": "Coûts",
-			"mail": "Fournisseurs de messagerie"
+			"mail": "Fournisseurs de messagerie",
+			"feedback": "Rapports d’erreur"
 		},
 		"security": {
 			"roles": {
@@ -1264,6 +1265,40 @@
 					"generic": "Impossible d’enregistrer."
 				}
 			}
+		},
+		"feedback": {
+			"title": "Rapports d’erreur",
+			"description": "Envoyez les rapports d’erreur de l’application dans votre boîte via un serveur SMTP dédié. Le message contient l’erreur, ses journaux et un extrait du journal serveur de la requête en échec.",
+			"disabledNote": "Pas encore configuré : le bouton « Signaler ce problème » reste masqué tant que le serveur, l’expéditeur et au moins un destinataire ne sont pas enregistrés.",
+			"fields": {
+				"host": "Serveur SMTP",
+				"hostHint": "Nom d’hôte uniquement, par exemple smtp.gmail.com",
+				"port": "Port",
+				"portHint": "587 avec STARTTLS, 465 avec TLS implicite",
+				"username": "Nom d’utilisateur",
+				"password": "Mot de passe",
+				"passwordSetPlaceholder": "Enregistré — laissez vide pour le conserver",
+				"passwordPlaceholder": "Mot de passe SMTP ou mot de passe d’application",
+				"clearPassword": "Effacer le mot de passe enregistré",
+				"fromAddress": "Adresse de l’expéditeur",
+				"fromAddressHint": "Adresse d’envoi des messages ; en général la boîte correspondant au nom d’utilisateur",
+				"fromName": "Nom de l’expéditeur",
+				"to": "Envoyer à",
+				"toHint": "Une ou plusieurs adresses, séparées par des virgules"
+			},
+			"test": "Envoyer un message de test",
+			"testing": "Envoi…",
+			"save": "Enregistrer les modifications",
+			"saving": "Enregistrement…",
+			"saved": "Paramètres des rapports d’erreur enregistrés",
+			"testOk": "Message de test remis en {{ms}} ms",
+			"testFailed": "Le serveur de messagerie a refusé le message de test",
+			"testError": "Impossible d’envoyer le message de test",
+			"portInvalid": "Le port doit être un nombre entier compris entre 1 et 65535",
+			"requiredNote": "Renseignez le serveur SMTP, l’adresse de l’expéditeur et au moins un destinataire.",
+			"loadFailed": "Impossible de charger les paramètres des rapports d’erreur",
+			"saveFailed": "Impossible d’enregistrer les paramètres des rapports d’erreur",
+			"updated": "Dernier enregistrement : {{date}}"
 		}
 	},
 	"serviceAccounts": {

@@ -20,6 +20,10 @@ type BrandingResponse struct {
 	PrimaryColorDark  *string `json:"primary_color_dark,omitempty"`
 	// FeedbackEnabled gates the in-app feedback entry points.
 	FeedbackEnabled bool `json:"feedback_enabled"`
+	// FeedbackDeliveryReady reports whether the error-report module has a
+	// working SMTP configuration. The report button is shown only when this
+	// and FeedbackEnabled are both true.
+	FeedbackDeliveryReady bool `json:"feedback_delivery_ready"`
 }
 
 // UpdateSettingsRequest is the body for PATCH /admin/settings. A nil or

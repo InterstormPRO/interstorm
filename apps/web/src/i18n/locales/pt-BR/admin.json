@@ -509,7 +509,7 @@
 				"updateFailed": "Falha ao salvar. Tente novamente."
 			},
 			"feedbackLabel": "Feedback",
-			"feedbackDescription": "Mostra “Enviar feedback” no menu do usuário e “Relatar este problema” nas telas de erro, que abrem uma issue do GitHub pré-preenchida. Desative em instâncias privadas ou auto-hospedadas."
+			"feedbackDescription": "Mostra o botão “Relatar este problema” nas telas de erro, que envia o erro e seus logs para os endereços da aba Relatórios de erros. O botão fica oculto até que um servidor SMTP seja configurado nela."
 		},
 		"sso": {
 			"title": "Login único (SSO)",
@@ -759,7 +759,8 @@
 			"image": "Geração de imagens",
 			"blocks": "Blocos de automação",
 			"cost": "Custos",
-			"mail": "Provedores de e-mail"
+			"mail": "Provedores de e-mail",
+			"feedback": "Relatórios de erros"
 		},
 		"security": {
 			"roles": {
@@ -1261,6 +1262,40 @@
 					"generic": "Não foi possível guardar o registro."
 				}
 			}
+		},
+		"feedback": {
+			"title": "Relatórios de erros",
+			"description": "Envie os relatórios de erro do aplicativo para a sua caixa de entrada por um servidor SMTP dedicado. O e-mail contém o erro, seus logs e um trecho do log do servidor da requisição que falhou.",
+			"disabledNote": "Ainda não configurado: o botão “Relatar este problema” fica oculto até que o servidor, o remetente e pelo menos um destinatário sejam salvos.",
+			"fields": {
+				"host": "Servidor SMTP",
+				"hostHint": "Apenas o nome do host, por exemplo smtp.gmail.com",
+				"port": "Porta",
+				"portHint": "587 com STARTTLS, 465 com TLS implícito",
+				"username": "Usuário",
+				"password": "Senha",
+				"passwordSetPlaceholder": "Salva — deixe vazio para manter",
+				"passwordPlaceholder": "Senha SMTP ou senha de aplicativo",
+				"clearPassword": "Apagar a senha salva",
+				"fromAddress": "Endereço do remetente",
+				"fromAddressHint": "Endereço de onde os e-mails saem; normalmente a caixa correspondente ao usuário",
+				"fromName": "Nome do remetente",
+				"to": "Enviar para",
+				"toHint": "Um ou mais endereços, separados por vírgulas"
+			},
+			"test": "Enviar e-mail de teste",
+			"testing": "Enviando…",
+			"save": "Salvar alterações",
+			"saving": "Salvando…",
+			"saved": "Configurações de relatórios de erros salvas",
+			"testOk": "E-mail de teste entregue em {{ms}} ms",
+			"testFailed": "O servidor de e-mail recusou o e-mail de teste",
+			"testError": "Não foi possível enviar o e-mail de teste",
+			"portInvalid": "A porta deve ser um número inteiro entre 1 e 65535",
+			"requiredNote": "Preencha o servidor SMTP, o endereço do remetente e pelo menos um destinatário.",
+			"loadFailed": "Não foi possível carregar as configurações de relatórios de erros",
+			"saveFailed": "Não foi possível salvar as configurações de relatórios de erros",
+			"updated": "Último salvamento: {{date}}"
 		}
 	},
 	"serviceAccounts": {

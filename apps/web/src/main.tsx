@@ -6,11 +6,17 @@ import { i18nReady } from "./i18n/config";
 import { queryClient } from "./integrations/react-query/query-client";
 import { QueryProvider } from "./integrations/react-query/root-provider";
 import { currentUserQueryOptions } from "./lib/auth-api";
+import { installClientLogCapture } from "./lib/error-log-buffer";
 import { brandingQueryOptions } from "./lib/settings-api";
 import { router } from "./router";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Root element not found");
+
+// Start capturing console errors, uncaught exceptions and failed requests
+// before anything else runs, so an error during the very first render is
+// already in the log ring an in-app report carries.
+installClientLogCapture();
 
 // Kick off "who am I" and "branding" as early as physically possible. Both
 // are needed for the very first render — the former by _authenticated's

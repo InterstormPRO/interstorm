@@ -84,7 +84,11 @@
 				"attachmentLimits": "Límites de adjuntos"
 			}
 		},
-		"copyFailed": "No se pudo copiar al portapapeles"
+		"copyFailed": "No se pudo copiar al portapapeles",
+		"reportSent": "Informe enviado",
+		"reportSentDescription": "El error y sus registros se enviaron al administrador.",
+		"reportFailed": "No se pudo enviar el informe",
+		"reportFailedDescription": "No se pudo poner el informe en cola. Comprueba la conexión e inténtalo de nuevo."
 	},
 	"dialog": {
 		"closeLabel": "Cerrar",

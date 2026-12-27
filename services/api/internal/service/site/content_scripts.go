@@ -3161,8 +3161,217 @@ async function probePage(url) {
   }
 }
 
+// capturePage is the import's read (slice D, decision D1): the same navigation
+// as 'dom', plus everything the browser learned while it ran — the network
+// manifest of resources the page really fetched, the errors its console
+// reported and the visual tokens its styles ended up with. The import reads a
+// page's content, its assets and its diagnosis out of one render.
+const MAX_MANIFEST = 200;
+const MAX_ERRORS = 50;
+
+function resourceKind(type) {
+  switch (type) {
+    case 'script': return 'script';
+    case 'stylesheet': return 'stylesheet';
+    case 'font': return 'font';
+    case 'image': return 'image';
+    case 'fetch': return 'fetch';
+    case 'xhr': return 'xhr';
+    default: return 'other';
+  }
+}
+
+async function capturePage(url) {
+  const chromium = loadChromium();
+  if (!chromium) FAIL('no-playwright');
+  let browser;
+  try {
+    browser = await chromium.launch(LAUNCH);
+    const page = await browser.newPage();
+    const resources = [];
+    const seenResource = new Set();
+    const seenFailure = new Set();
+    const errors = [];
+    const pushError = (type, text, where) => {
+      if (errors.length >= MAX_ERRORS) return;
+      const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+      if (!t) return;
+      errors.push({ type: type, text: t, url: String(where || '').slice(0, 300) });
+    };
+    page.on('console', (msg) => {
+      const kind = msg.type();
+      if (kind === 'error' || kind === 'warning') pushError(kind, msg.text(), '');
+    });
+    page.on('pageerror', (e) => pushError('pageerror', e && e.message ? e.message : String(e), ''));
+    page.on('requestfailed', (req) => {
+      const u = req.url();
+      if (seenFailure.has(u)) return;
+      seenFailure.add(u);
+      const f = req.failure();
+      pushError('requestfailed', (f && f.errorText) || 'request failed', u);
+    });
+    page.on('response', (resp) => {
+      const u = resp.url();
+      if (seenResource.has(u) || resources.length >= MAX_MANIFEST) return;
+      seenResource.add(u);
+      let kind = 'other';
+      try { kind = resourceKind(resp.request().resourceType()); } catch {}
+      let status = 0;
+      try { status = resp.status(); } catch {}
+      resources.push({ url: u, kind: kind, status: status, sameOrigin: false, dynamic: false });
+    });
+
+    const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    // What the served markup already references: anything the manifest carries
+    // beyond this list was pulled in by JavaScript, which is exactly what the
+    // mirror has to localize and the report has to name.
+    let staticRefs = new Set();
+    try {
+      staticRefs = new Set(await page.evaluate(() => {
+        const out = [];
+        for (const el of document.querySelectorAll('script[src], link[href], img[src]')) {
+          try {
+            const ref = el.getAttribute('src') || el.getAttribute('href');
+            if (ref) out.push(new URL(ref, document.baseURI).toString());
+          } catch {}
+        }
+        return out;
+      }));
+    } catch {}
+    try { await page.waitForLoadState('networkidle', { timeout: 5000 }); } catch {}
+    // Lazy content answers to scrolling: one pass to the bottom, a beat to
+    // let the observers fire, then the page is read.
+    try {
+      await page.evaluate(async () => {
+        window.scrollTo(0, document.body ? document.body.scrollHeight : 0);
+        await new Promise((r) => setTimeout(r, 400));
+      });
+    } catch {}
+
+    const html = await page.content();
+    const finalUrl = page.url();
+    const title = await page.title();
+    const status = resp ? resp.status() : 0;
+    let origin = '';
+    try { origin = new URL(finalUrl).origin; } catch {}
+    const origins = [];
+    const apiOrigins = [];
+    for (const r of resources) {
+      let o = '';
+      try { o = new URL(r.url).origin; } catch {}
+      r.sameOrigin = !!origin && o === origin;
+      r.dynamic = !staticRefs.has(r.url);
+      if (!o || r.sameOrigin) continue;
+      if (origins.indexOf(o) < 0) origins.push(o);
+      if ((r.kind === 'fetch' || r.kind === 'xhr') && apiOrigins.indexOf(o) < 0) apiOrigins.push(o);
+    }
+    const links = await page.$$eval('a[href]', (anchors, o) => {
+      const out = [];
+      for (const a of anchors) {
+        try {
+          const u = new URL(a.getAttribute('href'), document.baseURI);
+          if ((u.protocol === 'http:' || u.protocol === 'https:') && u.origin === o) out.push(u.toString());
+        } catch {}
+      }
+      return out;
+    }, origin);
+    const tokens = await page.evaluate(() => {
+      const hex = (v) => {
+        const m = String(v || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        if (!m) return '';
+        const c = (n) => parseInt(n, 10).toString(16).padStart(2, '0');
+        return '#' + c(m[1]) + c(m[2]) + c(m[3]);
+      };
+      const styleOf = (el, prop) => { try { return getComputedStyle(el)[prop]; } catch { return ''; } };
+      const tally = (selector, prop) => {
+        const counts = new Map();
+        let els = [];
+        try { els = Array.from(document.querySelectorAll(selector)).slice(0, 300); } catch {}
+        for (const el of els) {
+          const v = hex(styleOf(el, prop));
+          if (!v) continue;
+          counts.set(v, (counts.get(v) || 0) + 1);
+        }
+        const ranked = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+        return ranked.slice(0, 6).map((e) => e[0]);
+      };
+      const body = document.body;
+      const colors = {
+        background: body ? hex(styleOf(body, 'backgroundColor')) : '',
+        text: body ? hex(styleOf(body, 'color')) : '',
+      };
+      colors.brand = tally('a', 'color')[0] || '';
+      colors.accent = tally('button, [type="submit"], .btn, .button', 'backgroundColor')[0] || '';
+      colors.palette = Array.from(new Set([].concat(
+        tally('section, article, header, [class*="card"], button', 'backgroundColor'),
+        tally('a, h1, h2, h3', 'color')
+      ))).filter(Boolean).slice(0, 12);
+      const fonts = [];
+      try {
+        for (const el of Array.from(document.querySelectorAll('body, h1, h2, p, a, button')).slice(0, 60)) {
+          const fam = String(styleOf(el, 'fontFamily') || '').split(',')[0].replace(/["']/g, '').trim();
+          if (fam && fonts.indexOf(fam) < 0) fonts.push(fam);
+          if (fonts.length >= 8) break;
+        }
+      } catch {}
+      const cssVars = {};
+      try {
+        for (const sheet of Array.from(document.styleSheets)) {
+          let rules = [];
+          try { rules = sheet.cssRules ? Array.from(sheet.cssRules) : []; } catch { continue; }
+          for (const rule of rules) {
+            if (!rule.selectorText || !/:root|^html$/i.test(rule.selectorText) || !rule.style) continue;
+            for (let i = 0; i < rule.style.length; i++) {
+              const name = rule.style.item(i);
+              if (!name || name.indexOf('--') !== 0) continue;
+              const value = String(rule.style.getPropertyValue(name) || '').trim();
+              if (!value || value.length > 64 || name in cssVars) continue;
+              if (Object.keys(cssVars).length >= 60) break;
+              cssVars[name] = value;
+            }
+          }
+        }
+      } catch {}
+      const rootEl = document.documentElement;
+      const layout = {
+        scrollHeight: rootEl ? rootEl.scrollHeight : 0,
+        scrollWidth: rootEl ? rootEl.scrollWidth : 0,
+        viewportWidth: window.innerWidth || 0,
+        viewportHeight: window.innerHeight || 0,
+        headings: document.querySelectorAll('h1, h2, h3').length,
+        images: document.querySelectorAll('img').length,
+        blocks: document.querySelectorAll('section, article, header, footer, main').length
+      };
+      return { colors: colors, fonts: fonts, cssVars: cssVars, layout: layout };
+    });
+
+    const MAX = 3 * 1024 * 1024;
+    let body = html;
+    let truncated = false;
+    if (body.length > MAX) { body = body.slice(0, MAX); truncated = true; }
+    console.log(JSON.stringify({
+      ok: true,
+      html: body,
+      finalUrl: finalUrl,
+      title: title,
+      status: status,
+      links: Array.from(new Set(links)),
+      truncated: truncated,
+      resources: resources,
+      origins: origins,
+      apiOrigins: apiOrigins,
+      errors: errors,
+      tokens: tokens,
+    }));
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}
+
 if (mode === 'dom') {
   renderDom(rawUrl).catch((e) => FAIL('render: ' + (e && e.message ? e.message : String(e))));
+} else if (mode === 'capture') {
+  capturePage(rawUrl).catch((e) => FAIL('capture: ' + (e && e.message ? e.message : String(e))));
 } else if (mode === 'probe') {
   probePage(rawUrl).catch((e) => FAIL('probe: ' + (e && e.message ? e.message : String(e))));
 } else {
@@ -3208,12 +3417,17 @@ const pageFull = path.join(dir, htmlPath);
 fs.mkdirSync(path.dirname(pageFull), { recursive: true });
 fs.writeFileSync(pageFull, pageHtml);
 
-// --- the assets, every one under public/paca-imported/ ---
+// --- the assets, under public/paca-imported/ or at their own public/ path ---
 const assets = Array.isArray(payload.assets) ? payload.assets : [];
 let written = 0;
 fs.mkdirSync(path.join(dir, 'public', ASSET_ROOT.replace(/\/$/, '')), { recursive: true });
 for (const a of assets) {
-  if (!a || typeof a.path !== 'string' || !a.path.startsWith(ASSET_ROOT) || a.path.includes('..')) continue;
+  if (!a || typeof a.path !== 'string' || a.path.includes('..') || path.isAbsolute(a.path)) continue;
+  // Two shapes travel: the mirror of a resource the markup named, and — for a
+  // rendered page — a resource only its JavaScript asks for, which has to keep
+  // the exact path the running page will request again. Both are written under
+  // public/, and neither may climb out of it.
+  if (!a.path.startsWith(ASSET_ROOT) && a.mirror !== true) continue;
   let buf;
   try { buf = Buffer.from(a.b64 || '', 'base64'); } catch { continue; }
   if (!buf.length) continue;

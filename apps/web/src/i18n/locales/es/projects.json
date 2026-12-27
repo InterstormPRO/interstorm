@@ -1800,7 +1800,15 @@
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "El modo HTML copia las páginas tal cual, con scripts y marcado incluidos — el resultado repetirá el sitio de origen, no el starter.",
 				"errorMode": "Este modo de importación no es compatible.",
-				"pageRendered": "renderizada"
+				"pageRendered": "renderizada",
+				"pageModeServer": "servida por el origen",
+				"pageModeClient": "construida por JavaScript",
+				"pageRenderFailed": "sin render — se usó la estática",
+				"pageScripts": "{{count}} scripts",
+				"pageOrigins": "{{count}} hosts externos",
+				"pageApiOrigins": "{{count}} APIs externas",
+				"pageErrors": "{{count}} errores de página",
+				"pageCssVars": "{{count}} variables CSS"
 			},
 			"languages": {
 				"title": "Idiomas",

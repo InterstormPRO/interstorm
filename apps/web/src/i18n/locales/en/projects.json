@@ -1800,7 +1800,15 @@
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "HTML mode copies pages as-is, scripts and markup included — the result will mirror the source site, not the starter.",
 				"errorMode": "This import mode is not supported.",
-				"pageRendered": "rendered"
+				"pageRendered": "rendered",
+				"pageModeServer": "served by the source",
+				"pageModeClient": "built by JavaScript",
+				"pageRenderFailed": "no render — static read used",
+				"pageScripts": "{{count}} scripts",
+				"pageOrigins": "{{count}} external hosts",
+				"pageApiOrigins": "{{count}} external APIs",
+				"pageErrors": "{{count}} page errors",
+				"pageCssVars": "{{count}} CSS variables"
 			},
 			"languages": {
 				"title": "Languages",

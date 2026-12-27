@@ -18,6 +18,7 @@ import (
 
 	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
+	"github.com/InterstormPRO/interstorm/services/api/internal/webfetch"
 )
 
 // -------------------------------------------------------------------------
@@ -847,6 +848,196 @@ func TestRunImportPassMarksSuccess(t *testing.T) {
 	got, ok := repo.importSnapshot(imp.ID)
 	if !ok || got.Status != sitedom.ImportStatusSuccess || got.ImportedCount != 1 || got.ErrorMessage != nil {
 		t.Fatalf("row = %+v, %v", got, ok)
+	}
+}
+
+// -------------------------------------------------------------------------
+// The render inside the pass (slice D)
+// -------------------------------------------------------------------------
+
+// renderAnswer is render.mjs's 'capture' reply for one page of src, written with
+// the test source's own addresses so the pass applies its same-origin rules to it
+// exactly as it does to a real site.
+func renderAnswer(t *testing.T, src *importSource, html string, images []string) string {
+	t.Helper()
+	res := []map[string]any{}
+	for _, img := range images {
+		res = append(res, map[string]any{
+			"url": img, "kind": "image", "status": 200, "sameOrigin": true, "dynamic": true,
+		})
+	}
+	out, err := json.Marshal(map[string]any{
+		"ok": true, "html": html, "finalUrl": src.URL + "/about", "status": 200,
+		"resources": res,
+	})
+	if err != nil {
+		t.Fatalf("render fixture: %v", err)
+	}
+	return string(out)
+}
+
+// renderedEnvs is the pass's script fake with a working browser underneath it.
+func renderedEnvs(t *testing.T, dump string, src *importSource, html string, images []string) *fakeContentEnvs {
+	t.Helper()
+	envs := importEnvs(dump)
+	envs.responses[nodeScript("render.mjs")] = func(string) (string, int, error) {
+		return renderAnswer(t, src, html, images), 0, nil
+	}
+	return envs
+}
+
+// stagedImportBody is the markdown the pass uploaded for save.mjs to read — the
+// only way a test sees the entry's body, since prose never rides an argument.
+func stagedImportBody(t *testing.T, envs *fakeContentEnvs) string {
+	t.Helper()
+	for _, c := range envs.copySnapshot() {
+		if b, ok := c.files[importBodyStagingName]; ok {
+			return string(b)
+		}
+	}
+	t.Fatalf("no staged body among the uploads")
+	return ""
+}
+
+// Decision D3: the browser reads every selected page, once each, and what it
+// saw is recorded on the page's ledger row.
+func TestExecuteImportRendersEverySelectedPage(t *testing.T) {
+	src := newImportSource(t)
+	prose := strings.Repeat("We build small tools for teams that ship every week and keep the docs beside the code. ", 4)
+	src.files["/robots.txt"] = "User-agent: *\n"
+	src.files["/about"] = `<html><head><title>About us</title></head><body>` +
+		`<h1>About the company</h1><p>` + prose + `</p><ul><li>Founded 2019</li></ul></body></html>`
+	envs := renderedEnvs(t, importDumpJSON("posts", importTitleSchema), src,
+		strings.Replace(src.files["/about"], "</body>", "<p>And this the app added.</p></body>", 1), nil)
+	svc, _, site := importReadyService(t, envs)
+	imp := &sitedom.SiteImport{ID: uuid.New(), SiteID: site.ID, SourceURL: src.URL, Status: sitedom.ImportStatusRunning}
+
+	if err := svc.executeImport(context.Background(), site, imp, []string{src.URL + "/about"}); err != nil {
+		t.Fatalf("pass: %v", err)
+	}
+	if got := execCount(envs, nodeScript("render.mjs")+" 'capture'"); got != 1 {
+		t.Fatalf("captures = %d, want one per page", got)
+	}
+	page := imp.Pages[0]
+	if !page.Rendered {
+		t.Errorf("the page must be marked as rendered: %+v", page)
+	}
+	if page.Report == nil || page.Report.RenderFailed || !page.Report.Rendered {
+		t.Fatalf("report = %+v, want the render recorded without a failure", page.Report)
+	}
+	// A page the source served complete stays a server page: the render agrees
+	// with the static read, and that is the answer, not a shell.
+	if page.Report.Mode != "server" {
+		t.Errorf("mode = %q, want server", page.Report.Mode)
+	}
+	// The rendered DOM is what the entry is written from, whatever the mode — the
+	// prose only the browser saw belongs to the page.
+	if body := stagedImportBody(t, envs); !strings.Contains(body, "And this the app added.") {
+		t.Errorf("the entry ignores the rendered DOM:\n%s", body)
+	}
+}
+
+// The render is an improvement, never a requirement: without a browser the pass
+// imports what the static read gave and says so on the row.
+func TestExecuteImportDegradesWhenTheRenderFails(t *testing.T) {
+	src := newImportSource(t)
+	src.serveAbout()
+	envs := importEnvs(importDumpJSON("posts", importTitleSchema)) // render answers nothing
+	svc, _, site := importReadyService(t, envs)
+	imp := &sitedom.SiteImport{ID: uuid.New(), SiteID: site.ID, SourceURL: src.URL, Status: sitedom.ImportStatusRunning}
+
+	if err := svc.executeImport(context.Background(), site, imp, []string{src.URL + "/about"}); err != nil {
+		t.Fatalf("pass: %v", err)
+	}
+	page := imp.Pages[0]
+	if page.Error != "" || page.EntryPath != "about.md" || page.Images != 1 {
+		t.Fatalf("the static read must still land an entry: %+v", page)
+	}
+	if page.Rendered {
+		t.Errorf("rendered = true for a page no browser read")
+	}
+	if page.Report == nil || !page.Report.RenderFailed || page.Report.RenderError == "" {
+		t.Fatalf("report = %+v, want the missing render named", page.Report)
+	}
+	if page.Report.Mode != "server" {
+		t.Errorf("mode = %q", page.Report.Mode)
+	}
+}
+
+// Decision D1: for a page that only exists after its JavaScript ran, the entry is
+// written from the rendered DOM, and the pictures the browser downloaded but the
+// markup never named land in the page's own library folder.
+func TestExecuteImportWritesTheEntryFromTheRenderedDOM(t *testing.T) {
+	src := newImportSource(t)
+	src.files["/robots.txt"] = "User-agent: *\n"
+	src.files["/about"] = `<html><head><title>About us</title></head><body>` +
+		`<div id="root"></div><script src="/app.js"></script></body></html>`
+	src.files["/img/hero.png"] = "a picture, as far as the library cares"
+	html := `<html><head><title>About us (rendered)</title></head><body>` +
+		`<h1>About the company</h1><p>We build small tools for teams that ship every week.</p>` +
+		`<ul><li>Founded 2019</li><li>Remote first</li></ul>` +
+		`<img alt="Hero"><script src="/app.js"></script></body></html>`
+	envs := renderedEnvs(t, importDumpJSON("posts", importTitleSchema), src, html,
+		[]string{src.URL + "/img/hero.png"})
+	svc, _, site := importReadyService(t, envs)
+	imp := &sitedom.SiteImport{ID: uuid.New(), SiteID: site.ID, SourceURL: src.URL, Status: sitedom.ImportStatusRunning}
+
+	if err := svc.executeImport(context.Background(), site, imp, []string{src.URL + "/about"}); err != nil {
+		t.Fatalf("pass: %v", err)
+	}
+	page := imp.Pages[0]
+	if page.Error != "" {
+		t.Fatalf("page error = %q", page.Error)
+	}
+	if page.Title != "About us (rendered)" {
+		t.Errorf("title = %q, want the one the rendered document carries", page.Title)
+	}
+	if page.Report == nil || page.Report.Mode != "client" {
+		t.Fatalf("report = %+v, want the client branch named", page.Report)
+	}
+	if page.Images != 1 {
+		t.Fatalf("images = %d, want the manifest's picture", page.Images)
+	}
+	body := stagedImportBody(t, envs)
+	if !strings.Contains(body, "About the company") || !strings.Contains(body, "Founded 2019") {
+		t.Errorf("the body was not built from the rendered DOM:\n%s", body)
+	}
+	// The picture belongs to this page (slice C): it lands under its own folder.
+	if !strings.Contains(body, "/images/pages/about/") {
+		t.Errorf("the manifest picture did not reach the page's folder:\n%s", body)
+	}
+	if got := lastExec(envs, nodeScript("images-write.mjs")); !strings.Contains(got, "about") {
+		t.Errorf("images-write invocation = %q, want the page folder argument", got)
+	}
+}
+
+// A picture the markup named and the browser saw is one file, not two: the
+// manifest only adds what the extractor could not.
+func TestAppendRenderedImagesAddsOnlyWhatTheMarkupMissed(t *testing.T) {
+	origin, err := url.Parse("https://example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := []webfetch.Block{
+		{Kind: webfetch.BlockHeading, Text: "Hero"},
+		{Kind: webfetch.BlockImage, Src: "/img/hero.png"},
+		{Kind: webfetch.BlockImage, Src: "https://cdn.other.example/pixel.png"},
+	}
+	manifest := []string{
+		"https://example.com/img/hero.png",      // already referenced
+		"https://example.com/img/gallery-2.png", // the browser's alone
+		"https://other.example/img/other.png",   // not the source's
+	}
+	got := appendRenderedImages(origin, blocks, manifest)
+	if len(got) != 4 {
+		t.Fatalf("blocks = %+v, want exactly one added", got)
+	}
+	last := got[3]
+	if last.Kind != webfetch.BlockImage || last.Src != "https://example.com/img/gallery-2.png" {
+		t.Errorf("appended block = %+v", last)
+	}
+	if len(appendRenderedImages(origin, blocks, nil)) != 3 {
+		t.Error("a page without a manifest must keep its blocks untouched")
 	}
 }
 

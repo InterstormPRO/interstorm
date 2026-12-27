@@ -133,6 +133,70 @@ type SiteImportPageResult struct {
 	Warning string `json:"warning,omitempty"`
 	// Error is set when the page was skipped: it never became an entry.
 	Error string `json:"error,omitempty"`
+	// Report is the render diagnosis of the page (decision D5): what the page
+	// turned out to be, what it loaded, what it complained about and what it
+	// looks like. It rides the ledger's JSONB, so no migration is needed, and
+	// it is nil only for a page the pass never reached.
+	Report *SiteImportPageReport `json:"report,omitempty"`
+}
+
+// SiteImportPageReport is one page's structural diagnosis, collected from the
+// headless render the import runs for every page. Screenshots are deliberately
+// not part of it (decision D5): the report is text the studio can show and the
+// operator can read, not an image nobody can diff.
+type SiteImportPageReport struct {
+	// Mode is the page's own verdict: "server" when the source answered the
+	// markup itself, "client" when only the rendered DOM carries the page.
+	Mode string `json:"mode"`
+	// Rendered says the browser answered this page; RenderFailed says it did
+	// not and the pass fell back to the static read.
+	Rendered     bool `json:"rendered"`
+	RenderFailed bool `json:"render_failed,omitempty"`
+	// RenderError is why the render was given up on, in the same words the
+	// page's own line carries.
+	RenderError string `json:"render_error,omitempty"`
+	// Scripts names the page's runtime: what it downloaded, whether the file
+	// lives on the source origin, and whether the served markup ever mentioned
+	// it (a dynamic chunk only the JavaScript knows about).
+	Scripts []SiteImportScriptRef `json:"scripts,omitempty"`
+	// ExternalOrigins lists the third-party hosts the page called; APIOrigins
+	// narrows that to the ones it called for data, which are the calls a
+	// mirrored page keeps making after the import.
+	ExternalOrigins []string `json:"external_origins,omitempty"`
+	APIOrigins      []string `json:"api_origins,omitempty"`
+	// Errors are the page's own complaints: console errors and warnings,
+	// uncaught exceptions and failed requests, bounded by the render script.
+	Errors []SiteImportErrorRef `json:"errors,omitempty"`
+	// Tokens is the page's visual vocabulary — palette, fonts, the custom
+	// properties it declares and its layout metrics.
+	Tokens *SiteImportVisualTokens `json:"tokens,omitempty"`
+	// Warning is the pass's note about the page: a degraded import the user
+	// should know about, not an error that lost it.
+	Warning string `json:"warning,omitempty"`
+}
+
+// SiteImportScriptRef is one script the page ran.
+type SiteImportScriptRef struct {
+	URL      string `json:"url"`
+	External bool   `json:"external,omitempty"`
+	Status   int    `json:"status,omitempty"`
+	Dynamic  bool   `json:"dynamic,omitempty"`
+}
+
+// SiteImportErrorRef is one error the page reported about itself.
+type SiteImportErrorRef struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+// SiteImportVisualTokens is what the rendered page looks like, in the few
+// values worth keeping: no stylesheet and no screenshot, just the vocabulary.
+type SiteImportVisualTokens struct {
+	Colors  map[string]string  `json:"colors,omitempty"`
+	Palette []string           `json:"palette,omitempty"`
+	Fonts   []string           `json:"fonts,omitempty"`
+	CSSVars map[string]string  `json:"css_vars,omitempty"`
+	Layout  map[string]float64 `json:"layout,omitempty"`
 }
 
 // ImportSiteInput carries one import request: the source site, the selected

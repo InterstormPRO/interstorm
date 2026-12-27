@@ -203,25 +203,32 @@ func (s *Service) importOnePage(
 	pageCtx, cancel := context.WithTimeout(ctx, importPageTimeout)
 	defer cancel()
 
-	body, _, err := s.fetchRaw(pageCtx, pageURL, maxImportPageBytes)
-	if err != nil {
-		res.Error = importReason(err)
-		return res
-	}
+	body, _, staticErr := s.fetchRaw(pageCtx, pageURL, maxImportPageBytes)
+	var staticBlocks []webfetch.Block
 	docTitle, blocks, _ := webfetch.ExtractStructure(bytes.NewReader(body))
-	// A page the static fetch cannot read — an app shell whose text only
-	// exists after JavaScript ran — is re-read through the site's own browser
-	// before the page is given up on.
-	if needsRender(string(body), blocks) {
-		if rep, rerr := s.renderPage(pageCtx, site, env, dir, pageURL); rerr == nil && rep.HTML != "" {
-			if title2, blocks2, err2 := webfetch.ExtractStructure(strings.NewReader(rep.HTML)); err2 == nil && len(blocks2) > 0 {
-				docTitle, blocks = title2, blocks2
-				res.Rendered = true
-			}
+	if staticErr == nil {
+		staticBlocks = blocks
+	}
+	// The render is the page (decision D1, D3): it runs for every selected URL,
+	// and its post-JavaScript DOM is what the entry is built from. The static
+	// read stays underneath as the fallback, so a source that will not render
+	// is still importable — with the degradation named in the page's report.
+	capRep, capErr := s.capturePage(pageCtx, site, env, dir, pageURL)
+	client := false
+	if capRep != nil {
+		if title2, blocks2, err2 := webfetch.ExtractStructure(strings.NewReader(capRep.HTML)); err2 == nil && len(blocks2) > 0 {
+			client = isClientRendered(staticBlocks, blocks2)
+			docTitle, blocks = title2, blocks2
+			res.Rendered = true
 		}
 	}
+	res.Report = capRep.pageReport(client, capRep == nil, capErr, "")
 	if len(blocks) == 0 {
-		res.Error = "the page carries no text to import"
+		if staticErr != nil {
+			res.Error = importReason(staticErr)
+		} else {
+			res.Error = "the page carries no text to import"
+		}
 		return res
 	}
 
@@ -231,11 +238,20 @@ func (s *Service) importOnePage(
 	if title == "" {
 		title = importPageName(path)
 	}
-	res.Title, res.EntryPath, res.Blocks = title, slug+".md", len(blocks)
+	res.Title, res.EntryPath = title, slug+".md"
 
 	// Pictures: same-origin files are downloaded into the library, under the
 	// page's own folder, and rewritten to their library URL; anything else keeps
 	// its absolute URL so the entry is still honest about what the page showed.
+	// The render's network manifest rides along — a lazy or JS-injected picture
+	// reaches the DOM without a reference the extractor can name, and the browser
+	// is the one that knows which files the page actually asked for.
+	var manifestImages []string
+	if capRep != nil {
+		manifestImages = capRep.sameOriginURLs("image")
+	}
+	blocks = appendRenderedImages(origin, blocks, manifestImages)
+	res.Blocks = len(blocks)
 	markdown, images, remote := s.renderImportBody(pageCtx, site, env, dir, origin, st, slug, blocks)
 	res.Images = images
 	if remote > 0 {
@@ -497,6 +513,37 @@ func applySchemaRefusal(err error, data map[string]any, title string, st *import
 // Pictures
 // -------------------------------------------------------------------------
 
+// appendRenderedImages gives the entry the pictures the browser saw and the
+// markup never named. A lazy <img> or a gallery the app injects keeps its URL out
+// of the DOM the extractor reads — src is filled in at paint time — so the
+// render's network manifest is the only place those files exist. Each one joins
+// the block list as its own image, in the order the page downloaded it, unless the
+// markup already referenced the same file.
+func appendRenderedImages(origin *url.URL, blocks []webfetch.Block, manifest []string) []webfetch.Block {
+	if len(manifest) == 0 {
+		return blocks
+	}
+	seen := map[string]bool{}
+	for _, blk := range blocks {
+		if blk.Kind != webfetch.BlockImage {
+			continue
+		}
+		if abs, ok := resolveOriginURL(origin, blk.Src); ok {
+			seen[abs] = true
+		}
+	}
+	out := blocks
+	for _, raw := range manifest {
+		abs, ok := resolveOriginURL(origin, raw)
+		if !ok || seen[abs] {
+			continue
+		}
+		seen[abs] = true
+		out = append(out, webfetch.Block{Kind: webfetch.BlockImage, Src: abs})
+	}
+	return out
+}
+
 // renderImportBody turns the blocks into the entry's markdown, downloading
 // same-origin pictures into the library on the way — into the page's own folder,
 // so the page's editor finds them again. It returns the markdown, how many
@@ -543,7 +590,8 @@ func (s *Service) renderImportBody(
 			b.WriteString("```\n" + blk.Text + "\n```\n\n")
 		case webfetch.BlockImage:
 			ref := blk.Src
-			if abs, ok := resolveOriginURL(origin, blk.Src); ok {
+			abs, ok := resolveOriginURL(origin, blk.Src)
+			if ok {
 				// Same-origin picture: land it in the library. Anything the
 				// library, the per-page cap or the pass's total budget refuses
 				// keeps its absolute source URL, so the entry stays honest about

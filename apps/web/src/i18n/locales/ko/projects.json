@@ -1800,7 +1800,15 @@
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "HTML 모드는 스크립트와 마크업 포함 페이지를 그대로 복사합니다 — 결과가 스타터가 아니라 소스 사이트를 따릅니다.",
 				"errorMode": "이 가져오기 모드는 지원되지 않습니다.",
-				"pageRendered": "렌더링됨"
+				"pageRendered": "렌더링됨",
+				"pageModeServer": "소스 서버가 응답",
+				"pageModeClient": "JavaScript가 생성",
+				"pageRenderFailed": "렌더 실패 — 정적 읽기 사용",
+				"pageScripts": "스크립트 {{count}}개",
+				"pageOrigins": "외부 호스트 {{count}}개",
+				"pageApiOrigins": "외부 API {{count}}개",
+				"pageErrors": "페이지 오류 {{count}}개",
+				"pageCssVars": "CSS 변수 {{count}}개"
 			},
 			"languages": {
 				"title": "언어",

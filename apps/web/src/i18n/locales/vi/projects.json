@@ -1800,7 +1800,15 @@
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "Chế độ HTML sao chép trang nguyên trạng, kể cả script và markup — kết quả sẽ giống trang nguồn, không phải starter.",
 				"errorMode": "Chế độ nhập này không được hỗ trợ.",
-				"pageRendered": "đã render"
+				"pageRendered": "đã render",
+				"pageModeServer": "máy chủ nguồn trả về",
+				"pageModeClient": "JavaScript dựng nên",
+				"pageRenderFailed": "không render — dùng bản tĩnh",
+				"pageScripts": "{{count}} script",
+				"pageOrigins": "{{count}} máy chủ ngoài",
+				"pageApiOrigins": "{{count}} API ngoài",
+				"pageErrors": "{{count}} lỗi trang",
+				"pageCssVars": "{{count}} biến CSS"
 			},
 			"languages": {
 				"title": "Ngôn ngữ",

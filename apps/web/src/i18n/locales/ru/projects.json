@@ -1822,7 +1822,15 @@
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "Режим HTML копирует страницы как есть — вместе со скриптами и разметкой источника; результат повторит исходный сайт, а не стартер.",
 				"errorMode": "Такой режим импорта не поддерживается.",
-				"pageRendered": "отрендерена"
+				"pageRendered": "отрендерена",
+				"pageModeServer": "отдал сервер источника",
+				"pageModeClient": "собрал JavaScript",
+				"pageRenderFailed": "рендер не удался — взята статика",
+				"pageScripts": "скриптов: {{count}}",
+				"pageOrigins": "внешних хостов: {{count}}",
+				"pageApiOrigins": "внешних API: {{count}}",
+				"pageErrors": "ошибок страницы: {{count}}",
+				"pageCssVars": "CSS-переменных: {{count}}"
 			},
 			"languages": {
 				"title": "Языки",

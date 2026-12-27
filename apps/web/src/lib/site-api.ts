@@ -704,6 +704,53 @@ export interface SiteImportPageResult {
 	rendered?: boolean;
 	warning?: string;
 	error?: string;
+	/** The render diagnosis of the page (slice D): what the browser found, kept
+	 *  as structured text in the ledger's JSONB — no screenshot, by design. */
+	report?: SiteImportPageReport;
+}
+
+// One script the page ran: where it came from, whether it lives on the source
+// origin, and whether only its JavaScript knows about it (a dynamic chunk the
+// served markup never mentions — the file the mirror has to carry anyway).
+export interface SiteImportScriptRef {
+	url: string;
+	external?: boolean;
+	status?: number;
+	dynamic?: boolean;
+}
+
+// One complaint the page made about itself: a console error or warning, an
+// uncaught exception or a request that never answered.
+export interface SiteImportErrorRef {
+	type: string;
+	text: string;
+}
+
+// The page's visual vocabulary — the palette its styles ended up with, the
+// families it renders text in, the custom properties it declares on :root and
+// the shape of its layout.
+export interface SiteImportVisualTokens {
+	colors?: Record<string, string>;
+	palette?: string[];
+	fonts?: string[];
+	css_vars?: Record<string, string>;
+	layout?: Record<string, number>;
+}
+
+// SiteImportPageReport mirrors sitedom.SiteImportPageReport. mode is the page's
+// own verdict — "server" when the source answered the markup, "client" when only
+// the rendered DOM carried it, which is also the branch the html mirror chose.
+export interface SiteImportPageReport {
+	mode: "server" | "client";
+	rendered: boolean;
+	render_failed?: boolean;
+	render_error?: string;
+	scripts?: SiteImportScriptRef[];
+	external_origins?: string[];
+	api_origins?: string[];
+	errors?: SiteImportErrorRef[];
+	tokens?: SiteImportVisualTokens;
+	warning?: string;
 }
 
 // The import kind (migration 000145): "content" writes collection entries

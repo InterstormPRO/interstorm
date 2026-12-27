@@ -7,6 +7,8 @@ package sitesvc
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -139,5 +141,205 @@ func TestStartSiteImportModeValidation(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), sitedom.ErrImportModeInvalid.Error()) {
 		t.Fatalf("mode validation failed: %v", err)
+	}
+}
+
+// -------------------------------------------------------------------------
+// The render inside the mirror (slice D, decisions D3/D4)
+// -------------------------------------------------------------------------
+
+// htmlRenderAnswer is render.mjs's 'capture' reply for a mirrored page, written
+// with the test source's own addresses so the mirror's same-origin rules apply.
+func htmlRenderAnswer(t *testing.T, src *importSource, html string, resources []map[string]any, apiOrigins []string) string {
+	t.Helper()
+	out, err := json.Marshal(map[string]any{
+		"ok":         true,
+		"html":       html,
+		"finalUrl":   src.URL + "/about",
+		"status":     200,
+		"resources":  resources,
+		"origins":    []string{"https://api.other.example"},
+		"apiOrigins": apiOrigins,
+		"errors":     []map[string]any{{"type": "console", "text": "a deprecation"}},
+	})
+	if err != nil {
+		t.Fatalf("render fixture: %v", err)
+	}
+	return string(out)
+}
+
+// htmlEnvs answers the two scripts a mirrored page runs besides the render.
+func htmlEnvs(t *testing.T, answer string) *fakeContentEnvs {
+	t.Helper()
+	return &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(script string) (string, int, error){
+			nodeScript("render.mjs"): func(string) (string, int, error) { return answer, 0, nil },
+			nodeScript("import-html.mjs"): func(string) (string, int, error) {
+				return `{"ok":true,"htmlPath":"src/pages/about.html","assets":2,"replaced":0}`, 0, nil
+			},
+		},
+	}
+}
+
+// mirrorOnePage runs the html pass over one page of src and returns its result
+// together with the payload the workspace script was handed.
+func mirrorOnePage(t *testing.T, src *importSource, envs *fakeContentEnvs) (sitedom.SiteImportPageResult, importHTMLPayload) {
+	t.Helper()
+	svc, _, site := importReadyService(t, envs)
+	origin, err := url.Parse(src.URL)
+	if err != nil {
+		t.Fatalf("origin: %v", err)
+	}
+	st := &htmlImportState{
+		assets:     map[string]string{},
+		relTaken:   map[string]bool{},
+		assetsLeft: maxImportHTMLAssetsTotal,
+		written:    map[string]bool{},
+	}
+	res := svc.importOneHTMLPage(context.Background(), site, runningEnv(), "/repo", origin, st, src.URL+"/about")
+
+	var payload importHTMLPayload
+	for _, c := range envs.copySnapshot() {
+		raw, ok := c.files[importHTMLStagingName]
+		if !ok {
+			continue
+		}
+		decoded, err := base64.StdEncoding.DecodeString(string(raw))
+		if err != nil {
+			t.Fatalf("the mirrored payload is not base64: %v", err)
+		}
+		if err := json.Unmarshal(decoded, &payload); err != nil {
+			t.Fatalf("the mirrored payload is not JSON: %v", err)
+		}
+	}
+	if payload.HTMLPath == "" {
+		t.Fatalf("the page never landed as an upload: %s", copySummary(envs.copySnapshot()))
+	}
+	return res, payload
+}
+
+// A page the source served complete is mirrored as it was written: its own
+// markup, its own scripts, and the chunks its runtime downloaded riding along at
+// the paths they will be asked for.
+func TestHTMLImportKeepsAServerPageOwnMarkup(t *testing.T) {
+	src := newImportSource(t)
+	prose := strings.Repeat("The company ships small tools for teams that release every week. ", 6)
+	src.files["/about"] = `<html><head><title>About</title></head><body>` +
+		`<h1>About</h1><p>` + prose + `</p><script src="/assets/app.js"></script></body></html>`
+	src.files["/assets/app.js"] = "console.log('app')"
+	src.files["/assets/chunk-7.js"] = "console.log('chunk')"
+	answer := htmlRenderAnswer(t, src,
+		strings.Replace(src.files["/about"], "</body>", "<p>Line the app added.</p></body>", 1),
+		[]map[string]any{
+			{"url": src.URL + "/assets/app.js", "kind": "script", "status": 200, "sameOrigin": true, "dynamic": false},
+			{"url": src.URL + "/assets/chunk-7.js", "kind": "script", "status": 200, "sameOrigin": true, "dynamic": true},
+			{"url": "https://api.other.example/v1/me", "kind": "xhr", "status": 200, "sameOrigin": false, "dynamic": true},
+		}, []string{"https://api.other.example"})
+
+	res, payload := mirrorOnePage(t, src, htmlEnvs(t, answer))
+	if res.Error != "" {
+		t.Fatalf("page error = %q", res.Error)
+	}
+	if res.HTMLPath != "src/pages/about.html" || !res.Rendered {
+		t.Fatalf("report = %+v", res)
+	}
+	if res.Report == nil || res.Report.Mode != "server" || res.Warning != "" {
+		t.Fatalf("report = %+v, warning = %q", res.Report, res.Warning)
+	}
+	if !strings.Contains(payload.PageHTML, "The company ships small tools") {
+		t.Errorf("the served markup was rewritten:\n%s", payload.PageHTML)
+	}
+	if !strings.Contains(payload.PageHTML, "<script") {
+		t.Errorf("a server page keeps its runtime: the page works, and mirroring it must not break it")
+	}
+	if !strings.Contains(payload.PageHTML, "/paca-imported/") {
+		t.Errorf("the markup's own script was not localized:\n%s", payload.PageHTML)
+	}
+	// The dynamic chunk exists nowhere in the markup: the browser is the only
+	// witness, so it is mirrored at the path the page's JavaScript will ask for.
+	var mirrored *importedAsset
+	for i := range payload.Assets {
+		if payload.Assets[i].Mirror {
+			mirrored = &payload.Assets[i]
+		}
+	}
+	if mirrored == nil || mirrored.Path != "assets/chunk-7.js" {
+		t.Fatalf("mirrored assets = %+v", payload.Assets)
+	}
+	if strings.Contains(payload.PageHTML, "chunk-7") {
+		t.Error("a manifest resource must not be injected into markup that never asked for it")
+	}
+}
+
+// The other branch: markup that was only a mount point is mirrored as the DOM
+// the browser produced, without the app's runtime — which would only call a
+// source API the mirrored site has no business reaching.
+func TestHTMLImportMirrorsTheRenderedDOMOfAShell(t *testing.T) {
+	src := newImportSource(t)
+	src.files["/about"] = `<html><head><title>About</title><script src="/assets/app.js"></script></head>` +
+		`<body><div id="root"></div></body></html>`
+	src.files["/assets/app.js"] = "console.log('app')"
+	rendered := `<html><head><title>About</title></head><body>` +
+		`<h1>Built by the app</h1><p>The prose only exists after JavaScript ran.</p>` +
+		`<script src="/assets/app.js"></script>` +
+		`<script type="application/ld+json">{"@type":"Organization"}</script>` +
+		`</body></html>`
+	answer := htmlRenderAnswer(t, src, rendered, []map[string]any{
+		{"url": src.URL + "/assets/app.js", "kind": "script", "status": 200, "sameOrigin": true, "dynamic": false},
+		{"url": "https://api.other.example/v1/me", "kind": "xhr", "status": 200, "sameOrigin": false, "dynamic": true},
+	}, []string{"https://api.other.example"})
+
+	res, payload := mirrorOnePage(t, src, htmlEnvs(t, answer))
+	if res.Error != "" {
+		t.Fatalf("page error = %q", res.Error)
+	}
+	if res.Report == nil || res.Report.Mode != "client" {
+		t.Fatalf("report = %+v, want the shell named as a client page", res.Report)
+	}
+	if !strings.Contains(res.Warning, "JavaScript") || !strings.Contains(res.Warning, "1 external API origin") {
+		t.Errorf("warning = %q, want the shell and its API dependency named", res.Warning)
+	}
+	if len(res.Report.APIOrigins) != 1 || len(res.Report.Errors) != 1 {
+		t.Errorf("report = %+v", res.Report)
+	}
+	if !strings.Contains(payload.PageHTML, "Built by the app") {
+		t.Errorf("the rendered DOM is what must be mirrored:\n%s", payload.PageHTML)
+	}
+	if strings.Contains(payload.PageHTML, "/assets/app.js") {
+		t.Errorf("the app's runtime must be stripped:\n%s", payload.PageHTML)
+	}
+	if !strings.Contains(payload.PageHTML, "application/ld+json") {
+		t.Errorf("structured data is content, not code:\n%s", payload.PageHTML)
+	}
+}
+
+// No browser, no verdict: the page is mirrored exactly the way the import
+// mirrored it before the render existed, and the row says the render failed.
+func TestHTMLImportDegradesWithoutTheBrowser(t *testing.T) {
+	src := newImportSource(t)
+	src.files["/about"] = `<html><head><title>About</title></head><body><h1>About</h1><p>Served text.</p></body></html>`
+	src.files["/site.css"] = "body{}"
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(script string) (string, int, error){
+			nodeScript("import-html.mjs"): func(string) (string, int, error) {
+				return `{"ok":true,"htmlPath":"src/pages/about.html","assets":0,"replaced":0}`, 0, nil
+			},
+		},
+	}
+
+	res, payload := mirrorOnePage(t, src, envs)
+	if res.Error != "" {
+		t.Fatalf("a missing browser must not lose the page: %q", res.Error)
+	}
+	if res.Rendered {
+		t.Error("rendered = true for a page no browser read")
+	}
+	if res.Report == nil || !res.Report.RenderFailed || res.Report.RenderError == "" || res.Report.Mode != "server" {
+		t.Fatalf("report = %+v, want the degradation named", res.Report)
+	}
+	if !strings.Contains(payload.PageHTML, "Served text.") {
+		t.Errorf("the static markup must still be mirrored:\n%s", payload.PageHTML)
 	}
 }

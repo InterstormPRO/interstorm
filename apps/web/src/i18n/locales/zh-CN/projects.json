@@ -1800,7 +1800,15 @@
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "HTML 模式会原样复制页面，包括脚本和标记——结果将复制源网站，而不是使用脚手架。",
 				"errorMode": "不支持该导入模式。",
-				"pageRendered": "已渲染"
+				"pageRendered": "已渲染",
+				"pageModeServer": "由源服务器返回",
+				"pageModeClient": "由 JavaScript 生成",
+				"pageRenderFailed": "渲染失败 — 使用静态读取",
+				"pageScripts": "{{count}} 个脚本",
+				"pageOrigins": "{{count}} 个外部主机",
+				"pageApiOrigins": "{{count}} 个外部 API",
+				"pageErrors": "{{count}} 个页面错误",
+				"pageCssVars": "{{count}} 个 CSS 变量"
 			},
 			"languages": {
 				"title": "语言",

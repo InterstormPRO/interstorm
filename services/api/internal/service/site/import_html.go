@@ -11,6 +11,7 @@ package sitesvc
 // takes.
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -21,6 +22,7 @@ import (
 
 	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
+	"github.com/InterstormPRO/interstorm/services/api/internal/webfetch"
 )
 
 const (
@@ -50,10 +52,14 @@ type importHTMLPayload struct {
 }
 
 // importedAsset is one localized resource: its workspace path under public/
-// and its base64 bytes.
+// and its base64 bytes. Mirror names the second half of the html mode's asset
+// set — a resource the render downloaded but the markup never mentioned, which
+// therefore has to keep the path the running page will ask for rather than the
+// paca-imported mirror.
 type importedAsset struct {
-	Path string `json:"path"`
-	B64  string `json:"b64"`
+	Path   string `json:"path"`
+	B64    string `json:"b64"`
+	Mirror bool   `json:"mirror,omitempty"`
 }
 
 // importHTMLReport is import-html.mjs's answer.
@@ -156,9 +162,14 @@ func (s *Service) importOneHTMLPage(
 	pageCtx, cancel := context.WithTimeout(ctx, importPageTimeout)
 	defer cancel()
 
-	body, _, err := s.fetchRaw(pageCtx, pageURL, maxImportHTMLPageBytes)
-	if err != nil {
-		res.Error = importReason(err)
+	body, _, staticErr := s.fetchRaw(pageCtx, pageURL, maxImportHTMLPageBytes)
+	// The render runs for every mirrored page (decision D3): it is what decides
+	// the shape the page lands in, and its network manifest is the resource set
+	// the page really needs.
+	capRep, capErr := s.capturePage(pageCtx, site, env, dir, pageURL)
+	if staticErr != nil && capRep == nil {
+		res.Error = importReason(staticErr)
+		res.Report = capRep.pageReport(false, true, capErr, "")
 		return res
 	}
 	pagePath, ok := originPath(pageURL, origin)
@@ -178,13 +189,51 @@ func (s *Service) importOneHTMLPage(
 		return res
 	}
 
+	// The hybrid's branch (decision D4). A page the source served complete keeps
+	// its own markup and its own scripts — it works, and rewriting a working
+	// page is not the import's job. A page that only came alive after its
+	// JavaScript ran is mirrored as the DOM the browser produced, with the
+	// app's scripts stripped: they would only call the source's API and fail.
+	source := string(body)
+	var staticBlocks []webfetch.Block
+	if staticErr == nil {
+		_, staticBlocks, _ = webfetch.ExtractStructure(bytes.NewReader(body))
+	}
+	client := false
+	// The marker is the shell's own fingerprint: markup that carried no script
+	// and no mount point cannot have been waiting for JavaScript, whatever the
+	// two extractions look like next to each other.
+	if capRep != nil && (staticErr != nil || hasRenderMarker(source)) {
+		if _, renderedBlocks, err := webfetch.ExtractStructure(strings.NewReader(capRep.HTML)); err == nil &&
+			isClientRendered(staticBlocks, renderedBlocks) {
+			client = true
+			source = capRep.HTML
+		}
+	}
+
 	// The page's own <base>, honored for every relative reference and then
 	// removed — a mirrored page must not send its resources home.
-	base, html := extractBaseTag(string(body), pageURL)
+	base, html := extractBaseTag(source, pageURL)
+	if client {
+		html = stripAppScripts(html)
+	}
 
 	st.fresh = nil
 	st.pageAssets = 0
 	html = s.localizeHTMLAssets(pageCtx, base, html, st)
+	// The manifest's other half: the chunks, fonts and pictures the page's own
+	// JavaScript asked for, mirrored at the path it will ask for again.
+	s.localizeManifestResources(pageCtx, base, capRep, st)
+
+	res.Rendered = capRep != nil
+	warning := ""
+	if client {
+		warning = "the page is built by JavaScript: its rendered markup was mirrored without the app's scripts"
+		if n := len(capRep.APIOrigins); n > 0 {
+			warning = fmt.Sprintf("%s (%d external API origin(s) still called)", warning, n)
+		}
+	}
+	res.Report = capRep.pageReport(client, capRep == nil, capErr, warning)
 
 	payload, err := json.Marshal(importHTMLPayload{
 		PageHTML: html,
@@ -224,8 +273,9 @@ func (s *Service) importOneHTMLPage(
 	st.written[htmlPath] = true
 	res.HTMLPath = rep.HTMLPath
 	res.Assets = rep.Assets
+	res.Warning = warning
 	if rep.Replaced > 0 {
-		res.Warning = fmt.Sprintf("replaced %d starter route file(s) at %s", rep.Replaced, rep.HTMLPath)
+		res.Warning = joinWarnings(res.Warning, fmt.Sprintf("replaced %d starter route file(s) at %s", rep.Replaced, rep.HTMLPath))
 	}
 	return res
 }
@@ -454,6 +504,112 @@ func (s *Service) claimAssetPath(st *htmlImportState, u *url.URL) string {
 			return candidate
 		}
 	}
+}
+
+// localizeManifestResources mirrors the other half of a rendered page's resource
+// set: the files the browser downloaded that the markup never named — the chunks
+// a router loads on demand, the font a runtime picks, the picture an API response
+// inserts. They cannot be rewritten into the HTML, because nothing references
+// them; they land at the very path the running page asks for again, under
+// public/. The budget is the page's and the URL cache is the pass's, so a
+// resource the markup already localized is not downloaded twice, and a source
+// that will not answer simply leaves the call pointed at home.
+func (s *Service) localizeManifestResources(ctx context.Context, base *url.URL, rep *renderCaptureReport, st *htmlImportState) {
+	if rep == nil || base == nil {
+		return
+	}
+	for _, res := range rep.Resources {
+		if !res.Dynamic || !res.SameOrigin {
+			continue
+		}
+		switch res.Kind {
+		case "script", "stylesheet", "font", "image":
+		default:
+			continue
+		}
+		u, err := url.Parse(res.URL)
+		if err != nil || !isImportScheme(u.Scheme) || !sameSiteHost(u.Host, base.Host) {
+			continue
+		}
+		key := u.String()
+		if _, done := st.assets[key]; done {
+			continue
+		}
+		if st.assetsLeft <= 0 || st.pageAssets >= maxImportHTMLAssetsPerPage {
+			return
+		}
+		rel, ok := claimMirrorPath(st, u)
+		if !ok {
+			continue
+		}
+		body, _, err := s.fetchRaw(ctx, key, maxImportHTMLAssetBytes)
+		if err != nil || len(body) == 0 {
+			st.relTaken[rel] = false
+			continue
+		}
+		st.assets[key] = rel
+		st.assetsLeft--
+		st.pageAssets++
+		st.fresh = append(st.fresh, importedAsset{
+			Path:   rel,
+			B64:    base64.StdEncoding.EncodeToString(body),
+			Mirror: true,
+		})
+	}
+}
+
+// claimMirrorPath turns one manifest URL into the public/ path its request will
+// ask for. Only a real asset file may be mirrored this way: a document would
+// shadow the routes the import writes itself, and a path that sanitizes to
+// nothing has no file name to keep. Two URLs on one path are disambiguated the
+// way the paca-imported mirror does it.
+func claimMirrorPath(st *htmlImportState, u *url.URL) (string, bool) {
+	mirror := sanitizeMirrorPath(u.Path)
+	if mirror == "" || mirror == "index" || mirror != strings.Trim(u.Path, "/") {
+		return "", false
+	}
+	switch strings.ToLower(pathExt(mirror)) {
+	case ".html", ".htm", ".xhtml", "":
+		return "", false
+	}
+	rel := mirror
+	if !st.relTaken[rel] {
+		st.relTaken[rel] = true
+		return rel, true
+	}
+	ext := pathExt(mirror)
+	stem := strings.TrimSuffix(mirror, ext)
+	for i := 2; ; i++ {
+		candidate := fmt.Sprintf("%s-%d%s", stem, i, ext)
+		if !st.relTaken[candidate] {
+			st.relTaken[candidate] = true
+			return candidate, true
+		}
+	}
+}
+
+// appScriptRe matches one script element, attributes and body together.
+var appScriptRe = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script>`)
+
+// stripAppScripts leaves the mirrored shell of a client-rendered page without the
+// runtime that built it: a bundled or inline script kept in the snapshot would
+// re-mount the app, call the source's API from the new site and answer an empty
+// page. Structured data is the exception — application/ld+json is content the
+// crawler and the kit both read, and it cannot execute.
+func stripAppScripts(html string) string {
+	return appScriptRe.ReplaceAllStringFunc(html, func(m string) string {
+		sub := appScriptRe.FindStringSubmatch(m)
+		if sub == nil {
+			return m
+		}
+		attrs := strings.ToLower(strings.ReplaceAll(sub[1], "'", `"`))
+		if strings.Contains(attrs, `type="application/ld+json"`) ||
+			strings.Contains(attrs, `type="application/geo+json"`) ||
+			strings.Contains(attrs, `type="application/json"`) {
+			return m
+		}
+		return ""
+	})
 }
 
 // sanitizeMirrorPath keeps a URL path usable as a file name: safe segments

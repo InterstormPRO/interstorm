@@ -30,6 +30,7 @@ import {
 	type SiteImport,
 	type SiteImportMode,
 	type SiteImportPage,
+	type SiteImportPageReport,
 	type SiteImportPageResult,
 	siteImportsQueryOptions,
 	sitesKey,
@@ -599,39 +600,41 @@ export function SiteImportPanel({
 							{expanded === row.id && (
 								<ul className="mt-2 space-y-1">
 									{row.pages.map((page) => (
-										<li
-											key={page.source_url}
-											className="text-xs flex flex-wrap items-center gap-2"
-										>
-											<span className="truncate">
-												{page.entry_path || page.source_url}
-											</span>
-											{page.html_path && (
-												<span className="text-muted-foreground font-mono">
-													{page.html_path}
+										<li key={page.source_url} className="space-y-1">
+											<div className="text-xs flex flex-wrap items-center gap-2">
+												<span className="truncate">
+													{page.entry_path || page.source_url}
 												</span>
+												{page.html_path && (
+													<span className="text-muted-foreground font-mono">
+														{page.html_path}
+													</span>
+												)}
+												{page.rendered && (
+													<span className="text-muted-foreground">
+														{t("sites.detail.import.pageRendered")}
+													</span>
+												)}
+												{page.images ? (
+													<span className="text-muted-foreground">
+														{t("sites.detail.import.pageImages", {
+															count: page.images,
+														})}
+													</span>
+												) : null}
+												{page.error ? (
+													<span className="text-destructive">
+														{t("sites.detail.import.pageFailed", {
+															error: page.error,
+														})}
+													</span>
+												) : page.warning ? (
+													<span className="text-amber-600">{page.warning}</span>
+												) : null}
+											</div>
+											{page.report && (
+												<ImportPageDiagnostics report={page.report} />
 											)}
-											{page.rendered && (
-												<span className="text-muted-foreground">
-													{t("sites.detail.import.pageRendered")}
-												</span>
-											)}
-											{page.images ? (
-												<span className="text-muted-foreground">
-													{t("sites.detail.import.pageImages", {
-														count: page.images,
-													})}
-												</span>
-											) : null}
-											{page.error ? (
-												<span className="text-destructive">
-													{t("sites.detail.import.pageFailed", {
-														error: page.error,
-													})}
-												</span>
-											) : page.warning ? (
-												<span className="text-amber-600">{page.warning}</span>
-											) : null}
 										</li>
 									))}
 								</ul>
@@ -640,6 +643,117 @@ export function SiteImportPanel({
 					);
 				})}
 			</div>
+		</div>
+	);
+}
+
+// The render diagnosis of one imported page (slice D, decision D5): what the
+// headless browser found — whether the source served the page or its JavaScript
+// built it, which scripts ran, which hosts the page still calls, what it
+// complained about and what it looks like. Deliberately no screenshot: the
+// report is text the studio reads and the operator diffs.
+function ImportPageDiagnostics({ report }: { report: SiteImportPageReport }) {
+	const { t } = useTranslation("projects");
+	const colors = report.tokens?.colors ?? {};
+	const palette = report.tokens?.palette ?? [];
+	const cssVars = report.tokens?.css_vars ?? {};
+	const swatches = Array.from(
+		new Set([...Object.values(colors), ...palette]),
+	).filter((value) => /^#[0-9a-f]{6}$/i.test(value));
+	const fonts = (report.tokens?.fonts ?? []).slice(0, 3);
+	// The same complaint arrives once per retry, and a list that repeats it twice
+	// says nothing the first line did not.
+	const seenErrors = new Set<string>();
+	const errors = (report.errors ?? []).filter((issue) => {
+		const id = `${issue.type}\u0000${issue.text}`;
+		if (seenErrors.has(id)) {
+			return false;
+		}
+		seenErrors.add(id);
+		return true;
+	});
+	return (
+		<div className="space-y-1 rounded-md border border-border/60 bg-muted/30 px-2 py-1.5 text-[11px] text-muted-foreground">
+			<div className="flex flex-wrap items-center gap-2">
+				<span>
+					{report.mode === "client"
+						? t("sites.detail.import.pageModeClient")
+						: t("sites.detail.import.pageModeServer")}
+				</span>
+				{report.render_failed && (
+					<span className="text-amber-600">
+						{t("sites.detail.import.pageRenderFailed")}
+					</span>
+				)}
+				{report.scripts?.length ? (
+					<span>
+						{t("sites.detail.import.pageScripts", {
+							count: report.scripts.length,
+						})}
+					</span>
+				) : null}
+				{report.external_origins?.length ? (
+					<span>
+						{t("sites.detail.import.pageOrigins", {
+							count: report.external_origins.length,
+						})}
+					</span>
+				) : null}
+				{report.api_origins?.length ? (
+					<span className="text-amber-600">
+						{t("sites.detail.import.pageApiOrigins", {
+							count: report.api_origins.length,
+						})}
+					</span>
+				) : null}
+				{errors.length ? (
+					<span className="text-destructive">
+						{t("sites.detail.import.pageErrors", { count: errors.length })}
+					</span>
+				) : null}
+				{Object.keys(cssVars).length ? (
+					<span>
+						{t("sites.detail.import.pageCssVars", {
+							count: Object.keys(cssVars).length,
+						})}
+					</span>
+				) : null}
+				{fonts.length ? (
+					<span className="font-mono">{fonts.join(" · ")}</span>
+				) : null}
+				{swatches.length ? (
+					<span className="flex items-center gap-1">
+						{swatches.slice(0, 8).map((color) => (
+							<span
+								key={color}
+								title={color}
+								className="size-3 rounded-full border border-border/60"
+								style={{ backgroundColor: color }}
+							/>
+						))}
+					</span>
+				) : null}
+			</div>
+			{report.api_origins?.length ? (
+				<p className="font-mono break-words">
+					{report.api_origins.join(" · ")}
+				</p>
+			) : null}
+			{errors.length ? (
+				<ul className="space-y-0.5">
+					{errors.slice(0, 3).map((issue) => (
+						<li
+							key={`${issue.type}\u0000${issue.text}`}
+							className="break-words"
+						>
+							<span className="font-mono">{issue.type}</span>: {issue.text}
+						</li>
+					))}
+				</ul>
+			) : null}
+			{report.warning && (
+				<p className="text-amber-600 break-words">{report.warning}</p>
+			)}
 		</div>
 	);
 }

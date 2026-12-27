@@ -1800,7 +1800,15 @@
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "HTML モードはスクリプトやマークアップ込みでページをそのままコピーします — 結果はスターターではなくソースサイトに従います。",
 				"errorMode": "このインポートモードはサポートされていません。",
-				"pageRendered": "レンダリング済み"
+				"pageRendered": "レンダリング済み",
+				"pageModeServer": "ソース側が配信",
+				"pageModeClient": "JavaScript が構築",
+				"pageRenderFailed": "レンダリング不可 — 静的な読み取りを使用",
+				"pageScripts": "スクリプト {{count}} 件",
+				"pageOrigins": "外部ホスト {{count}} 件",
+				"pageApiOrigins": "外部 API {{count}} 件",
+				"pageErrors": "ページのエラー {{count}} 件",
+				"pageCssVars": "CSS 変数 {{count}} 件"
 			},
 			"languages": {
 				"title": "言語",

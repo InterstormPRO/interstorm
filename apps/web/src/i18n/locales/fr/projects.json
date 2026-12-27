@@ -1802,7 +1802,15 @@
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "Le mode HTML copie les pages telles quelles, scripts et markup compris — le résultat reproduira le site source, pas le starter.",
 				"errorMode": "Ce mode d'importation n'est pas pris en charge.",
-				"pageRendered": "rendue"
+				"pageRendered": "rendue",
+				"pageModeServer": "servie par la source",
+				"pageModeClient": "construite par JavaScript",
+				"pageRenderFailed": "pas de rendu — lecture statique",
+				"pageScripts": "{{count}} scripts",
+				"pageOrigins": "{{count}} hôtes externes",
+				"pageApiOrigins": "{{count}} API externes",
+				"pageErrors": "{{count}} erreurs de page",
+				"pageCssVars": "{{count}} variables CSS"
 			},
 			"languages": {
 				"title": "Langues",

@@ -23,6 +23,71 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [1.2.2] — 2026-12-27
+
+### Added
+
+**The site studio keeps an archive of its chats.** A chat started from a site was
+reachable only while it stayed the open one: the column rendered a single
+conversation, the query fetched twenty rows and never asked for more, and opening
+the composer hid everything else. The chat column now carries its own history —
+every chat of the site, newest first, each row showing the status of its last turn,
+the time it last moved and a snippet of its last message, with open, rename-in-place
+and delete beside it; "Show more" pages through the rest, "New chat" opens the
+composer without closing the list, and deleting the chat that is open falls back to
+the newest one. Names are made on the server: the first message of a session titles
+it, the first real turn of a draft session titles it too, and a name that already
+exists — a goose auto-title or a manual rename — is never overwritten. The snippet
+arrives as `last_message_snippet` on the conversation payload, read from the last
+text event with no migration, and `updated_at`, which apps/web had declared all
+along, is finally sent.
+
+**Header and footer have a settings tab of their own.** The kit's `<head>` and
+footer used to be editable only as raw JSON in the CMS. A new tab in the site's
+settings edits the same `src/content/site/site.json` entry through the existing
+content-entry API — no table, no endpoint: site name, description, share image,
+logo and home link; the menu as an ordered list of label and href pairs you can
+add, remove and reorder; the header call to action with its optional form; the
+footer's contacts, social links and legal line. Saving runs the same path the CMS
+uses, so the schema validates inside the environment and the commit is automatic; a
+site whose kit was never applied is offered to apply it instead of an empty form,
+and a reader sees the same screen without the writes.
+
+**Library pictures are stored per page.** Everything the agent generated and
+everything a user uploaded landed in one flat `public/images` folder, where a
+twenty-page site loses track of which hero belongs where. Each page now owns
+`public/images/pages/<page>/` with its own metadata file: the library filters by
+page, uploads and generations name the page they write into, and the URL follows the
+folder, while the root keeps serving every older picture exactly as before. The
+content editor's picture fields gained a picker over that folder — preview, choose
+from the page's own library, upload into it, generate into it — with "all site
+pictures" one toggle away.
+
+**Imports read a page the way a browser does.** Both import modes now render every
+selected page in the site environment's Chromium before writing it, and the render
+is what the pass trusts. Content entries are built from the post-JavaScript DOM, and
+a lazy picture that never had a `src` still reaches the page's own image folder,
+because the browser's network log names it. HTML import decides a page's shape by
+what the render showed rather than by reading its markup: a page the server sent
+complete keeps its own HTML and runtime, with resources localized from the static
+links and the network log together, while a JavaScript shell is mirrored as the DOM
+it produced with the app's scripts stripped and its structured data kept — carrying a
+warning and the list of external API origins it would still call, so nobody is told a
+shell page works offline. Files the page's own script downloaded are mirrored at the
+paths it will ask for again, and a mirrored chunk can never shadow a site route. When
+the render fails the page degrades to the static read and says so instead of vanishing.
+The diagnosis — server or client, script and origin counts, the page's own console
+complaints, its palette and fonts — rides in the import ledger as JSON, without
+screenshots and without a migration, and the import history shows it per page.
+
+### Fixed
+
+- A site whose environment had its host ports assigned during boot left the preview
+  answering 502. Starting an existing container cannot add the port bindings the
+  reconciliation had just recorded, so the API saw a forward with a host port and no
+  restart pending and skipped the restart the preview depends on. The bridge now
+  reports whether it assigned any port, and a start that reused a container flags the
+  environment as needing a restart.
 ## [1.2.1] — 2026-12-26
 
 ### Added

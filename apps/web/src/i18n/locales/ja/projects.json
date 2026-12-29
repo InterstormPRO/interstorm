@@ -1952,6 +1952,35 @@
 				"deleteConfirm": "ファイルを削除しますか？"
 			},
 			"chrome": {
+				"preview": {
+					"title": "プレビュー",
+					"headerHidden": "すべてのページでヘッダーが非表示です。",
+					"footerHidden": "すべてのページでフッターが非表示です。"
+				},
+				"logo": {
+					"upload": "ロゴをアップロード",
+					"library": "ライブラリから選択",
+					"remove": "ロゴを削除",
+					"uploading": "アップロード中…",
+					"uploadFailed": "ロゴをアップロードできませんでした。",
+					"previewAlt": "ロゴのプレビュー"
+				},
+				"pages": {
+					"loading": "ページを読み込み中…",
+					"loadFailed": "ページを読み込めませんでした。",
+					"empty": "テンプレートページはまだありません。",
+					"headerColumn": "ヘッダー",
+					"footerColumn": "フッター",
+					"showHeaderFor": "{{route}} でヘッダーを表示",
+					"showFooterFor": "{{route}} でフッターを表示",
+					"saveFailed": "ページを更新できませんでした。"
+				},
+				"showHeader": "ヘッダーを表示",
+				"showFooter": "フッターを表示",
+				"menuFromPage": "ページをメニューに追加",
+				"menuPagePlaceholder": "ページを選択",
+				"menuAddPage": "ページを追加",
+				"menuNoPages": "追加できるページはまだありません。",
 				"title": "ヘッダーとフッター",
 				"description": "サイトのすべてのページに共通する上部と下部です。値はサイト自身の設定ファイルに保存されるので、コンテンツエディタもエージェントも同じものを読みます。",
 				"loadFailed": "サイトの設定を読めませんでした。",
@@ -1961,6 +1990,8 @@
 				"applyKitFailed": "キットを適用できませんでした。",
 				"noEntry": "設定ファイルはまだありません — 保存すると作成されます。",
 				"section": {
+					"pages": "ページ",
+					"pagesHint": "ページごとにヘッダーやフッターをオフにできます。変更はすぐに反映されます。",
 					"head": "ヘッド情報",
 					"headHint": "名前、説明、共有リンクに表示される画像。",
 					"header": "ヘッダー",
@@ -1969,6 +2000,9 @@
 					"footerHint": "連絡先、SNS、ページ下部の法的情報。"
 				},
 				"field": {
+					"ctaTarget": "ボタンの遷移先",
+					"ctaTargetLink": "ページへのリンク",
+					"ctaTargetForm": "リードフォーム",
 					"name": "サイト名",
 					"description": "説明",
 					"logo": "ロゴ",
@@ -1985,6 +2019,7 @@
 					"legal": "法的情報"
 				},
 				"hint": {
+					"ctaTarget": "ボタンを押した訪問者の行き先。",
 					"name": "ヘッダーのブランドと各ページタイトルの末尾。",
 					"description": "独自の説明がないページが引き継ぐ既定の説明。",
 					"logo": "サイト内のパス、例 /images/logo.svg。",

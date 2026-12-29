@@ -64,6 +64,9 @@ const PAGES: SitePage[] = [
 		description: "",
 		updated_at: "2026-01-01T00:00:00.000Z",
 		size: 10,
+		hide_header: false,
+		hide_footer: false,
+		toggleable: true,
 	},
 	{
 		route: "/about",
@@ -77,6 +80,9 @@ const PAGES: SitePage[] = [
 		description: "",
 		updated_at: "2026-01-01T00:00:00.000Z",
 		size: 12,
+		hide_header: false,
+		hide_footer: false,
+		toggleable: true,
 	},
 ];
 

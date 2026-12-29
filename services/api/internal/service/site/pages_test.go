@@ -271,6 +271,141 @@ func TestGetKitManifestSurvivesABrokenFile(t *testing.T) {
 	}
 }
 
+// The chrome write: the service carries the entry and both flags into
+// pages-chrome.mjs, maps what the script wrote into a template page, and
+// commits the result under a message naming the route.
+func TestSetSitePageChromeWritesTheFlags(t *testing.T) {
+	var seen string
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(script string) (string, int, error){
+			"grep -q hideHeader": func(string) (string, int, error) { return "", 0, nil },
+			"node " + contentScriptsDir + "/pages-chrome.mjs": func(script string) (string, int, error) {
+				seen = script
+				return `{"ok":true,"file":"src/content/pages/ru/about.json","entry":"ru/about","route":"/ru/about","title":"О нас","description":"Кто мы","hideHeader":true,"hideFooter":false,"size":42,"updatedAt":"2026-01-03T00:00:00Z"}`, 0, nil
+			},
+		},
+	}
+	svc, _, site := contentReadySite(t, envs)
+	site.Locales = []string{"en", "ru"}
+
+	page, err := svc.SetSitePageChrome(context.Background(), site.ProjectID, site.ID, uuid.New(), sitedom.SitePageChromeInput{
+		Entry: "/ru/about", HideHeader: true,
+	})
+	if err != nil {
+		t.Fatalf("SetSitePageChrome: %v", err)
+	}
+	if page.Route != "/ru/about" || page.File != "src/content/pages/ru/about.json" || page.Entry != "ru/about" {
+		t.Errorf("page = %+v, want the written entry at its route", page)
+	}
+	if page.Kind != sitedom.PageKindTemplate || !page.Editable || !page.Toggleable {
+		t.Errorf("page = %+v, want the toggleable template page", page)
+	}
+	if !page.HideHeader || page.HideFooter {
+		t.Errorf("page = %+v, want hideHeader on and hideFooter off", page)
+	}
+	if page.Locale != "ru" || page.Title != "О нас" || page.Size != 42 || page.UpdatedAt != "2026-01-03T00:00:00Z" {
+		t.Errorf("page = %+v, want the locale and the report's identity", page)
+	}
+	payload := pagesPayload(t, seen, "pages-chrome.mjs")
+	if payload["entry"] != "ru/about" || payload["hideHeader"] != true || payload["hideFooter"] != false {
+		t.Errorf("payload = %v, want the trimmed entry and the flags", payload)
+	}
+	committed := false
+	for _, script := range envs.snapshot() {
+		if strings.Contains(script, "content: page chrome /ru/about") {
+			committed = true
+		}
+	}
+	if !committed {
+		t.Error("the chrome write was not committed")
+	}
+}
+
+func TestSetSitePageChromeMapsTheScriptRefusals(t *testing.T) {
+	cases := []struct {
+		reason string
+		want   error
+	}{
+		{"missing", sitedom.ErrSitePageMissing},
+		{"bad-route", sitedom.ErrSitePageRouteInvalid},
+		{"bad-entry", sitedom.ErrSitePageInvalid},
+	}
+	for _, c := range cases {
+		envs := &fakeContentEnvs{
+			env: runningEnv(),
+			responses: map[string]func(script string) (string, int, error){
+				"grep -q hideHeader": func(string) (string, int, error) { return "", 0, nil },
+				"node " + contentScriptsDir + "/pages-chrome.mjs": func(string) (string, int, error) {
+					return `{"ok":false,"reason":"` + c.reason + `"}`, 1, nil
+				},
+			},
+		}
+		svc, _, site := contentReadySite(t, envs)
+
+		_, err := svc.SetSitePageChrome(context.Background(), site.ProjectID, site.ID, uuid.New(), sitedom.SitePageChromeInput{
+			Entry: "about", HideHeader: true,
+		})
+		if !errors.Is(err, c.want) {
+			t.Errorf("reason %q: err = %v, want %v", c.reason, err, c.want)
+		}
+	}
+}
+
+func TestSetSitePageChromeRefusesBeforeTheEnvironment(t *testing.T) {
+	envs := &fakeContentEnvs{env: runningEnv()}
+	svc, _, site := contentReadySite(t, envs)
+
+	for _, entry := range []string{"", "../secret", "About", "a b", "a//b"} {
+		if _, err := svc.SetSitePageChrome(context.Background(), site.ProjectID, site.ID, uuid.New(), sitedom.SitePageChromeInput{
+			Entry: entry, HideHeader: true,
+		}); !errors.Is(err, sitedom.ErrSitePageRouteInvalid) {
+			t.Errorf("entry %q: err = %v, want ErrSitePageRouteInvalid", entry, err)
+		}
+	}
+	if envs.execTotal() != 0 {
+		t.Errorf("the refused payloads reached the environment: %d execs", envs.execTotal())
+	}
+}
+
+// A kit whose schema predates the flags would strip them on the next content
+// read, so the service re-applies the kit before writing — the probe, then the
+// kit, then the chrome write.
+func TestSetSitePageChromeReappliesAStaleKit(t *testing.T) {
+	var order []string
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(script string) (string, int, error){
+			"grep -q hideHeader": func(string) (string, int, error) {
+				order = append(order, "probe")
+				return "", 1, nil
+			},
+			"node " + contentScriptsDir + "/kit.mjs": func(string) (string, int, error) {
+				order = append(order, "kit")
+				return `{"ok":true,"installed":true}`, 0, nil
+			},
+			"node " + contentScriptsDir + "/pages-chrome.mjs": func(string) (string, int, error) {
+				order = append(order, "chrome")
+				return `{"ok":true,"file":"src/content/pages/about.json","entry":"about","route":"/about","title":"About","description":"","hideHeader":false,"hideFooter":true,"size":10,"updatedAt":"2026-01-03T00:00:00Z"}`, 0, nil
+			},
+		},
+	}
+	svc, _, site := contentReadySite(t, envs)
+
+	page, err := svc.SetSitePageChrome(context.Background(), site.ProjectID, site.ID, uuid.New(), sitedom.SitePageChromeInput{
+		Entry: "about", HideFooter: true,
+	})
+	if err != nil {
+		t.Fatalf("SetSitePageChrome: %v", err)
+	}
+	if !page.HideFooter {
+		t.Errorf("page = %+v, want hideFooter on", page)
+	}
+	if len(order) != 3 || order[0] != "probe" || order[1] != "kit" || order[2] != "chrome" {
+		t.Errorf("order = %v, want probe, kit, chrome", order)
+	}
+}
+
 func TestGetKitManifestReportsAnUnreachableWorkspace(t *testing.T) {
 	envs := manifestEnvs(func(string) (string, int, error) { return "boom", 1, nil })
 	svc, _, site := contentReadySite(t, envs)

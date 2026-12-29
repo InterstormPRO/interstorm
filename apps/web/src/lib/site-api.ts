@@ -2138,6 +2138,13 @@ export interface SitePage {
 	description: string;
 	updated_at: string;
 	size: number;
+	// Whether this page hides the site header or footer — the flags live in
+	// the page's own entry, so one route can drop the chrome the rest keeps.
+	hide_header: boolean;
+	hide_footer: boolean;
+	// Whether the chrome flags can be changed for this page: true for a
+	// template page, false for a custom .astro file the studio only lists.
+	toggleable: boolean;
 }
 
 // The create payload. The route becomes an entry in the kit's 'pages'
@@ -2190,6 +2197,28 @@ export async function createSitePage(
 ): Promise<SitePage> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<SitePage>>(
 		`/projects/${projectId}/sites/${siteId}/pages`,
+		input,
+	);
+	return data.data;
+}
+
+// The chrome payload: the page's 'pages' collection entry ('home' for the
+// root) and the two flags. A false flag removes it from the entry, so a page
+// that was never customised keeps the JSON it started with.
+export interface SitePageChromeInput {
+	entry: string;
+	hide_header: boolean;
+	hide_footer: boolean;
+}
+
+/** Toggles the header and the footer on one template page. */
+export async function setSitePageChrome(
+	projectId: string,
+	siteId: string,
+	input: SitePageChromeInput,
+): Promise<SitePage> {
+	const { data } = await apiClient.instance.patch<SuccessEnvelope<SitePage>>(
+		`/projects/${projectId}/sites/${siteId}/pages/chrome`,
 		input,
 	);
 	return data.data;

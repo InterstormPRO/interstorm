@@ -1992,6 +1992,8 @@ const collectionsMjs = [
   "    })).optional().describe('Footer social links'),",
   "    legal: z.string().optional().describe('Legal line: company name, VAT id, terms'),",
   "    ogImage: z.string().optional().describe('Default Open Graph image url'),",
+  "    hideHeader: z.boolean().optional().describe('Hide the header on every page'),",
+  "    hideFooter: z.boolean().optional().describe('Hide the footer on every page'),",
   '  }),',
   '});',
   '',
@@ -2047,6 +2049,8 @@ const collectionsMjs = [
   "      description: z.string().optional().describe('Meta description override'),",
   "      ogImage: z.string().optional().describe('Social card image url'),",
   "    }).optional().describe('Search and social metadata'),",
+  "    hideHeader: z.boolean().optional().describe('Hide the header on this page'),",
+  "    hideFooter: z.boolean().optional().describe('Hide the footer on this page'),",
   '  }),',
   '});',
   '',
@@ -2266,9 +2270,15 @@ const layoutAstro = [
   '  canonical = "",',
   '  lang = DEFAULT_LOCALE,',
   "  bodyClass = '',",
+  '  hideHeader = false,',
+  '  hideFooter = false,',
   '} = Astro.props;',
   "const shellClass = ('paca-shell ' + bodyClass).trim();",
   "const skipText = " + JSON.stringify(L.skip) + ';',
+  '// A page can hide the chrome for itself, and the site settings can hide it',
+  '// everywhere: either one is enough to leave the header or the footer out.',
+  'const showHeader = !(hideHeader === true || site.hideHeader === true);',
+  'const showFooter = !(hideFooter === true || site.hideFooter === true);',
   '---',
   '<!doctype html>',
   '<html lang={lang}>',
@@ -2279,11 +2289,11 @@ const layoutAstro = [
   '  </head>',
   '  <body class={shellClass}>',
   '    <a class="paca-skip" href="#paca-main">{skipText}</a>',
-  '    <SiteHeader site={site} />',
+  '    {showHeader && <SiteHeader site={site} />}',
   '    <main id="paca-main" class="paca-main">',
   '      <slot />',
   '    </main>',
-  '    <SiteFooter site={site} />',
+  '    {showFooter && <SiteFooter site={site} />}',
   '  </body>',
   '</html>',
   '',
@@ -2693,7 +2703,7 @@ const sitePageAstro = [
   "const title = seo.title || heading;",
   "const description = seo.description || data.description || '';",
   "---",
-  "<SiteLayout title={title} description={description} ogImage={seo.ogImage || undefined}>",
+  "<SiteLayout title={title} description={description} ogImage={seo.ogImage || undefined} hideHeader={data.hideHeader === true} hideFooter={data.hideFooter === true}>",
   "  <article class=\"paca-page\">",
   "    {hero.title ? null : (",
   "      <h1 class=\"paca-page__title\" data-paca-field={field('title')} data-paca-kind=\"text\">{heading}</h1>",
@@ -3756,6 +3766,9 @@ for (const ent of entries) {
     locale: locales.includes(first) ? first : '',
     title: String(seo.title || data.title || ''),
     description: String(seo.description || data.description || ''),
+    hideHeader: data.hideHeader === true,
+    hideFooter: data.hideFooter === true,
+    toggleable: true,
     updatedAt: st.mtime.toISOString(),
     size: st.size,
   });
@@ -3779,6 +3792,9 @@ for (const owner of owners) {
     locale: localeOf(owner.rel.slice(0, owner.rel.length - ext.length)),
     title: meta.title,
     description: meta.description,
+    hideHeader: false,
+    hideFooter: false,
+    toggleable: false,
     updatedAt: st ? st.mtime.toISOString() : '',
     size: st ? st.size : 0,
   });
@@ -4029,6 +4045,74 @@ console.log(JSON.stringify({
 
 `
 
+// pagesChromeScript toggles the header and the footer of one pages-collection
+// entry: the flags live in the page's own JSON, so a single page can drop the
+// chrome the rest of the site keeps. A false flag is removed rather than
+// stored, leaving the entry with the keys it had before. An entry that is not
+// there answers 'missing' so the studio can refresh its inventory instead of
+// writing an orphan file.
+const pagesChromeScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const FAIL = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+let input;
+try {
+  input = JSON.parse(Buffer.from(process.argv[2] || '', 'base64').toString('utf8'));
+} catch {
+  FAIL('bad-input');
+}
+if (!input || typeof input !== 'object') FAIL('bad-input');
+
+const SEG_RE = /^[a-z0-9][a-z0-9_-]*$/;
+let entry = typeof input.entry === 'string' ? input.entry.trim() : '';
+if (entry.startsWith('/')) entry = entry.slice(1);
+entry = entry.replace(/\/+$/, '');
+if (!entry || entry.includes('..') || entry.includes('//')) FAIL('bad-route');
+for (const s of entry.split('/')) {
+  if (!SEG_RE.test(s)) FAIL('bad-route');
+}
+
+const dir = process.cwd();
+const full = path.join(dir, 'src', 'content', 'pages', entry + '.json');
+if (!fs.existsSync(full)) FAIL('missing');
+let data;
+try {
+  data = JSON.parse(fs.readFileSync(full, 'utf8'));
+} catch {
+  FAIL('bad-entry');
+}
+if (!data || typeof data !== 'object' || Array.isArray(data)) FAIL('bad-entry');
+
+if (input.hideHeader === true) data.hideHeader = true;
+else delete data.hideHeader;
+if (input.hideFooter === true) data.hideFooter = true;
+else delete data.hideFooter;
+
+fs.writeFileSync(full, JSON.stringify(data, null, 2) + '\n');
+
+const segs = entry.split('/').filter(function (s) { return s !== '' && s !== 'index'; });
+const route = entry === 'home' ? '/' : '/' + segs.join('/');
+const seo = data.seo && typeof data.seo === 'object' ? data.seo : {};
+const st = fs.statSync(full);
+console.log(JSON.stringify({
+  ok: true,
+  file: 'src/content/pages/' + entry + '.json',
+  entry,
+  route,
+  title: String(seo.title || data.title || ''),
+  description: String(seo.description || data.description || ''),
+  hideHeader: data.hideHeader === true,
+  hideFooter: data.hideFooter === true,
+  size: st.size,
+  updatedAt: st.mtime.toISOString(),
+}));
+
+`
+
 // contentScriptFiles maps every script filename to its contents — the
 // base64 writer below iterates it, so adding a script is one entry here.
 func contentScriptFiles() map[string]string {
@@ -4053,5 +4137,6 @@ func contentScriptFiles() map[string]string {
 		"images-content.mjs": imagesContentScript,
 		"pages.mjs":          pagesScript,
 		"pages-write.mjs":    pagesWriteScript,
+		"pages-chrome.mjs":   pagesChromeScript,
 	}
 }

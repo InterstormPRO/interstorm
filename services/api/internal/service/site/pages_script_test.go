@@ -34,6 +34,9 @@ type pagesPage struct {
 	Description string `json:"description"`
 	UpdatedAt   string `json:"updatedAt"`
 	Size        int64  `json:"size"`
+	HideHeader  bool   `json:"hideHeader"`
+	HideFooter  bool   `json:"hideFooter"`
+	Toggleable  bool   `json:"toggleable"`
 }
 
 // pagesReport is the shape both scripts print on their last stdout line.
@@ -51,17 +54,26 @@ type pagesReport struct {
 	// reporting rather than hiding.
 	RouteFile string      `json:"routeFile"`
 	Pages     []pagesPage `json:"pages"`
+	// The chrome report echoes the flags the entry now carries.
+	HideHeader bool `json:"hideHeader"`
+	HideFooter bool `json:"hideFooter"`
 }
 
-// pagesScripts writes both embedded scripts into a temp dir and syntax-checks
-// them, so every test below runs exactly the bytes the product ships.
-func pagesScripts(t *testing.T) (node, listFile, writeFile string) {
+// pagesScripts writes all three embedded scripts into a temp dir and
+// syntax-checks them, so every test below runs exactly the bytes the product
+// ships.
+func pagesScripts(t *testing.T) (node, listFile, writeFile, chromeFile string) {
 	t.Helper()
 	node = nodeBin(t)
 	dir := t.TempDir()
 	listFile = filepath.Join(dir, "pages.mjs")
 	writeFile = filepath.Join(dir, "pages-write.mjs")
-	for name, body := range map[string]string{listFile: pagesScript, writeFile: pagesWriteScript} {
+	chromeFile = filepath.Join(dir, "pages-chrome.mjs")
+	for name, body := range map[string]string{
+		listFile:   pagesScript,
+		writeFile:  pagesWriteScript,
+		chromeFile: pagesChromeScript,
+	} {
 		if err := os.WriteFile(name, []byte(body), 0o600); err != nil {
 			t.Fatalf("write %s: %v", name, err)
 		}
@@ -69,7 +81,7 @@ func pagesScripts(t *testing.T) (node, listFile, writeFile string) {
 			t.Fatalf("%s does not parse: %v\n%s", filepath.Base(name), err, out)
 		}
 	}
-	return node, listFile, writeFile
+	return node, listFile, writeFile, chromeFile
 }
 
 // execPages runs one script with a base64 JSON argv and decodes its report.
@@ -116,7 +128,7 @@ func pageByRoute(report pagesReport, route string) pagesPage {
 // -------------------------------------------------------------------------
 
 func TestPagesScriptInventoriesRoutes(t *testing.T) {
-	node, listFile, _ := pagesScripts(t)
+	node, listFile, _, _ := pagesScripts(t)
 	dir := scaffoldKit(t) // package.json + src/pages/index.astro
 
 	// The collection half: a page is data, so its title and description come out
@@ -191,6 +203,11 @@ const posts = await getCollection('posts');
 	if !strings.HasPrefix(about.File, "src/content/pages/") || about.Size <= 0 {
 		t.Errorf("about = %+v, want the entry file and its size", about)
 	}
+	// A template page is the one kind whose chrome flags can be toggled, and an
+	// entry that never set them shows the chrome.
+	if !about.Toggleable || about.HideHeader || about.HideFooter {
+		t.Errorf("about = %+v, want a toggleable page with the chrome on", about)
+	}
 	// seo overrides the plain fields, and a nested entry keeps its folder as the
 	// locale segment.
 	team := pageByRoute(report, "/ru/team")
@@ -205,7 +222,7 @@ const posts = await getCollection('posts');
 	}
 	// The root route is still there, as the owner's own page.
 	root := pageByRoute(report, "/")
-	if root.Kind != "custom" || root.Editable {
+	if root.Kind != "custom" || root.Editable || root.Toggleable {
 		t.Errorf("root = %+v, want a custom page the studio leaves alone", root)
 	}
 	if page := pageByRoute(report, "/blog/:slug"); page.Kind != "custom" || page.Editable {
@@ -253,7 +270,7 @@ const posts = await getCollection('posts');
 }
 
 func TestPagesScriptAnswersEmptyWithoutPagesDir(t *testing.T) {
-	node, listFile, _ := pagesScripts(t)
+	node, listFile, _, _ := pagesScripts(t)
 	dir := t.TempDir()
 	writeKitFile(t, dir, "package.json", "{\n  \"name\": \"site\"\n}\n")
 	report := execPages(t, node, listFile, dir, nil)
@@ -270,7 +287,7 @@ func TestPagesScriptAnswersEmptyWithoutPagesDir(t *testing.T) {
 // to, so the created file has to be readable as data, carry the title the owner
 // typed, and report honestly when the kit's route file is missing.
 func TestPagesWriteCreatesPageWithoutSettings(t *testing.T) {
-	node, _, writeFile := pagesScripts(t)
+	node, _, writeFile, _ := pagesScripts(t)
 	dir := scaffoldKit(t)
 
 	report := execPages(t, node, writeFile, dir, map[string]any{
@@ -322,7 +339,7 @@ func TestPagesWriteCreatesPageWithoutSettings(t *testing.T) {
 // The route nests the way a folder does, and the entry lands at the same depth so
 // its route is derivable from the file name alone.
 func TestPagesWriteFollowsRouteNesting(t *testing.T) {
-	node, _, writeFile := pagesScripts(t)
+	node, _, writeFile, _ := pagesScripts(t)
 	dir := scaffoldKit(t)
 
 	report := execPages(t, node, writeFile, dir, map[string]any{"route": "blog/post", "title": "Post"})
@@ -341,7 +358,7 @@ func TestPagesWriteFollowsRouteNesting(t *testing.T) {
 // A route an owner's file already answers is refused: the entry would be real
 // content behind a URL that shows something else, which reads as a broken editor.
 func TestPagesWriteRefusesAHiddenRoute(t *testing.T) {
-	node, _, writeFile := pagesScripts(t)
+	node, _, writeFile, _ := pagesScripts(t)
 	dir := scaffoldKit(t)
 	writeKitFile(t, dir, "src/pages/pricing.astro", "---\n<title>Pricing</title>\n---\n<h1>Pricing</h1>\n")
 
@@ -362,7 +379,7 @@ func TestPagesWriteRefusesAHiddenRoute(t *testing.T) {
 }
 
 func TestPagesWriteRefusesExistingFile(t *testing.T) {
-	node, _, writeFile := pagesScripts(t)
+	node, _, writeFile, _ := pagesScripts(t)
 	dir := scaffoldKit(t)
 
 	execPages(t, node, writeFile, dir, map[string]any{"route": "about", "title": "About"})
@@ -373,7 +390,7 @@ func TestPagesWriteRefusesExistingFile(t *testing.T) {
 }
 
 func TestPagesWriteRejectsBadRoutes(t *testing.T) {
-	node, _, writeFile := pagesScripts(t)
+	node, _, writeFile, _ := pagesScripts(t)
 	dir := scaffoldKit(t)
 
 	for _, route := range []string{"", "About", "a b", "../secret", "a//b"} {
@@ -389,7 +406,7 @@ func TestPagesWriteRejectsBadRoutes(t *testing.T) {
 }
 
 func TestPagesWriteMenuDedupe(t *testing.T) {
-	node, _, writeFile := pagesScripts(t)
+	node, _, writeFile, _ := pagesScripts(t)
 	dir := scaffoldKit(t)
 	writeKitFile(t, dir, "src/content/site/site.json", `{
   "name": "Site",
@@ -421,7 +438,7 @@ func TestPagesWriteMenuDedupe(t *testing.T) {
 // contacts page's block follow the site's primary form, because a form that does
 // not exist cannot be pointed at.
 func TestPagesWriteTemplatesFollowTheMainForm(t *testing.T) {
-	node, _, writeFile := pagesScripts(t)
+	node, _, writeFile, _ := pagesScripts(t)
 
 	// A page-shaped entry reads its sections out of the JSON, so the test decodes
 	// the same file the studio will open.
@@ -514,7 +531,7 @@ func TestPagesWriteTemplatesFollowTheMainForm(t *testing.T) {
 // The words a new page starts with belong to the language it is created in — the
 // owner is the one who reads them first.
 func TestPagesWriteTemplatesFollowTheLocale(t *testing.T) {
-	node, _, writeFile := pagesScripts(t)
+	node, _, writeFile, _ := pagesScripts(t)
 	dir := scaffoldKit(t)
 
 	execPages(t, node, writeFile, dir, map[string]any{"route": "uslugi", "title": "Услуги", "locale": "ru"})
@@ -528,5 +545,118 @@ func TestPagesWriteTemplatesFollowTheLocale(t *testing.T) {
 	body = readFileString(t, dir, "src/content/pages/services.json")
 	if !strings.Contains(body, "Services") {
 		t.Errorf("an english page lost its title:\n%s", body)
+	}
+}
+
+// -------------------------------------------------------------------------
+// The chrome toggles
+// -------------------------------------------------------------------------
+
+// An entry that already carries the flags is inventoried with them, so the
+// studio's page list shows a page that hides the chrome as hidden.
+func TestPagesScriptReportsChromeFlags(t *testing.T) {
+	node, listFile, _, _ := pagesScripts(t)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/content/pages/home.json", `{"title":"Home"}`)
+	writeKitFile(t, dir, "src/content/pages/about.json", `{"title":"About","hideHeader":true}`)
+	writeKitFile(t, dir, "src/content/pages/press.json", `{"title":"Press","hideHeader":true,"hideFooter":true}`)
+	writeKitFile(t, dir, "src/pages/index.astro", "---\n// paca:site-kit\n---\n<SitePage />\n")
+
+	report := execPages(t, node, listFile, dir, nil)
+	home := pageByRoute(report, "/")
+	if !home.Toggleable || home.HideHeader || home.HideFooter {
+		t.Errorf("home = %+v, want the chrome on", home)
+	}
+	about := pageByRoute(report, "/about")
+	if !about.Toggleable || !about.HideHeader || about.HideFooter {
+		t.Errorf("about = %+v, want hideHeader only", about)
+	}
+	press := pageByRoute(report, "/press")
+	if !press.HideHeader || !press.HideFooter {
+		t.Errorf("press = %+v, want both flags", press)
+	}
+}
+
+// The chrome write sets the two flags on an entry and removes them when turned
+// back off, leaving every other key of the JSON untouched — the page's texts
+// are not this write's to lose.
+func TestPagesChromeSetsAndClearsFlags(t *testing.T) {
+	node, _, _, chromeFile := pagesScripts(t)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/content/pages/about.json", `{
+  "title": "About",
+  "description": "Who we are",
+  "sections": [{"type": "text", "heading": "Hi"}]
+}
+`)
+
+	report := execPages(t, node, chromeFile, dir, map[string]any{
+		"entry": "about", "hideHeader": true, "hideFooter": false,
+	})
+	if report.File != "src/content/pages/about.json" || report.Route != "/about" || !report.HideHeader || report.HideFooter {
+		t.Fatalf("report = %+v, want the written entry with hideHeader on", report)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(readFileString(t, dir, "src/content/pages/about.json")), &doc); err != nil {
+		t.Fatalf("the entry is not valid JSON: %v", err)
+	}
+	if doc["hideHeader"] != true {
+		t.Errorf("entry = %v, want hideHeader true", doc)
+	}
+	if _, ok := doc["hideFooter"]; ok {
+		t.Errorf("entry = %v, a false flag must be absent rather than stored", doc)
+	}
+	if doc["title"] != "About" || doc["description"] != "Who we are" {
+		t.Errorf("entry lost its texts: %v", doc)
+	}
+	if _, ok := doc["sections"]; !ok {
+		t.Errorf("entry lost its sections: %v", doc)
+	}
+
+	// Both on: a home entry answers the root route.
+	writeKitFile(t, dir, "src/content/pages/home.json", `{"title": "Home"}`)
+	report = execPages(t, node, chromeFile, dir, map[string]any{
+		"entry": "home", "hideHeader": true, "hideFooter": true,
+	})
+	if report.Route != "/" || !report.HideHeader || !report.HideFooter {
+		t.Fatalf("home report = %+v, want both flags on the root route", report)
+	}
+
+	// Both off: the keys are gone again and the entry reads as it started.
+	report = execPages(t, node, chromeFile, dir, map[string]any{
+		"entry": "home", "hideHeader": false, "hideFooter": false,
+	})
+	if report.HideHeader || report.HideFooter {
+		t.Errorf("report = %+v, want the flags cleared", report)
+	}
+	if body := readFileString(t, dir, "src/content/pages/home.json"); strings.Contains(body, "hide") {
+		t.Errorf("cleared entry still carries a flag:\n%s", body)
+	}
+}
+
+func TestPagesChromeRefusesMissingAndBadEntries(t *testing.T) {
+	node, _, _, chromeFile := pagesScripts(t)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/content/pages/broken.json", "{not json")
+	writeKitFile(t, dir, "src/content/pages/list.json", "[1,2]")
+
+	report := execPages(t, node, chromeFile, dir, map[string]any{"entry": "ghost", "hideHeader": true})
+	if report.OK || report.Reason != "missing" {
+		t.Errorf("missing entry = %+v, want the missing refusal", report)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "src", "content", "pages", "ghost.json")); err == nil {
+		t.Error("a missing entry must not be created")
+	}
+	for _, entry := range []string{"", "About", "a b", "../secret", "a//b"} {
+		report := execPages(t, node, chromeFile, dir, map[string]any{"entry": entry, "hideHeader": true})
+		if report.OK || report.Reason != "bad-route" {
+			t.Errorf("entry %q = %+v, want the bad-route refusal", entry, report)
+		}
+	}
+	for _, entry := range []string{"broken", "list"} {
+		report := execPages(t, node, chromeFile, dir, map[string]any{"entry": entry, "hideHeader": true})
+		if report.OK || report.Reason != "bad-entry" {
+			t.Errorf("entry %q = %+v, want the bad-entry refusal", entry, report)
+		}
 	}
 }

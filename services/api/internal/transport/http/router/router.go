@@ -1979,6 +1979,10 @@ func New(deps Deps) http.Handler {
 						// other workspace write.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/pages", deps.Site.ListSitePages)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/pages", deps.Site.CreateSitePage)
+						// The header and footer toggles of one template page:
+						// the flags live in its 'pages' collection entry, the
+						// write auto-commits, so it sits on sites:write.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/pages/chrome", deps.Site.SetSitePageChrome)
 					})
 				}
 

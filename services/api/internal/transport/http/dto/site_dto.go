@@ -799,6 +799,25 @@ func (req SitePageRequest) ToDomain() sitedom.SitePageInput {
 	}
 }
 
+// SitePageChromeRequest is the body for PATCH /projects/:projectId/sites/
+// :siteId/pages/chrome — the header and footer toggles of one template page.
+// entry names the 'pages' collection entry ('home' for the root, 'about',
+// 'blog/intro'); a false flag removes it from the entry.
+type SitePageChromeRequest struct {
+	Entry      string `json:"entry"`
+	HideHeader bool   `json:"hide_header"`
+	HideFooter bool   `json:"hide_footer"`
+}
+
+// ToDomain maps the payload onto the domain's chrome input.
+func (req SitePageChromeRequest) ToDomain() sitedom.SitePageChromeInput {
+	return sitedom.SitePageChromeInput{
+		Entry:      req.Entry,
+		HideHeader: req.HideHeader,
+		HideFooter: req.HideFooter,
+	}
+}
+
 // SitePageResponse is one inventoried route: where it lives, what it is and
 // what it says about itself. A template page names the 'pages' collection entry
 // the studio's inline editor saves to; a custom one leaves entry empty and
@@ -815,6 +834,9 @@ type SitePageResponse struct {
 	Description string `json:"description"`
 	UpdatedAt   string `json:"updated_at"`
 	Size        int64  `json:"size"`
+	HideHeader  bool   `json:"hide_header"`
+	HideFooter  bool   `json:"hide_footer"`
+	Toggleable  bool   `json:"toggleable"`
 }
 
 // SitePageFromEntity maps one inventoried page to its response view.
@@ -831,6 +853,9 @@ func SitePageFromEntity(page sitedom.SitePage) SitePageResponse {
 		Description: page.Description,
 		UpdatedAt:   page.UpdatedAt,
 		Size:        page.Size,
+		HideHeader:  page.HideHeader,
+		HideFooter:  page.HideFooter,
+		Toggleable:  page.Toggleable,
 	}
 }
 

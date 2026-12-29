@@ -22,6 +22,7 @@ import (
 
 	"github.com/google/uuid"
 
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 )
 
@@ -127,6 +128,101 @@ func (s *Service) CreateSitePage(ctx context.Context, projectID, siteID, actorID
 	}, nil
 }
 
+// SetSitePageChrome toggles the header and the footer on one template page by
+// writing the flags into its 'pages' collection entry. The kit's zod schema is
+// what decides whether those flags survive the next content read, so a
+// workspace whose collections.mjs predates them gets the kit re-applied first —
+// writing them into an old schema would mean the studio reads them right back
+// without them. The write auto-commits like the page create does, and the
+// schema dump is refreshed so the content editor sees the new fields.
+func (s *Service) SetSitePageChrome(ctx context.Context, projectID, siteID, actorID uuid.UUID, in sitedom.SitePageChromeInput) (*sitedom.SitePage, error) {
+	if err := in.Validate(); err != nil {
+		return nil, err
+	}
+	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	entry := in.CleanEntry()
+	if err := s.ensureKitChromeSchema(ctx, site, env, dir); err != nil {
+		return nil, err
+	}
+	payload, err := json.Marshal(map[string]any{
+		"entry":      entry,
+		"hideHeader": in.HideHeader,
+		"hideFooter": in.HideFooter,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "pages-chrome.mjs", base64.StdEncoding.EncodeToString(payload))
+	if err != nil {
+		return nil, err
+	}
+	if exitCode != 0 {
+		return nil, mapSitePageScriptFailure(out)
+	}
+	var written struct {
+		OK          bool   `json:"ok"`
+		File        string `json:"file"`
+		Entry       string `json:"entry"`
+		Route       string `json:"route"`
+		Title       string `json:"title"`
+		Description string `json:"description"`
+		HideHeader  bool   `json:"hideHeader"`
+		HideFooter  bool   `json:"hideFooter"`
+		Size        int64  `json:"size"`
+		UpdatedAt   string `json:"updatedAt"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &written); err != nil {
+		return nil, fmt.Errorf("%w: malformed chrome output: %v", sitedom.ErrContentExecFailed, err)
+	}
+	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: page chrome "+written.Route); err != nil {
+		return nil, err
+	}
+	// Best effort, like a saved entry: the flags are written either way, and a
+	// failed refresh only means the next read refreshes again.
+	_, _ = s.RefreshContentSchemas(ctx, projectID, siteID)
+	locale := ""
+	if segs := strings.Split(entry, "/"); len(segs) > 0 {
+		for _, code := range site.Locales {
+			if strings.EqualFold(strings.TrimSpace(code), segs[0]) {
+				locale = strings.ToLower(strings.TrimSpace(code))
+				break
+			}
+		}
+	}
+	return &sitedom.SitePage{
+		Route:       written.Route,
+		File:        written.File,
+		Kind:        sitedom.PageKindTemplate,
+		Entry:       written.Entry,
+		Editable:    true,
+		Toggleable:  true,
+		HideHeader:  written.HideHeader,
+		HideFooter:  written.HideFooter,
+		Locale:      locale,
+		Title:       written.Title,
+		Description: written.Description,
+		UpdatedAt:   written.UpdatedAt,
+		Size:        written.Size,
+	}, nil
+}
+
+// ensureKitChromeSchema re-applies the kit when the workspace's collections
+// schema knows nothing about the chrome flags. The probe is one grep inside
+// the site's directory: a workspace the exec cannot reach at all is left for
+// the write below to report, since the files may still be perfectly current.
+func (s *Service) ensureKitChromeSchema(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir string) error {
+	probe := fmt.Sprintf("grep -q hideHeader %s", shellQuote(dir+"/src/paca-kit/collections.mjs"))
+	_, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", probe})
+	if err == nil && exitCode == 0 {
+		return nil
+	}
+	_, err = s.applySiteKit(ctx, site, env, dir)
+	return err
+}
+
 // mapSitePageScriptFailure turns the script's refusal into the sentinel the
 // error surface knows: an entry that already exists and a route an owner's file
 // answers are the same conflict the panel reports — the studio cannot land a
@@ -143,6 +239,8 @@ func mapSitePageScriptFailure(out string) error {
 		switch report.Reason {
 		case "exists", "hidden":
 			return sitedom.ErrSitePageExists
+		case "missing":
+			return sitedom.ErrSitePageMissing
 		case "bad-route":
 			return sitedom.ErrSitePageRouteInvalid
 		default:

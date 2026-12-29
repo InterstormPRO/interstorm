@@ -1952,6 +1952,35 @@
 				"deleteConfirm": "¿Eliminar el archivo?"
 			},
 			"chrome": {
+				"preview": {
+					"title": "Vista previa",
+					"headerHidden": "Encabezado oculto en todas las páginas.",
+					"footerHidden": "Pie de página oculto en todas las páginas."
+				},
+				"logo": {
+					"upload": "Subir logotipo",
+					"library": "Elegir de la biblioteca",
+					"remove": "Quitar logotipo",
+					"uploading": "Subiendo…",
+					"uploadFailed": "No se pudo subir el logotipo.",
+					"previewAlt": "Vista previa del logotipo"
+				},
+				"pages": {
+					"loading": "Cargando páginas…",
+					"loadFailed": "No se pudieron cargar las páginas.",
+					"empty": "Aún no hay páginas de plantilla.",
+					"headerColumn": "Encabezado",
+					"footerColumn": "Pie",
+					"showHeaderFor": "Mostrar el encabezado en {{route}}",
+					"showFooterFor": "Mostrar el pie en {{route}}",
+					"saveFailed": "No se pudo actualizar la página."
+				},
+				"showHeader": "Mostrar el encabezado",
+				"showFooter": "Mostrar el pie",
+				"menuFromPage": "Añadir una página al menú",
+				"menuPagePlaceholder": "Elige una página",
+				"menuAddPage": "Añadir página",
+				"menuNoPages": "Aún no hay páginas que añadir.",
 				"title": "Encabezado y pie",
 				"description": "La barra superior y el pie que lleva cada página del sitio. Los valores se guardan en el archivo de ajustes del sitio, así que el editor de contenido y el agente ven exactamente lo mismo.",
 				"loadFailed": "No se pudieron leer los ajustes del sitio.",
@@ -1961,6 +1990,8 @@
 				"applyKitFailed": "No se pudo aplicar el conjunto.",
 				"noEntry": "El archivo de ajustes aún no existe: guardar lo creará.",
 				"section": {
+					"pages": "Páginas",
+					"pagesHint": "Desactive el encabezado o el pie en páginas concretas. Los cambios se aplican al instante.",
 					"head": "Metadatos",
 					"headHint": "El nombre, la descripción y la imagen que muestra un enlace compartido.",
 					"header": "Encabezado",
@@ -1969,6 +2000,9 @@
 					"footerHint": "Contacto, redes y la nota legal al final."
 				},
 				"field": {
+					"ctaTarget": "Destino del botón",
+					"ctaTargetLink": "Un enlace a una página",
+					"ctaTargetForm": "Un formulario de contacto",
 					"name": "Nombre del sitio",
 					"description": "Descripción",
 					"logo": "Logotipo",
@@ -1985,6 +2019,7 @@
 					"legal": "Nota legal"
 				},
 				"hint": {
+					"ctaTarget": "A dónde lleva el botón al visitante.",
 					"name": "La marca del encabezado y el final del título de cada página.",
 					"description": "La descripción meta que hereda una página sin una propia.",
 					"logo": "Una ruta dentro del sitio, p. ej. /images/logo.svg.",

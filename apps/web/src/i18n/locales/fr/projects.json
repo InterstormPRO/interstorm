@@ -1954,6 +1954,35 @@
 				"deleteConfirm": "Supprimer le fichier ?"
 			},
 			"chrome": {
+				"preview": {
+					"title": "Aperçu",
+					"headerHidden": "En-tête masqué sur toutes les pages.",
+					"footerHidden": "Pied de page masqué sur toutes les pages."
+				},
+				"logo": {
+					"upload": "Téléverser un logo",
+					"library": "Choisir dans la bibliothèque",
+					"remove": "Retirer le logo",
+					"uploading": "Téléversement…",
+					"uploadFailed": "Le logo n’a pas pu être téléversé.",
+					"previewAlt": "Aperçu du logo"
+				},
+				"pages": {
+					"loading": "Chargement des pages…",
+					"loadFailed": "Les pages n’ont pas pu être chargées.",
+					"empty": "Aucune page modèle pour l’instant.",
+					"headerColumn": "En-tête",
+					"footerColumn": "Pied",
+					"showHeaderFor": "Afficher l’en-tête sur {{route}}",
+					"showFooterFor": "Afficher le pied sur {{route}}",
+					"saveFailed": "La page n’a pas pu être mise à jour."
+				},
+				"showHeader": "Afficher l’en-tête",
+				"showFooter": "Afficher le pied de page",
+				"menuFromPage": "Ajouter une page au menu",
+				"menuPagePlaceholder": "Choisir une page",
+				"menuAddPage": "Ajouter la page",
+				"menuNoPages": "Aucune page à ajouter pour l’instant.",
 				"title": "En-tête et pied de page",
 				"description": "La barre du haut et le pied que porte chaque page du site. Les valeurs sont écrites dans le fichier de réglages du site : l'éditeur de contenu et l'agent voient exactement la même chose.",
 				"loadFailed": "Impossible de lire les réglages du site.",
@@ -1963,6 +1992,8 @@
 				"applyKitFailed": "Le kit n'a pas pu être appliqué.",
 				"noEntry": "Le fichier de réglages n'existe pas encore : l'enregistrement le créera.",
 				"section": {
+					"pages": "Pages",
+					"pagesHint": "Désactivez l’en-tête ou le pied de page sur certaines pages. Les changements s’appliquent immédiatement.",
 					"head": "Métadonnées",
 					"headHint": "Le nom, la description et l'image affichés par un lien partagé.",
 					"header": "En-tête",
@@ -1971,6 +2002,9 @@
 					"footerHint": "Contact, réseaux et mention légale en bas."
 				},
 				"field": {
+					"ctaTarget": "Destination du bouton",
+					"ctaTargetLink": "Un lien vers une page",
+					"ctaTargetForm": "Un formulaire de contact",
 					"name": "Nom du site",
 					"description": "Description",
 					"logo": "Logo",
@@ -1987,6 +2021,7 @@
 					"legal": "Mention légale"
 				},
 				"hint": {
+					"ctaTarget": "Où le bouton envoie le visiteur.",
 					"name": "La marque de l'en-tête et la fin du titre de chaque page.",
 					"description": "La meta description héritée par une page qui n'en a pas.",
 					"logo": "Un chemin du site, par ex. /images/logo.svg.",

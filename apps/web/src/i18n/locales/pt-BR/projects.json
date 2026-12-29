@@ -1952,6 +1952,35 @@
 				"deleteConfirm": "Excluir o arquivo?"
 			},
 			"chrome": {
+				"preview": {
+					"title": "Prévia",
+					"headerHidden": "Cabeçalho oculto em todas as páginas.",
+					"footerHidden": "Rodapé oculto em todas as páginas."
+				},
+				"logo": {
+					"upload": "Enviar logotipo",
+					"library": "Escolher da biblioteca",
+					"remove": "Remover logotipo",
+					"uploading": "Enviando…",
+					"uploadFailed": "Não foi possível enviar o logotipo.",
+					"previewAlt": "Prévia do logotipo"
+				},
+				"pages": {
+					"loading": "Carregando páginas…",
+					"loadFailed": "Não foi possível carregar as páginas.",
+					"empty": "Ainda não há páginas de modelo.",
+					"headerColumn": "Cabeçalho",
+					"footerColumn": "Rodapé",
+					"showHeaderFor": "Mostrar o cabeçalho em {{route}}",
+					"showFooterFor": "Mostrar o rodapé em {{route}}",
+					"saveFailed": "Não foi possível atualizar a página."
+				},
+				"showHeader": "Mostrar o cabeçalho",
+				"showFooter": "Mostrar o rodapé",
+				"menuFromPage": "Adicionar uma página ao menu",
+				"menuPagePlaceholder": "Escolha uma página",
+				"menuAddPage": "Adicionar página",
+				"menuNoPages": "Ainda não há páginas para adicionar.",
 				"title": "Cabeçalho e rodapé",
 				"description": "A barra superior e o rodapé que todas as páginas do site trazem. Os valores ficam no arquivo de configurações do próprio site, então o editor de conteúdo e o agente leem exatamente a mesma coisa.",
 				"loadFailed": "Não foi possível ler as configurações do site.",
@@ -1961,6 +1990,8 @@
 				"applyKitFailed": "Não foi possível aplicar o kit.",
 				"noEntry": "O arquivo de configurações ainda não existe — salvar cria ele.",
 				"section": {
+					"pages": "Páginas",
+					"pagesHint": "Desligue o cabeçalho ou o rodapé em páginas específicas. As alterações valem na hora.",
 					"head": "Metadados",
 					"headHint": "O nome, a descrição e a imagem que um link compartilhado mostra.",
 					"header": "Cabeçalho",
@@ -1969,6 +2000,9 @@
 					"footerHint": "Contato, redes e a nota legal no final."
 				},
 				"field": {
+					"ctaTarget": "Destino do botão",
+					"ctaTargetLink": "Um link para uma página",
+					"ctaTargetForm": "Um formulário de contato",
 					"name": "Nome do site",
 					"description": "Descrição",
 					"logo": "Logo",
@@ -1985,6 +2019,7 @@
 					"legal": "Nota legal"
 				},
 				"hint": {
+					"ctaTarget": "Para onde o botão leva o visitante.",
 					"name": "A marca do cabeçalho e o final do título de cada página.",
 					"description": "A meta descrição herdada por uma página que não tem a sua.",
 					"logo": "Um caminho dentro do site, ex.: /images/logo.svg.",

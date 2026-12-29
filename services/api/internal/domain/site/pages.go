@@ -85,6 +85,14 @@ type SitePage struct {
 	// UpdatedAt is the file's last change, ISO 8601; Size is its bytes.
 	UpdatedAt string `json:"updatedAt"`
 	Size      int64  `json:"size"`
+	// HideHeader and HideFooter report whether this page drops the site chrome
+	// the layout would otherwise render around it.
+	HideHeader bool `json:"hideHeader"`
+	HideFooter bool `json:"hideFooter"`
+	// Toggleable tells whether the chrome flags can be changed for this page:
+	// true for a template page (an entry of the kit's 'pages' collection),
+	// false for a custom .astro file the studio only lists.
+	Toggleable bool `json:"toggleable"`
 }
 
 // SitePageInput is the payload for one new page. The route becomes the file
@@ -105,21 +113,29 @@ func (in SitePageInput) CleanRoute() string {
 	return strings.Trim(strings.TrimSpace(in.Route), "/")
 }
 
+// validateSitePagePath checks a workspace path made of the route alphabet: no
+// traversal, no doubled slashes, every segment a bare lowercase word.
+func validateSitePagePath(path string) error {
+	if path == "" || utf8.RuneCountInString(path) > MaxSitePageRouteLength {
+		return ErrSitePageRouteInvalid
+	}
+	if strings.Contains(path, "..") || strings.Contains(path, "//") {
+		return ErrSitePageRouteInvalid
+	}
+	for _, seg := range strings.Split(path, "/") {
+		if !sitePageRouteSegmentPattern.MatchString(seg) {
+			return ErrSitePageRouteInvalid
+		}
+	}
+	return nil
+}
+
 // Validate checks the create payload. The route is the strictest part: it is
 // a file path inside the workspace, so traversal and anything the file system
 // or a URL would misread are refused before the write.
 func (in SitePageInput) Validate() error {
-	route := in.CleanRoute()
-	if route == "" || utf8.RuneCountInString(route) > MaxSitePageRouteLength {
-		return ErrSitePageRouteInvalid
-	}
-	if strings.Contains(route, "..") || strings.Contains(route, "//") {
-		return ErrSitePageRouteInvalid
-	}
-	for _, seg := range strings.Split(route, "/") {
-		if !sitePageRouteSegmentPattern.MatchString(seg) {
-			return ErrSitePageRouteInvalid
-		}
+	if err := validateSitePagePath(in.CleanRoute()); err != nil {
+		return err
 	}
 	title := strings.TrimSpace(in.Title)
 	if title == "" || utf8.RuneCountInString(title) > MaxSitePageTitleLength {
@@ -136,6 +152,27 @@ func (in SitePageInput) Validate() error {
 	return nil
 }
 
+// SitePageChromeInput toggles the header and the footer of one template page.
+// The entry names the 'pages' collection entry (the route without its leading
+// slash, 'home' for the root) and is validated like a route because it becomes
+// a file path under src/content/pages.
+type SitePageChromeInput struct {
+	Entry      string
+	HideHeader bool
+	HideFooter bool
+}
+
+// CleanEntry normalizes the entry to the shape the file path follows: no
+// surrounding slashes, no surrounding whitespace.
+func (in SitePageChromeInput) CleanEntry() string {
+	return strings.Trim(strings.TrimSpace(in.Entry), "/")
+}
+
+// Validate checks the entry path before the script touches the workspace.
+func (in SitePageChromeInput) Validate() error {
+	return validateSitePagePath(in.CleanEntry())
+}
+
 // Page errors (slice 3).
 var (
 	// ErrSitePageRouteInvalid refuses a route that is not a relative path of
@@ -145,6 +182,10 @@ var (
 	// ErrSitePageExists refuses a page at a route the workspace already
 	// answers — overwriting a page is not what this write does.
 	ErrSitePageExists = errors.New("the site already has a page at this route")
+	// ErrSitePageMissing refuses a chrome write for a page the workspace does
+	// not have — the studio refreshes its inventory instead of writing an
+	// orphan entry.
+	ErrSitePageMissing = errors.New("the site has no page at this route")
 	// ErrSitePageInvalid rejects a title, description or template the page
 	// could not carry.
 	ErrSitePageInvalid = errors.New("site page is invalid")

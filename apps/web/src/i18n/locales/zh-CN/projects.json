@@ -1952,6 +1952,35 @@
 				"deleteConfirm": "删除该文件？"
 			},
 			"chrome": {
+				"preview": {
+					"title": "预览",
+					"headerHidden": "所有页面均已隐藏页眉。",
+					"footerHidden": "所有页面均已隐藏页脚。"
+				},
+				"logo": {
+					"upload": "上传徽标",
+					"library": "从媒体库选择",
+					"remove": "移除徽标",
+					"uploading": "上传中…",
+					"uploadFailed": "徽标上传失败。",
+					"previewAlt": "徽标预览"
+				},
+				"pages": {
+					"loading": "正在加载页面…",
+					"loadFailed": "无法加载页面。",
+					"empty": "尚无模板页面。",
+					"headerColumn": "页眉",
+					"footerColumn": "页脚",
+					"showHeaderFor": "在 {{route}} 显示页眉",
+					"showFooterFor": "在 {{route}} 显示页脚",
+					"saveFailed": "无法更新该页面。"
+				},
+				"showHeader": "显示页眉",
+				"showFooter": "显示页脚",
+				"menuFromPage": "将页面加入菜单",
+				"menuPagePlaceholder": "选择页面",
+				"menuAddPage": "添加页面",
+				"menuNoPages": "暂无可添加的页面。",
 				"title": "页眉与页脚",
 				"description": "网站每个页面都带的顶部栏和底部区。这些值保存在站点自身的设置文件里，因此内容编辑器和智能体读到的是同一份。",
 				"loadFailed": "无法读取网站设置。",
@@ -1961,6 +1990,8 @@
 				"applyKitFailed": "套件应用失败。",
 				"noEntry": "设置文件还不存在 — 保存时会创建它。",
 				"section": {
+					"pages": "页面",
+					"pagesHint": "可在单个页面上关闭页眉或页脚。修改立即生效。",
 					"head": "页面信息",
 					"headHint": "名称、描述以及分享链接时显示的图片。",
 					"header": "页眉",
@@ -1969,6 +2000,9 @@
 					"footerHint": "联系方式、社交链接和底部的法律说明。"
 				},
 				"field": {
+					"ctaTarget": "按钮目标",
+					"ctaTargetLink": "页面链接",
+					"ctaTargetForm": "线索表单",
 					"name": "网站名称",
 					"description": "描述",
 					"logo": "标志",
@@ -1985,6 +2019,7 @@
 					"legal": "法律说明"
 				},
 				"hint": {
+					"ctaTarget": "按钮将访客带往何处。",
 					"name": "页眉中的品牌名以及每个页面标题的后缀。",
 					"description": "没有自身描述的页面会沿用的默认描述。",
 					"logo": "站内的路径，例如 /images/logo.svg。",

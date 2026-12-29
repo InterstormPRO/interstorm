@@ -1952,6 +1952,35 @@
 				"deleteConfirm": "Xóa tệp này?"
 			},
 			"chrome": {
+				"preview": {
+					"title": "Xem trước",
+					"headerHidden": "Đã ẩn đầu trang trên mọi trang.",
+					"footerHidden": "Đã ẩn chân trang trên mọi trang."
+				},
+				"logo": {
+					"upload": "Tải lên logo",
+					"library": "Chọn từ thư viện",
+					"remove": "Xóa logo",
+					"uploading": "Đang tải lên…",
+					"uploadFailed": "Không thể tải lên logo.",
+					"previewAlt": "Xem trước logo"
+				},
+				"pages": {
+					"loading": "Đang tải các trang…",
+					"loadFailed": "Không thể tải các trang.",
+					"empty": "Chưa có trang mẫu nào.",
+					"headerColumn": "Đầu trang",
+					"footerColumn": "Chân trang",
+					"showHeaderFor": "Hiện đầu trang trên {{route}}",
+					"showFooterFor": "Hiện chân trang trên {{route}}",
+					"saveFailed": "Không thể cập nhật trang."
+				},
+				"showHeader": "Hiện đầu trang",
+				"showFooter": "Hiện chân trang",
+				"menuFromPage": "Thêm trang vào menu",
+				"menuPagePlaceholder": "Chọn một trang",
+				"menuAddPage": "Thêm trang",
+				"menuNoPages": "Chưa có trang nào để thêm.",
 				"title": "Đầu trang và cuối trang",
 				"description": "Thanh trên và phần cuối có trên mọi trang của site. Giá trị nằm trong tệp cấu hình của chính site, nên trình sửa nội dung và agent đọc đúng cùng một thứ.",
 				"loadFailed": "Không đọc được cấu hình của site.",
@@ -1961,6 +1990,8 @@
 				"applyKitFailed": "Không áp dụng được bộ kit.",
 				"noEntry": "Tệp cấu hình chưa tồn tại — lưu sẽ tạo ra.",
 				"section": {
+					"pages": "Các trang",
+					"pagesHint": "Tắt đầu trang hoặc chân trang trên từng trang. Thay đổi có hiệu lực ngay.",
 					"head": "Siêu dữ liệu",
 					"headHint": "Tên, mô tả và ảnh hiển thị khi chia sẻ liên kết.",
 					"header": "Đầu trang",
@@ -1969,6 +2000,9 @@
 					"footerHint": "Thông tin liên hệ, mạng xã hội và dòng pháp lý."
 				},
 				"field": {
+					"ctaTarget": "Đích của nút",
+					"ctaTargetLink": "Liên kết tới một trang",
+					"ctaTargetForm": "Biểu mẫu nhận liên hệ",
 					"name": "Tên site",
 					"description": "Mô tả",
 					"logo": "Biểu trưng",
@@ -1985,6 +2019,7 @@
 					"legal": "Dòng pháp lý"
 				},
 				"hint": {
+					"ctaTarget": "Nơi nút đưa khách truy cập tới.",
 					"name": "Thương hiệu ở đầu trang và phần cuối tiêu đề mỗi trang.",
 					"description": "Mô tả meta mặc định mà trang chưa có sẽ kế thừa.",
 					"logo": "Đường dẫn trong site, ví dụ /images/logo.svg.",

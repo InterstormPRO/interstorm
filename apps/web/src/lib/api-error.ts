@@ -563,6 +563,8 @@ export const ApiErrorCode = {
 	SitePageRouteInvalid: "SITE_PAGE_ROUTE_INVALID",
 	// The workspace already answers the route — 409.
 	SitePageExists: "SITE_PAGE_EXISTS",
+	// There is no pages entry at the given id — 404.
+	SitePageNotFound: "SITE_PAGE_NOT_FOUND",
 	// A title, description or template the new page could not carry — 400.
 	SitePageInvalid: "SITE_PAGE_INVALID",
 

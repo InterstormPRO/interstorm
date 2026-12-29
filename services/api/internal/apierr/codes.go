@@ -915,6 +915,9 @@ const (
 	// CodeSitePageExists indicates the workspace already answers the route —
 	// a new page is refused rather than overwriting an existing one.
 	CodeSitePageExists Code = "SITE_PAGE_EXISTS"
+	// CodeSitePageNotFound indicates there is no 'pages' collection entry at
+	// the given id — the chrome write refuses an orphan entry.
+	CodeSitePageNotFound Code = "SITE_PAGE_NOT_FOUND"
 	// CodeSitePageInvalid indicates a title, description or template the new
 	// page could not carry.
 	CodeSitePageInvalid Code = "SITE_PAGE_INVALID"

@@ -1933,6 +1933,31 @@ func (h *SiteHandler) CreateSitePage(w http.ResponseWriter, r *http.Request) {
 	presenter.Created(w, r, dto.SitePageFromEntity(*page))
 }
 
+// SetSitePageChrome handles PATCH /projects/:projectId/sites/:siteId/pages/
+// chrome — the header and footer toggles of one template page. The flags live
+// in the page's own 'pages' collection entry, so one route drops the chrome the
+// rest of the site keeps; the write commits when the site has a Git repository
+// linked. A page the workspace does not have answers SITE_PAGE_NOT_FOUND, and
+// an entry that is not a bare lowercase path answers SITE_PAGE_ROUTE_INVALID.
+func (h *SiteHandler) SetSitePageChrome(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SitePageChromeRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	page, err := h.svc.SetSitePageChrome(r.Context(), projectID, siteID, callerID, req.ToDomain())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SitePageFromEntity(*page))
+}
+
 // GetKitManifest handles GET /projects/:projectId/sites/:siteId/kit/manifest —
 // the kit's editable-field contract, keyed by the same path the preview marks
 // with data-paca-field. The studio reads it to label the inline editor's popover

@@ -1952,6 +1952,35 @@
 				"deleteConfirm": "파일을 삭제할까요?"
 			},
 			"chrome": {
+				"preview": {
+					"title": "미리보기",
+					"headerHidden": "모든 페이지에서 헤더가 숨겨져 있습니다.",
+					"footerHidden": "모든 페이지에서 푸터가 숨겨져 있습니다."
+				},
+				"logo": {
+					"upload": "로고 업로드",
+					"library": "라이브러리에서 선택",
+					"remove": "로고 제거",
+					"uploading": "업로드 중…",
+					"uploadFailed": "로고를 업로드하지 못했습니다.",
+					"previewAlt": "로고 미리보기"
+				},
+				"pages": {
+					"loading": "페이지를 불러오는 중…",
+					"loadFailed": "페이지를 불러오지 못했습니다.",
+					"empty": "아직 템플릿 페이지가 없습니다.",
+					"headerColumn": "헤더",
+					"footerColumn": "푸터",
+					"showHeaderFor": "{{route}}에서 헤더 표시",
+					"showFooterFor": "{{route}}에서 푸터 표시",
+					"saveFailed": "페이지를 업데이트하지 못했습니다."
+				},
+				"showHeader": "헤더 표시",
+				"showFooter": "푸터 표시",
+				"menuFromPage": "메뉴에 페이지 추가",
+				"menuPagePlaceholder": "페이지 선택",
+				"menuAddPage": "페이지 추가",
+				"menuNoPages": "아직 추가할 페이지가 없습니다.",
 				"title": "헤더와 푸터",
 				"description": "사이트의 모든 페이지가 공유하는 위·아래 부분입니다. 값은 사이트 자체의 설정 파일에 저장되므로 콘텐츠 편집기와 에이전트가 정확히 같은 것을 봅니다.",
 				"loadFailed": "사이트 설정을 읽을 수 없습니다.",
@@ -1961,6 +1990,8 @@
 				"applyKitFailed": "키트를 적용할 수 없습니다.",
 				"noEntry": "설정 파일이 아직 없습니다 — 저장하면 생성됩니다.",
 				"section": {
+					"pages": "페이지",
+					"pagesHint": "개별 페이지에서 헤더나 푸터를 끌 수 있습니다. 변경 사항은 즉시 적용됩니다.",
 					"head": "메타 정보",
 					"headHint": "이름, 설명, 공유된 링크에 표시되는 이미지.",
 					"header": "헤더",
@@ -1969,6 +2000,9 @@
 					"footerHint": "연락처, 소셜 링크, 하단의 법적 문구."
 				},
 				"field": {
+					"ctaTarget": "버튼 대상",
+					"ctaTargetLink": "페이지 링크",
+					"ctaTargetForm": "리드 폼",
 					"name": "사이트 이름",
 					"description": "설명",
 					"logo": "로고",
@@ -1985,6 +2019,7 @@
 					"legal": "법적 문구"
 				},
 				"hint": {
+					"ctaTarget": "버튼이 방문자를 보내는 곳입니다.",
 					"name": "헤더의 브랜드와 모든 페이지 제목의 끝부분.",
 					"description": "자체 설명이 없는 페이지가 물려받는 기본 설명.",
 					"logo": "사이트 내부 경로, 예: /images/logo.svg.",

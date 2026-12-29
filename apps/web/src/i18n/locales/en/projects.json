@@ -1952,6 +1952,35 @@
 				"deleteConfirm": "Delete the file?"
 			},
 			"chrome": {
+				"preview": {
+					"title": "Preview",
+					"headerHidden": "Header hidden on every page.",
+					"footerHidden": "Footer hidden on every page."
+				},
+				"logo": {
+					"upload": "Upload logo",
+					"library": "Choose from library",
+					"remove": "Remove logo",
+					"uploading": "Uploading…",
+					"uploadFailed": "The logo could not be uploaded.",
+					"previewAlt": "Logo preview"
+				},
+				"pages": {
+					"loading": "Loading pages…",
+					"loadFailed": "Could not load the pages.",
+					"empty": "No template pages yet.",
+					"headerColumn": "Header",
+					"footerColumn": "Footer",
+					"showHeaderFor": "Show the header on {{route}}",
+					"showFooterFor": "Show the footer on {{route}}",
+					"saveFailed": "The page could not be updated."
+				},
+				"showHeader": "Show the header",
+				"showFooter": "Show the footer",
+				"menuFromPage": "Add a page to the menu",
+				"menuPagePlaceholder": "Pick a page",
+				"menuAddPage": "Add page",
+				"menuNoPages": "No pages to add yet.",
 				"title": "Header and footer",
 				"description": "The bar and the footer every page of the site carries. The values live in the site's own settings file, so the content editor and the agent read exactly the same thing.",
 				"loadFailed": "Could not read the site's settings.",
@@ -1961,6 +1990,8 @@
 				"applyKitFailed": "The kit could not be applied.",
 				"noEntry": "The settings file does not exist yet — saving creates it.",
 				"section": {
+					"pages": "Pages",
+					"pagesHint": "Turn the header or the footer off on individual pages. Changes apply immediately.",
 					"head": "Head",
 					"headHint": "The name, the description and the picture a shared link shows.",
 					"header": "Header",
@@ -1969,6 +2000,9 @@
 					"footerHint": "Contacts, social links and the legal line at the bottom."
 				},
 				"field": {
+					"ctaTarget": "Button target",
+					"ctaTargetLink": "A page link",
+					"ctaTargetForm": "A lead form",
 					"name": "Site name",
 					"description": "Description",
 					"logo": "Logo",
@@ -1985,6 +2019,7 @@
 					"legal": "Legal line"
 				},
 				"hint": {
+					"ctaTarget": "Where the button sends the visitor.",
 					"name": "The brand in the header and the ending of every page title.",
 					"description": "The default meta description a page without one inherits.",
 					"logo": "A path inside the site, e.g. /images/logo.svg.",

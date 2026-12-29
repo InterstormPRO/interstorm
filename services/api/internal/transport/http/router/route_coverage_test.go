@@ -339,6 +339,7 @@ var iamResourceRoutes = mergeRoutes(roleRoutes, map[string]string{
 	"DELETE /api/v1/projects/{projectId}/sites/{siteId}/forms/{formId}":                                                                       resSite,
 	"GET /api/v1/projects/{projectId}/sites/{siteId}/pages":                                                                                   resSite,
 	"POST /api/v1/projects/{projectId}/sites/{siteId}/pages":                                                                                  resSite,
+	"PATCH /api/v1/projects/{projectId}/sites/{siteId}/pages/chrome":                                                                          resSite,
 })
 
 // entityRouteResource returns the resource a route on one task, document,

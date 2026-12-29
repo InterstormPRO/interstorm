@@ -945,6 +945,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeSitePageRouteInvalid
 	case errors.Is(err, sitedom.ErrSitePageExists):
 		return http.StatusConflict, apierr.CodeSitePageExists
+	case errors.Is(err, sitedom.ErrSitePageMissing):
+		return http.StatusNotFound, apierr.CodeSitePageNotFound
 	case errors.Is(err, sitedom.ErrSitePageInvalid):
 		return http.StatusBadRequest, apierr.CodeSitePageInvalid
 	// --- Automation errors -----------------------------------------------------

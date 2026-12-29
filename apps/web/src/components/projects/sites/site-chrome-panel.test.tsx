@@ -16,6 +16,8 @@ import {
 	contentCollectionsQueryOptions,
 	contentEntryQueryOptions,
 	type Site,
+	type SitePage,
+	sitePagesQueryOptions,
 	siteQueryOptions,
 } from "@/lib/site-api";
 
@@ -26,12 +28,19 @@ const h = vi.hoisted(() => ({
 	get: vi.fn(),
 	post: vi.fn(),
 	put: vi.fn(),
+	patch: vi.fn(),
 	del: vi.fn(),
 }));
 
 vi.mock("@/lib/api-client", () => ({
 	apiClient: {
-		instance: { get: h.get, post: h.post, put: h.put, delete: h.del },
+		instance: {
+			get: h.get,
+			post: h.post,
+			put: h.put,
+			patch: h.patch,
+			delete: h.del,
+		},
 	},
 }));
 
@@ -93,7 +102,14 @@ function collection(withSite: boolean): ContentCollection[] {
 		? [
 				{
 					name: "site",
-					schema: { type: "object" },
+					schema: {
+						type: "object",
+						properties: {
+							name: { type: "string" },
+							hideHeader: { type: "boolean" },
+							hideFooter: { type: "boolean" },
+						},
+					},
 					entry_paths: ["src/content/site/site.json"],
 				},
 				{ name: "pages", schema: { type: "object" }, entry_paths: [] },
@@ -101,15 +117,59 @@ function collection(withSite: boolean): ContentCollection[] {
 		: [{ name: "posts", schema: { type: "object" }, entry_paths: [] }];
 }
 
+function page(over: Partial<SitePage>): SitePage {
+	return {
+		route: "/about",
+		file: "src/content/pages/about.json",
+		kind: "template",
+		entry: "about",
+		editable: true,
+		in_menu: true,
+		locale: "",
+		title: "About",
+		description: "",
+		updated_at: "2026-01-01T00:00:00.000Z",
+		size: 10,
+		hide_header: false,
+		hide_footer: false,
+		toggleable: true,
+		...over,
+	};
+}
+
+const PAGES: SitePage[] = [
+	page({
+		route: "/",
+		file: "src/content/pages/home.json",
+		entry: "home",
+		title: "Home",
+	}),
+	page({}),
+	// A hand-written route the studio only lists — never a switch's business.
+	page({
+		route: "/landing",
+		file: "src/pages/landing.astro",
+		kind: "custom",
+		entry: "",
+		editable: false,
+		toggleable: false,
+		title: "Landing",
+	}),
+];
+
 function renderPanel({
 	withSite = true,
 	entry = STORED,
 	canWrite = true,
+	collections,
+	pages = PAGES,
 }: {
 	withSite?: boolean;
 	/** `null` stands for "the entry cannot be read yet". */
 	entry?: Record<string, unknown> | null;
 	canWrite?: boolean;
+	collections?: ContentCollection[];
+	pages?: SitePage[];
 } = {}) {
 	const client = new QueryClient({
 		defaultOptions: {
@@ -117,12 +177,13 @@ function renderPanel({
 			mutations: { retry: false },
 		},
 	});
-	const collections = collection(withSite);
+	const dump = collections ?? collection(withSite);
 	client.setQueryData(
 		contentCollectionsQueryOptions(PROJECT, SITE_ID).queryKey,
-		collections,
+		dump,
 	);
 	client.setQueryData(siteQueryOptions(PROJECT, SITE_ID).queryKey, SITE);
+	client.setQueryData(sitePagesQueryOptions(PROJECT, SITE_ID).queryKey, pages);
 	if (entry) {
 		const stored: ContentEntry = {
 			collection: "site",
@@ -143,15 +204,28 @@ function renderPanel({
 			/>
 		</QueryClientProvider>,
 	);
-	return { client, collections };
+	return { client, collections: dump };
 }
 
+// The page list the mock "server" holds: a chrome PATCH changes it for the next
+// read, the same way the real studio's refresh sees its own write.
+const livePages: SitePage[] = [...PAGES];
+
 beforeEach(() => {
+	livePages.splice(0, livePages.length, ...PAGES);
 	h.get.mockReset();
 	h.post.mockReset();
 	h.put.mockReset();
+	h.patch.mockReset();
 	h.del.mockReset();
-	h.get.mockResolvedValue({ data: { data: { collections: [] } } });
+	h.get.mockImplementation(async (url: string) => {
+		if (url.endsWith("/content/collections")) {
+			return { data: { data: { collections: collection(true) } } };
+		}
+		if (url.endsWith("/pages")) return { data: { data: { items: livePages } } };
+		if (url.endsWith("/images")) return { data: { data: { items: [] } } };
+		return { data: { data: { collections: [] } } };
+	});
 	h.post.mockResolvedValue({
 		data: {
 			data: {
@@ -175,6 +249,29 @@ beforeEach(() => {
 			},
 		},
 	}));
+	// The chrome endpoint answers with the page as it now stands, flags and all.
+	h.patch.mockImplementation(
+		async (
+			_url: string,
+			body: { entry: string; hide_header: boolean; hide_footer: boolean },
+		) => {
+			const at = livePages.findIndex((item) => item.entry === body.entry);
+			const next =
+				at >= 0
+					? {
+							...livePages[at],
+							hide_header: body.hide_header,
+							hide_footer: body.hide_footer,
+						}
+					: {
+							...page({ entry: body.entry }),
+							hide_header: body.hide_header,
+							hide_footer: body.hide_footer,
+						};
+			if (at >= 0) livePages[at] = next;
+			return { data: { data: next } };
+		},
+	);
 	h.del.mockResolvedValue({ data: { data: {} } });
 });
 
@@ -298,5 +395,129 @@ describe("SiteChromePanel", () => {
 		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 		expect(screen.getByText(/read these settings/i)).toBeInTheDocument();
 		expect(screen.getByRole("textbox", { name: "Site name" })).toBeDisabled();
+	});
+
+	it("previews the chrome live and turns the whole header off", async () => {
+		const user = userEvent.setup();
+		renderPanel();
+		const preview = screen.getByTestId("chrome-preview");
+		expect(
+			within(preview).getByTestId("chrome-preview-header"),
+		).toHaveTextContent("Coffee roasters");
+		expect(
+			within(preview).getByTestId("chrome-preview-header"),
+		).toHaveTextContent("Beans");
+		expect(
+			within(preview).getByTestId("chrome-preview-footer"),
+		).toHaveTextContent("hi@coffee.test");
+
+		await user.click(screen.getByRole("switch", { name: "Show the header" }));
+		expect(screen.queryByTestId("chrome-preview-header")).toBeNull();
+		expect(
+			screen.getByTestId("chrome-preview-header-hidden"),
+		).toBeInTheDocument();
+		// The footer switch is untouched: one flag does not drag the other.
+		expect(screen.getByTestId("chrome-preview-footer")).toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(h.put).toHaveBeenCalled());
+		const body = h.put.mock.calls[0]?.[1] as { data: Record<string, unknown> };
+		expect(body.data.hideHeader).toBe(true);
+		expect("hideFooter" in body.data).toBe(false);
+	});
+
+	it("adds a menu item from the site's own pages", async () => {
+		const user = userEvent.setup();
+		renderPanel();
+		await user.selectOptions(
+			screen.getByRole("combobox", { name: "Add a page to the menu" }),
+			"/landing",
+		);
+		await user.click(screen.getByRole("button", { name: "Add page" }));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(h.put).toHaveBeenCalled());
+		const body = h.put.mock.calls[0]?.[1] as { data: Record<string, unknown> };
+		expect(body.data.menu).toEqual([
+			{ label: "Beans", href: "/beans" },
+			{ label: "About", href: "/about" },
+			{ label: "Landing", href: "/landing" },
+		]);
+	});
+
+	it("sends the button to a lead form when that target is chosen", async () => {
+		const user = userEvent.setup();
+		renderPanel();
+		await user.selectOptions(
+			screen.getByRole("combobox", { name: "Button target" }),
+			"form",
+		);
+		// Only the chosen target stays on screen — and only it travels.
+		expect(
+			screen.getByRole("textbox", { name: "Button form" }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("textbox", { name: "Button link" })).toBeNull();
+		await user.type(
+			screen.getByRole("textbox", { name: "Button form" }),
+			"contact",
+		);
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(h.put).toHaveBeenCalled());
+		const body = h.put.mock.calls[0]?.[1] as { data: Record<string, unknown> };
+		expect(body.data.cta).toEqual({ label: "Order", form: "contact" });
+	});
+
+	it("removes the logo and drops it from the saved entry", async () => {
+		const user = userEvent.setup();
+		renderPanel({ entry: { ...STORED, logo: "/images/logo.svg" } });
+		await user.click(screen.getByRole("button", { name: "Remove logo" }));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(h.put).toHaveBeenCalled());
+		const body = h.put.mock.calls[0]?.[1] as { data: Record<string, unknown> };
+		expect("logo" in body.data).toBe(false);
+	});
+
+	it("toggles the chrome on one page the moment the switch flips", async () => {
+		const user = userEvent.setup();
+		renderPanel();
+		const headerSwitch = screen.getByRole("switch", {
+			name: "Show the header on /",
+		});
+		expect(headerSwitch).toBeChecked();
+		await user.click(headerSwitch);
+		await waitFor(() => {
+			expect(h.patch).toHaveBeenCalledWith(
+				`/projects/${PROJECT}/sites/${SITE_ID}/pages/chrome`,
+				{ entry: "home", hide_header: true, hide_footer: false },
+			);
+		});
+		await waitFor(() => expect(headerSwitch).not.toBeChecked());
+		// Saving the form is not part of a per-page flip, and a .astro page with no
+		// entry behind it is not listed at all.
+		expect(h.put).not.toHaveBeenCalled();
+		expect(screen.queryByText("Landing")).toBeNull();
+	});
+
+	it("applies the kit before saving when the site's schema predates the switches", async () => {
+		const user = userEvent.setup();
+		renderPanel({
+			collections: [
+				{
+					name: "site",
+					schema: { type: "object", properties: { name: { type: "string" } } },
+					entry_paths: ["src/content/site/site.json"],
+				},
+			],
+		});
+		const legal = screen.getByRole("textbox", { name: "Legal line" });
+		await user.clear(legal);
+		await user.type(legal, "© Coffee Roasters LLC");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(h.put).toHaveBeenCalled());
+		expect(h.post).toHaveBeenCalledWith(
+			`/projects/${PROJECT}/sites/${SITE_ID}/kit/apply`,
+		);
+		expect(h.post.mock.invocationCallOrder[0]).toBeLessThan(
+			h.put.mock.invocationCallOrder[0],
+		);
 	});
 });

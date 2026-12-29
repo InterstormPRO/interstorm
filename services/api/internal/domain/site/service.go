@@ -258,6 +258,13 @@ type Service interface {
 	// the page to the site settings' menu when the settings exist. The entry
 	// auto-commits when the site has a Git repository linked.
 	CreateSitePage(ctx context.Context, projectID, siteID, actorID uuid.UUID, in SitePageInput) (*SitePage, error)
+	// SetSitePageChrome toggles the header and the footer on one template
+	// page: the flags are written into its 'pages' collection entry, so the
+	// page drops the chrome the rest of the site keeps. The kit is re-applied
+	// first when its schema predates the flags, because an older schema would
+	// strip them on the next content read. The entry auto-commits when the
+	// site has a Git repository linked.
+	SetSitePageChrome(ctx context.Context, projectID, siteID, actorID uuid.UUID, in SitePageChromeInput) (*SitePage, error)
 	// GetKitManifest reads the kit's editable-field contract from
 	// src/paca-kit/kit.manifest.json inside the site's environment. A workspace
 	// whose kit carries no manifest answers an empty one rather than an error —

@@ -6,7 +6,7 @@ import {
 	ListChecks,
 	RotateCcw,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -61,6 +61,12 @@ function lastWrittenPage(row: SiteImport): SiteImportPageResult | null {
 	return null;
 }
 
+/** A page's own address in the report: the route when the kit's pages import
+ * sets one, the collection entry otherwise. */
+function pageLabel(page: SiteImportPageResult): string {
+	return page.route || page.entry_path || page.source_url;
+}
+
 export function SiteImportPanel({
 	projectId,
 	siteId,
@@ -94,6 +100,10 @@ export function SiteImportPanel({
 		contentCollectionsQueryOptions(projectId, siteId),
 	);
 	const collections = collectionsQuery.data ?? [];
+	// The kit's `pages` collection means the site's pages are the kit's own
+	// template pages, not entries of a blog: content import writes them as
+	// pages JSON and there is no collection to pick.
+	const kitSite = collections.some((item) => item.name === "pages");
 
 	const importsQuery = useQuery({
 		...siteImportsQueryOptions(projectId, siteId),
@@ -105,6 +115,22 @@ export function SiteImportPanel({
 	});
 	const history = importsQuery.data ?? [];
 	const inFlight = history.find(isInFlight) ?? null;
+
+	// The pass runs off the request path, so a pass that has just settled leaves
+	// every workspace-backed read stale — pages, entries, pictures and the
+	// publish state — until they are refreshed.
+	const inFlightId = inFlight?.id ?? null;
+	const settledRef = useRef<string | null>(null);
+	useEffect(() => {
+		if (settledRef.current && settledRef.current !== inFlightId) {
+			for (const key of ["content", "images", "pages", "publish-status"]) {
+				void queryClient.invalidateQueries({
+					queryKey: [...sitesKey(projectId), siteId, key],
+				});
+			}
+		}
+		settledRef.current = inFlightId;
+	}, [inFlightId, queryClient, projectId, siteId]);
 
 	const manualPages = manualList
 		.split("\n")
@@ -144,7 +170,7 @@ export function SiteImportPanel({
 				source_url: source.trim(),
 				pages,
 				...(mode === "html" ? { mode } : {}),
-				...(collection === AUTO_COLLECTION || mode === "html"
+				...(collection === AUTO_COLLECTION || mode === "html" || kitSite
 					? {}
 					: { collection }),
 			}),
@@ -413,13 +439,31 @@ export function SiteImportPanel({
 					<Select
 						value={mode}
 						onValueChange={(v) => setMode(v === "html" ? "html" : "content")}
+						items={[
+							{
+								value: "content",
+								label: t(
+									kitSite
+										? "sites.detail.import.modePages"
+										: "sites.detail.import.modeContent",
+								),
+							},
+							{
+								value: "html",
+								label: t("sites.detail.import.modeHtml"),
+							},
+						]}
 					>
 						<SelectTrigger id="site-import-mode" className="w-full">
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
 							<SelectItem value="content">
-								{t("sites.detail.import.modeContent")}
+								{t(
+									kitSite
+										? "sites.detail.import.modePages"
+										: "sites.detail.import.modeContent",
+								)}
 							</SelectItem>
 							<SelectItem value="html">
 								{t("sites.detail.import.modeHtml")}
@@ -427,7 +471,7 @@ export function SiteImportPanel({
 						</SelectContent>
 					</Select>
 				</div>
-				{mode === "content" && (
+				{mode === "content" && !kitSite && (
 					<div className="space-y-1.5 min-w-48">
 						<Label htmlFor="site-import-collection">
 							{t("sites.detail.import.collectionLabel")}
@@ -547,7 +591,7 @@ export function SiteImportPanel({
 								{lastPage && (
 									<span className="text-xs text-muted-foreground truncate max-w-56">
 										{t("sites.detail.import.lastPage", {
-											page: lastPage.entry_path || lastPage.source_url,
+											page: pageLabel(lastPage),
 										})}
 									</span>
 								)}
@@ -602,9 +646,12 @@ export function SiteImportPanel({
 									{row.pages.map((page) => (
 										<li key={page.source_url} className="space-y-1">
 											<div className="text-xs flex flex-wrap items-center gap-2">
-												<span className="truncate">
-													{page.entry_path || page.source_url}
-												</span>
+												<span className="truncate">{pageLabel(page)}</span>
+												{page.route && page.entry_path && (
+													<span className="text-muted-foreground font-mono">
+														{page.entry_path}
+													</span>
+												)}
 												{page.html_path && (
 													<span className="text-muted-foreground font-mono">
 														{page.html_path}

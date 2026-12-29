@@ -2929,6 +2929,13 @@ if (hasHomeEntry && !fs.existsSync(indexFile)) {
   indexState = 'written';
 } else if (indexOwned) {
   indexState = 'stale';
+} else if (hasHomeEntry && input.claimIndex === true) {
+  // The import pass wrote home.json into a site whose root is still a starter's
+  // demo page: without this the collection's home entry would be shadowed by
+  // the file. Only '/' on the import pass asks for it, so an owner's home page
+  // is never displaced by a plain re-apply.
+  fs.writeFileSync(indexFile, indexAstro);
+  indexState = 'written';
 }
 
 // --- 2. the settings entry: created once, then the owner owns it ---

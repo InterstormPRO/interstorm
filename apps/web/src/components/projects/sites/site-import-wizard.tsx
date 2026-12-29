@@ -41,6 +41,7 @@ import {
 	type SiteImport,
 	type SiteImportMode,
 	type SiteImportPage,
+	type SiteImportPageResult,
 	sitesKey,
 	startSiteImport,
 } from "@/lib/site-api";
@@ -73,9 +74,15 @@ function lastWritten(row: SiteImport | undefined): string {
 	if (!row) return "";
 	for (let i = row.pages.length - 1; i >= 0; i -= 1) {
 		const page = row.pages[i];
-		if (page && !page.error) return page.entry_path || page.source_url;
+		if (page && !page.error) return pageLabel(page);
 	}
 	return "";
+}
+
+/** A page's own address in the report: the route when the kit's pages import
+ * sets one, the collection entry otherwise. */
+function pageLabel(page: SiteImportPageResult): string {
+	return page.route || page.entry_path || page.source_url;
 }
 
 export function SiteImportWizard({
@@ -125,6 +132,10 @@ export function SiteImportWizard({
 		enabled: open && step === "move",
 	});
 	const collections = collectionsQuery.data ?? [];
+	// The kit's `pages` collection means the site's pages are the kit's own
+	// template pages, not entries of a blog: content import writes them as
+	// pages JSON and there is no collection to pick.
+	const kitSite = collections.some((item) => item.name === "pages");
 
 	const manualPages = manualList
 		.split("\n")
@@ -166,7 +177,7 @@ export function SiteImportWizard({
 				source_url: source.trim(),
 				pages,
 				...(mode === "html" ? { mode } : {}),
-				...(collection === AUTO_COLLECTION || mode === "html"
+				...(collection === AUTO_COLLECTION || mode === "html" || kitSite
 					? {}
 					: { collection }),
 			}),
@@ -281,6 +292,7 @@ export function SiteImportWizard({
 	};
 
 	const failedPages = (row?.pages ?? []).filter((page) => page.error);
+	const createdPages = (row?.pages ?? []).filter((page) => !page.error);
 
 	return (
 		<Dialog open={open} onOpenChange={close}>
@@ -484,13 +496,31 @@ export function SiteImportWizard({
 										onValueChange={(value) =>
 											setMode(value === "html" ? "html" : "content")
 										}
+										items={[
+											{
+												value: "content",
+												label: t(
+													kitSite
+														? "sites.detail.import.modePages"
+														: "sites.detail.import.modeContent",
+												),
+											},
+											{
+												value: "html",
+												label: t("sites.detail.import.modeHtml"),
+											},
+										]}
 									>
 										<SelectTrigger id="wizard-mode" className="w-full">
 											<SelectValue />
 										</SelectTrigger>
 										<SelectContent>
 											<SelectItem value="content">
-												{t("sites.detail.import.modeContent")}
+												{t(
+													kitSite
+														? "sites.detail.import.modePages"
+														: "sites.detail.import.modeContent",
+												)}
 											</SelectItem>
 											<SelectItem value="html">
 												{t("sites.detail.import.modeHtml")}
@@ -498,7 +528,7 @@ export function SiteImportWizard({
 										</SelectContent>
 									</Select>
 								</div>
-								{mode === "content" && (
+								{mode === "content" && !kitSite && (
 									<div className="space-y-1.5">
 										<Label htmlFor="wizard-collection">
 											{t("sites.detail.import.collectionLabel")}
@@ -590,14 +620,42 @@ export function SiteImportWizard({
 											{row.error_message}
 										</p>
 									)}
+									{createdPages.length > 0 && (
+										<div className="space-y-0.5">
+											<p className="text-xs font-medium text-muted-foreground">
+												{t("sites.detail.import.createdTitle")}
+											</p>
+											<ul className="space-y-0.5 text-xs">
+												{createdPages.map((page) => (
+													<li
+														key={`${page.source_url}-${page.route ?? page.entry_path ?? ""}`}
+														className="flex items-center gap-2 min-w-0"
+													>
+														<CheckCircle2 className="size-3 shrink-0 text-success" />
+														<span className="font-mono shrink-0">
+															{pageLabel(page)}
+														</span>
+														{page.title && (
+															<span className="truncate text-muted-foreground">
+																{page.title}
+															</span>
+														)}
+													</li>
+												))}
+											</ul>
+										</div>
+									)}
 									{failedPages.length > 0 && (
 										<ul className="space-y-0.5 text-xs text-muted-foreground">
 											{failedPages.map((page) => (
-												<li key={page.source_url} className="truncate">
+												<li
+													key={`${page.source_url}-${page.error ?? ""}`}
+													className="truncate"
+												>
 													{t("sites.detail.import.pageFailed", {
 														error: page.error ?? "",
 													})}{" "}
-													{page.source_url}
+													{pageLabel(page)}
 												</li>
 											))}
 										</ul>

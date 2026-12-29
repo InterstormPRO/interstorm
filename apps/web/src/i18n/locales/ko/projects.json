@@ -1796,6 +1796,8 @@
 				},
 				"modeLabel": "모드",
 				"modeContent": "콘텐츠",
+				"modePages": "사이트 페이지",
+				"createdTitle": "생성된 페이지",
 				"modeHtml": "HTML",
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "HTML 모드는 스크립트와 마크업 포함 페이지를 그대로 복사합니다 — 결과가 스타터가 아니라 소스 사이트를 따릅니다.",

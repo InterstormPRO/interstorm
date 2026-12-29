@@ -45,6 +45,10 @@ type kitScriptInput struct {
 	APIOrigin       string    `json:"apiOrigin,omitempty"`
 	BootstrapConfig string    `json:"bootstrapConfig,omitempty"`
 	Forms           []kitForm `json:"forms"`
+	// ClaimIndex lets the import pass hand the site root over to the kit even
+	// when the starter's demo src/pages/index.astro is in the way: the import
+	// wrote home.json, so the kit's index is the page that route must render.
+	ClaimIndex bool `json:"claimIndex,omitempty"`
 }
 
 // kitForm is one named lead form as the component needs it: where it posts, the

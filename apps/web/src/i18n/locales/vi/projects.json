@@ -1796,6 +1796,8 @@
 				},
 				"modeLabel": "Chế độ",
 				"modeContent": "Nội dung",
+				"modePages": "Trang của trang web",
+				"createdTitle": "Trang đã tạo",
 				"modeHtml": "HTML",
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "Chế độ HTML sao chép trang nguyên trạng, kể cả script và markup — kết quả sẽ giống trang nguồn, không phải starter.",

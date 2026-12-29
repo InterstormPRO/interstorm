@@ -1796,6 +1796,8 @@
 				},
 				"modeLabel": "模式",
 				"modeContent": "内容",
+				"modePages": "网站页面",
+				"createdTitle": "已创建的页面",
 				"modeHtml": "HTML",
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "HTML 模式会原样复制页面，包括脚本和标记——结果将复制源网站，而不是使用脚手架。",

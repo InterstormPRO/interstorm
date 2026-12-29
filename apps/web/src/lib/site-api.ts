@@ -695,6 +695,9 @@ export interface SiteImportPage {
 // headless Chromium render produced the page's HTML.
 export interface SiteImportPageResult {
 	source_url: string;
+	/** The site route the page answers; set by the kit's pages import, where
+	 *  the entry is addressed by route rather than by a collection file. */
+	route?: string;
 	entry_path?: string;
 	title?: string;
 	blocks?: number;

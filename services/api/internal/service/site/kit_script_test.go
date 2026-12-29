@@ -301,6 +301,43 @@ func TestKitScriptReportsHandWrittenChrome(t *testing.T) {
 	}
 }
 
+// A kit site whose root is still the starter's demo page shadows home.json:
+// the import pass claims the index with claimIndex, and only then is the demo
+// file replaced. A plain re-apply must leave it alone.
+func TestKitScriptClaimIndexReplacesDemoHome(t *testing.T) {
+	node := nodeBin(t)
+	script := kitScriptFile(t, node)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/content.config.ts", "export const collections = {\n};\n")
+	writeKitFile(t, dir, "src/content/pages/home.json", "{\n  \"title\": \"Welcome\"\n}\n")
+	demo := readFileString(t, dir, "src/pages/index.astro")
+
+	in := kitScriptInput{SiteName: "Landing", BootstrapConfig: contentBootstrapConfig}
+	if rep := execKit(t, node, script, dir, in); rep.IndexFile != "skipped" {
+		t.Fatalf("plain apply = %+v, want the demo index skipped", rep)
+	}
+	if got := readFileString(t, dir, "src/pages/index.astro"); got != demo {
+		t.Fatalf("a plain apply displaced the demo index:\n%s", got)
+	}
+
+	in.ClaimIndex = true
+	if rep := execKit(t, node, script, dir, in); rep.IndexFile != "written" {
+		t.Fatalf("claim pass = %+v, want the index written", rep)
+	}
+	got := readFileString(t, dir, "src/pages/index.astro")
+	if !strings.Contains(got, "SitePage.astro") || !strings.Contains(got, kitMarker) {
+		t.Errorf("the index is not the kit's home:\n%s", got)
+	}
+	// The claim pass leaves the rest of the kit alone: it is still idempotent.
+	before := readKitTree(t, dir)
+	if rep := execKit(t, node, script, dir, in); rep.Files != 0 {
+		t.Fatalf("re-apply = %+v, want no files changed", rep)
+	}
+	if after := readKitTree(t, dir); len(after) != len(before) {
+		t.Fatalf("file count changed after re-apply: %d vs %d", len(after), len(before))
+	}
+}
+
 func TestKitScriptLeavesTheOwnersMenuAlone(t *testing.T) {
 	node := nodeBin(t)
 	script := kitScriptFile(t, node)

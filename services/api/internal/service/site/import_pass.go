@@ -108,6 +108,12 @@ func (s *Service) executeImport(ctx context.Context, site *sitedom.Site, imp *si
 	if err != nil {
 		return err
 	}
+	// A kit site's pages are JSON entries the studio lists and edits — not
+	// markdown in a starter collection. The kit path ignores the caller's
+	// collection choice: the destination is always the kit's 'pages'.
+	if s.isKitImportSite(ctx, site, env, dir, collections) {
+		return s.executeKitImport(ctx, site, env, dir, imp, origin, pages, policy)
+	}
 	collection, err := pickImportCollection(collections, imp.Collection)
 	if err != nil {
 		return err

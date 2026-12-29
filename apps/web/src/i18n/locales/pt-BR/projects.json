@@ -1796,6 +1796,8 @@
 				},
 				"modeLabel": "Modo",
 				"modeContent": "Conteúdo",
+				"modePages": "Páginas do site",
+				"createdTitle": "Páginas criadas",
 				"modeHtml": "HTML",
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "O modo HTML copia as páginas como estão, scripts e marcação incluídos — o resultado repetirá o site de origem, não o starter.",

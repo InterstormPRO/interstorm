@@ -1796,6 +1796,8 @@
 				},
 				"modeLabel": "Mode",
 				"modeContent": "Content",
+				"modePages": "Site pages",
+				"createdTitle": "Created pages",
 				"modeHtml": "HTML",
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "HTML mode copies pages as-is, scripts and markup included — the result will mirror the source site, not the starter.",

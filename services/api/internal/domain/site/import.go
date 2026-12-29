@@ -112,9 +112,13 @@ type SiteImportPage struct {
 // become an entry — why.
 type SiteImportPageResult struct {
 	SourceURL string `json:"source_url"`
-	// EntryPath is the collection-relative content file ("intro.md").
+	// EntryPath is the collection-relative content file ("intro.md", or the
+	// kit page "about.json" when the site runs the kit's pages collection).
 	EntryPath string `json:"entry_path,omitempty"`
-	Title     string `json:"title,omitempty"`
+	// Route is the site route the page answers ("/about", "/") — set by the
+	// kit's pages import, where the route is the entry's address.
+	Route string `json:"route,omitempty"`
+	Title string `json:"title,omitempty"`
 	// Blocks counts the content blocks the page contributed.
 	Blocks int `json:"blocks,omitempty"`
 	// Images counts the pictures downloaded into the site's image library.

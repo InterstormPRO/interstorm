@@ -1796,6 +1796,8 @@
 				},
 				"modeLabel": "モード",
 				"modeContent": "コンテンツ",
+				"modePages": "サイトのページ",
+				"createdTitle": "作成されたページ",
 				"modeHtml": "HTML",
 				"modeHtmlTag": "HTML",
 				"htmlWarning": "HTML モードはスクリプトやマークアップ込みでページをそのままコピーします — 結果はスターターではなくソースサイトに従います。",

@@ -707,7 +707,7 @@ export function mailAttachmentsQueryOptions(
 
 // ── Administrator: the OAuth applications ─────────────────────────────────────
 
-const OAUTH_BASE = "/settings/mail/oauth";
+const OAUTH_BASE = "/admin/settings/mail/oauth";
 
 export async function listMailOAuthApplications(): Promise<
 	MailOAuthApplication[]

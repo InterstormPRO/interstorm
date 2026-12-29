@@ -1696,12 +1696,70 @@ if (faces.length) {
 
 // --- 5. the head injection across src/**/*.astro and src/**/*.html ---
 const inject = faviconState === 'written' || hasColors || themes || hasFonts;
+const faviconHref = faviconState === 'written' ? '/paca-favicon' + faviconExt : '';
 const blockLines = [BEGIN];
 if (faviconState === 'written') blockLines.push('  <link rel="icon" href="/paca-favicon' + faviconExt + '" />');
 if (hasColors || themes || hasFonts) blockLines.push('  <link rel="stylesheet" href="/paca-brand.css" />');
 if (themes) blockLines.push('  <script src="/paca-theme.js" defer></script>');
 blockLines.push(END);
 const block = blockLines.join('\n');
+
+const LINK_RE = /<link\b[^>]*>/gi;
+const REL_RE = /(?:^|\s)rel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
+const HREF_RE = /(\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
+const ORIG_READ_RE = /(?:^|\s)data-paca-orig\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+const ORIG_WRITE_RE = /(\s)data-paca-orig\s*=\s*(?:"[^"]*"|'[^']*')/i;
+const ORIG_STRIP_RE = /\s+data-paca-orig\s*=\s*(?:"[^"]*"|'[^']*')/i;
+
+function pickMatch(m, first) {
+  if (!m) return null;
+  for (let i = first; i <= first + 2; i++) {
+    if (m[i] !== undefined) return m[i];
+  }
+  return null;
+}
+
+function quotedAttr(v) {
+  return v.indexOf('"') < 0 ? '"' + v + '"' : "'" + v + "'";
+}
+
+// Existing icon links in the owner's or starter's markup point at files the
+// upload never replaces — the browser would keep drawing the old icon. Rewrite
+// them to the uploaded copy while remembering the original href in
+// data-paca-orig, and put it back when the favicon is removed. Idempotent: a
+// remembered href is never overwritten by the rewrite itself.
+function rewriteIcons(text) {
+  return text.replace(LINK_RE, function (tag) {
+    const rel = pickMatch(tag.match(REL_RE), 1);
+    if (!rel || rel.toLowerCase().indexOf('icon') < 0) return tag;
+    const orig = pickMatch(tag.match(ORIG_READ_RE), 1);
+    const currentHref = pickMatch(tag.match(HREF_RE), 2);
+    if (faviconHref) {
+      const original = orig !== null ? orig : currentHref;
+      if (original === null) return tag;
+      let next = tag;
+      if (currentHref !== null) {
+        next = next.replace(HREF_RE, function (_, ws) { return ws + 'href=' + quotedAttr(faviconHref); });
+      } else {
+        next = next.replace(/\s*\/?>$/, function (end) { return ' href=' + quotedAttr(faviconHref) + end; });
+      }
+      if (orig !== null) {
+        next = next.replace(ORIG_WRITE_RE, function (_, ws) { return ws + 'data-paca-orig=' + quotedAttr(original); });
+      } else {
+        next = next.replace(/\s*\/?>$/, function (end) { return ' data-paca-orig=' + quotedAttr(original) + end; });
+      }
+      return next;
+    }
+    if (orig === null) return tag;
+    let next = tag;
+    if (currentHref !== null) {
+      next = next.replace(HREF_RE, function (_, ws) { return ws + 'href=' + quotedAttr(orig); });
+    } else {
+      next = next.replace(/\s*\/?>$/, function (end) { return ' href=' + quotedAttr(orig) + end; });
+    }
+    return next.replace(ORIG_STRIP_RE, '');
+  });
+}
 
 function walkFiles(root, out) {
   if (!fs.existsSync(root)) return out;
@@ -1724,32 +1782,41 @@ for (const file of walkFiles(path.join(dir, 'src'), [])) {
   const text = fs.readFileSync(file, 'utf8');
   const b = text.indexOf(BEGIN);
   const e = text.indexOf(END);
-  const close = text.lastIndexOf('</head>');
+  let next;
   if (b >= 0 && e > b) {
-    // Replace the block the product owns, markers included.
+    // Replace the block the product owns, markers included — and rewrite the
+    // owner's own icon links around it (the block is regenerated whole).
     const eol = text.indexOf('\n', e);
     const cut = eol < 0 ? e + END.length : eol;
+    const before = rewriteIcons(text.slice(0, b));
+    const after = rewriteIcons(text.slice(cut));
+    next = inject ? before + block + after : before + after;
+  } else {
+    const rewritten = rewriteIcons(text);
     if (!inject) {
-      fs.writeFileSync(file, text.slice(0, b) + text.slice(cut));
-      patched++;
+      if (rewritten !== text) {
+        fs.writeFileSync(file, rewritten);
+        patched++;
+      }
       continue;
     }
-    const next = text.slice(0, b) + block + text.slice(cut);
-    if (next !== text) {
-      fs.writeFileSync(file, next);
-      patched++;
+    const close = rewritten.lastIndexOf('</head>');
+    if (close < 0) {
+      // A page without a head is a page the product cannot dress — counted,
+      // never guessed at.
+      if (rewritten !== text) {
+        fs.writeFileSync(file, rewritten);
+        patched++;
+      }
+      skipped++;
+      continue;
     }
-    continue;
+    next = rewritten.slice(0, close) + '  ' + block + '\n' + rewritten.slice(close);
   }
-  if (!inject) continue;
-  if (close < 0) {
-    // A page without a head is a page the product cannot dress — counted,
-    // never guessed at.
-    skipped++;
-    continue;
+  if (next !== text) {
+    fs.writeFileSync(file, next);
+    patched++;
   }
-  fs.writeFileSync(file, text.slice(0, close) + '  ' + block + '\n' + text.slice(close));
-  patched++;
 }
 
 console.log(JSON.stringify({ ok: true, css: cssState, theme: themeState, favicon: faviconState, fonts: fontState, patched, skipped }));
@@ -2139,7 +2206,12 @@ const headAstro = [
   '',
   "const brandCss = existsSync(PUBLIC + '/paca-brand.css') ? '/paca-brand.css' : '';",
   "const themeJs = existsSync(PUBLIC + '/paca-theme.js') ? '/paca-theme.js' : '';",
-  "const iconHref = publicFile('paca-favicon');",
+  "// The uploaded icon wins; a starter that ships its own public/favicon.*",
+  "// keeps it until one is uploaded, instead of rendering no icon at all.",
+  "const iconHref = publicFile('paca-favicon') || publicFile('favicon.');",
+  "const iconDot = iconHref.lastIndexOf('.');",
+  "const iconExt = iconDot >= 0 ? iconHref.slice(iconDot).toLowerCase() : '';",
+  "const iconType = iconExt === '.png' ? 'image/png' : iconExt === '.svg' ? 'image/svg+xml' : iconExt === '.ico' ? 'image/x-icon' : iconExt === '.webp' ? 'image/webp' : '';",
   '',
   "const { title = '', description = '', ogImage = '', siteName = '', canonical = '' } = Astro.props;",
   "const full = title ? (siteName && title !== siteName ? title + ' — ' + siteName : title) : siteName;",
@@ -2155,7 +2227,7 @@ const headAstro = [
   '{ogImage && <meta property="og:image" content={ogImage} />}',
   '<meta name="twitter:card" content="summary_large_image" />',
   '{ogImage && <meta name="twitter:image" content={ogImage} />}',
-  '{iconHref && <link rel="icon" href={iconHref} />}',
+  '{iconHref && (iconType ? <link rel="icon" href={iconHref} type={iconType} /> : <link rel="icon" href={iconHref} />)}',
   '{brandCss && <link rel="stylesheet" href={brandCss} />}',
   '{themeJs && <script src={themeJs} defer></script>}',
   '',

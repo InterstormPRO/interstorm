@@ -134,23 +134,30 @@ func (s *Service) SetSiteBranding(ctx context.Context, projectID, siteID uuid.UU
 		return nil, err
 	}
 	res := &sitedom.SiteBrandingResult{Site: site}
+	res.Applied, res.Reason, res.Detail = s.brandingOutcome(ctx, projectID, siteID, site)
+	s.record(ctx, site, events.TopicSiteUpdated)
+	return res, nil
+}
+
+// brandingOutcome reports whether a just-saved identity write reached the
+// workspace in the same call — the shared three-half story every identity
+// endpoint tells: the row always carries the change, while Applied names
+// whether the workspace followed and Reason why not (ReasonBrandingWorkspace
+// with Detail when the pass failed).
+func (s *Service) brandingOutcome(ctx context.Context, projectID, siteID uuid.UUID, site *sitedom.Site) (applied bool, reason, detail string) {
 	switch {
 	case site.Status != sitedom.StatusReady:
 		// Nothing to write yet — the provisioner applies the same pass to the
 		// workspace it is about to scaffold.
-		res.Reason = sitedom.ReasonBrandingNotReady
+		return false, sitedom.ReasonBrandingNotReady, ""
 	case s.contentEnv == nil || site.EnvironmentID == nil:
-		res.Reason = sitedom.ReasonBrandingNoWorkspace
+		return false, sitedom.ReasonBrandingNoWorkspace, ""
 	default:
 		if applyErr := s.applySiteBranding(ctx, projectID, siteID, site); applyErr != nil {
-			res.Reason = sitedom.ReasonBrandingWorkspace
-			res.Detail = capLanguageDetail(applyErr.Error())
-		} else {
-			res.Applied = true
+			return false, sitedom.ReasonBrandingWorkspace, capLanguageDetail(applyErr.Error())
 		}
+		return true, "", ""
 	}
-	s.record(ctx, site, events.TopicSiteUpdated)
-	return res, nil
 }
 
 // applySiteBranding writes the branding set into the site's workspace: the
@@ -446,10 +453,11 @@ func (s *Service) ProposeSiteBranding(ctx context.Context, projectID, siteID uui
 // SetSiteFavicon stores one favicon: the bytes are validated against the
 // whitelist and the size cap, written to object storage under the site's own
 // prefix, and the row points at them. The workspace copy follows in the same
-// posture as the languages panel — best effort: the canonical bytes are stored
-// either way, and the next branding save or the provisioner retries the
-// workspace write.
-func (s *Service) SetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.SetSiteFaviconInput) (*sitedom.Site, error) {
+// posture as the branding save: the canonical bytes are stored either way,
+// and the result says whether the pass reached the workspace and why not — a
+// failed or deferred pass is never an error, and the next branding save or the
+// provisioner retries it.
+func (s *Service) SetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.SetSiteFaviconInput) (*sitedom.SiteFaviconResult, error) {
 	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
 	if err != nil {
 		return nil, err
@@ -496,16 +504,15 @@ func (s *Service) SetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUI
 		_ = s.files.DeleteObject(ctx, s.objectBucket, *oldKey)
 	}
 	s.record(ctx, site, events.TopicSiteUpdated)
-	if site.Status == sitedom.StatusReady && s.contentEnv != nil && site.EnvironmentID != nil {
-		_ = s.applySiteBranding(ctx, projectID, siteID, site)
-	}
-	return site, nil
+	res := &sitedom.SiteFaviconResult{Site: site}
+	res.Applied, res.Reason, res.Detail = s.brandingOutcome(ctx, projectID, siteID, site)
+	return res, nil
 }
 
 // SetSiteFaviconFromURL downloads a favicon from an absolute http(s) URL
 // through the import's SSRF-safe client and stores it like any upload — the
 // "take it from the source site" path of the branding panel.
-func (s *Service) SetSiteFaviconFromURL(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*sitedom.Site, error) {
+func (s *Service) SetSiteFaviconFromURL(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*sitedom.SiteFaviconResult, error) {
 	if _, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID); err != nil {
 		return nil, err
 	}
@@ -578,15 +585,16 @@ func faviconFromResponse(u *url.URL, contentType string) (string, string) {
 }
 
 // ClearSiteFavicon removes the favicon from the row and object storage. The
-// workspace copy follows the same best-effort posture — brand.mjs drops the
-// file and its head link on the next apply.
-func (s *Service) ClearSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) error {
+// workspace copy follows the same posture — brand.mjs drops the file and its
+// head link on the next apply — and the result says whether that pass happened
+// in this call.
+func (s *Service) ClearSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteFaviconResult, error) {
 	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if site.FaviconKey == nil || *site.FaviconKey == "" {
-		return sitedom.ErrSiteFaviconNotFound
+		return nil, sitedom.ErrSiteFaviconNotFound
 	}
 	oldKey := *site.FaviconKey
 	site.FaviconKey = nil
@@ -594,16 +602,15 @@ func (s *Service) ClearSiteFavicon(ctx context.Context, projectID, siteID uuid.U
 	site.FaviconMime = ""
 	site.UpdatedAt = s.now()
 	if err := s.repo.UpdateSite(ctx, site); err != nil {
-		return err
+		return nil, err
 	}
 	if s.files != nil && s.objectBucket != "" {
 		_ = s.files.DeleteObject(ctx, s.objectBucket, oldKey)
 	}
 	s.record(ctx, site, events.TopicSiteUpdated)
-	if site.Status == sitedom.StatusReady && s.contentEnv != nil && site.EnvironmentID != nil {
-		_ = s.applySiteBranding(ctx, projectID, siteID, site)
-	}
-	return nil
+	res := &sitedom.SiteFaviconResult{Site: site}
+	res.Applied, res.Reason, res.Detail = s.brandingOutcome(ctx, projectID, siteID, site)
+	return res, nil
 }
 
 // GetSiteFavicon returns the stored favicon's bytes with their MIME type — the

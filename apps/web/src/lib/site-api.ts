@@ -1334,6 +1334,17 @@ export interface SiteBrandingResult {
 	detail: string;
 }
 
+// Mirrors dto.SiteFaviconResponse (favicon upload, from-url and clear): the
+// row and object storage always carry the change; `applied` says whether the
+// workspace copy followed in the same call and `reason` why not — the same
+// tokens branding uses.
+export interface SiteFaviconResult {
+	site: Site;
+	applied: boolean;
+	reason: SiteLanguagesReason | "";
+	detail: string;
+}
+
 // The probe's suggestion (dto.BrandingProposalResponse — colors flat beside
 // favicon_urls/source_url): nothing is persisted until the panel's Save puts
 // the set through updateSiteBranding.
@@ -1396,11 +1407,10 @@ export async function uploadSiteFavicon(
 	projectId: string,
 	siteId: string,
 	payload: { name: string; content_base64: string; content_type?: string },
-): Promise<Site> {
-	const { data } = await apiClient.instance.post<SuccessEnvelope<Site>>(
-		`/projects/${projectId}/sites/${siteId}/favicon`,
-		payload,
-	);
+): Promise<SiteFaviconResult> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<SiteFaviconResult>
+	>(`/projects/${projectId}/sites/${siteId}/favicon`, payload);
 	return data.data;
 }
 
@@ -1410,23 +1420,23 @@ export async function setSiteFaviconFromURL(
 	projectId: string,
 	siteId: string,
 	url: string,
-): Promise<Site> {
-	const { data } = await apiClient.instance.post<SuccessEnvelope<Site>>(
-		`/projects/${projectId}/sites/${siteId}/favicon/from-url`,
-		{ url },
-	);
+): Promise<SiteFaviconResult> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<SiteFaviconResult>
+	>(`/projects/${projectId}/sites/${siteId}/favicon/from-url`, { url });
 	return data.data;
 }
 
-// clearSiteFavicon removes the row's favicon; the workspace copy follows on
-// the next branding apply.
+// clearSiteFavicon removes the row's favicon; the answer reports whether the
+// workspace copy followed in the same call.
 export async function clearSiteFavicon(
 	projectId: string,
 	siteId: string,
-): Promise<void> {
-	await apiClient.instance.delete(
-		`/projects/${projectId}/sites/${siteId}/favicon`,
-	);
+): Promise<SiteFaviconResult> {
+	const { data } = await apiClient.instance.delete<
+		SuccessEnvelope<SiteFaviconResult>
+	>(`/projects/${projectId}/sites/${siteId}/favicon`);
+	return data.data;
 }
 
 // siteFaviconContentUrl is the favicon's raw-bytes route — the cookie-

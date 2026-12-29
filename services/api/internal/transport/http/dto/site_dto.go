@@ -1024,6 +1024,30 @@ func SiteBrandingFromResult(res *sitedom.SiteBrandingResult) SiteBrandingRespons
 	}
 }
 
+// SiteFaviconResponse is the favicon write's answer (upload, from-url, clear)
+// — the same shape SiteBrandingResponse uses: the site as it now is, plus
+// whether the workspace copy followed in the same call. applied false is never
+// an error — the row and object storage always carry the change, and reason
+// says whether the site is still provisioning ('not-ready'), has no workspace
+// ('no-workspace'), or the workspace refused the write ('workspace-failed',
+// with detail).
+type SiteFaviconResponse struct {
+	Site    SiteResponse `json:"site"`
+	Applied bool         `json:"applied"`
+	Reason  string       `json:"reason"`
+	Detail  string       `json:"detail"`
+}
+
+// SiteFaviconFromResult maps a SiteFaviconResult to its response view.
+func SiteFaviconFromResult(res *sitedom.SiteFaviconResult) SiteFaviconResponse {
+	return SiteFaviconResponse{
+		Site:    SiteFromEntity(res.Site),
+		Applied: res.Applied,
+		Reason:  res.Reason,
+		Detail:  res.Detail,
+	}
+}
+
 // SiteKitResponse is POST .../kit/apply's answer: the site as it is, whether the
 // kit reached its workspace, and the script's own report — how many component
 // files were written, how many forms landed in forms.json, and what happened to

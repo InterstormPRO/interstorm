@@ -294,13 +294,17 @@ func TestSetSiteFaviconStoresAndApplies(t *testing.T) {
 	})
 	svc, _, store, site := brandingSite(t, envs)
 
-	got, err := svc.SetSiteFavicon(context.Background(), site.ProjectID, site.ID, sitedom.SetSiteFaviconInput{
+	res, err := svc.SetSiteFavicon(context.Background(), site.ProjectID, site.ID, sitedom.SetSiteFaviconInput{
 		Name:       "icon.svg",
 		ContentB64: base64.StdEncoding.EncodeToString([]byte("<svg></svg>")),
 	})
 	if err != nil {
 		t.Fatalf("SetSiteFavicon: %v", err)
 	}
+	if !res.Applied || res.Reason != "" || res.Detail != "" {
+		t.Errorf("result = %+v, want applied with no reason", res)
+	}
+	got := res.Site
 	if got.FaviconKey == nil || !strings.HasPrefix(*got.FaviconKey, "sites/"+site.ID.String()+"/favicon/") {
 		t.Fatalf("favicon key = %v, want the site's own prefix", got.FaviconKey)
 	}
@@ -359,8 +363,50 @@ func TestSetSiteFaviconReplacesAndDropsTheOldObject(t *testing.T) {
 	if _, ok := store.objs[oldKey]; ok {
 		t.Error("the replaced favicon's object survived")
 	}
-	if _, ok := store.objs[*second.FaviconKey]; !ok {
+	if _, ok := store.objs[*second.Site.FaviconKey]; !ok {
 		t.Error("the new favicon's object is missing")
+	}
+}
+
+func TestSetSiteFaviconWorkspaceFailureKeepsTheRow(t *testing.T) {
+	envs := brandingEnvs(func(string) (string, int, error) {
+		return "boom: brand pass failed", 1, nil
+	})
+	svc, _, store, site := brandingSite(t, envs)
+
+	res, err := svc.SetSiteFavicon(context.Background(), site.ProjectID, site.ID, sitedom.SetSiteFaviconInput{
+		Name: "icon.png", ContentB64: base64.StdEncoding.EncodeToString([]byte(pngBytes)),
+	})
+	if err != nil {
+		t.Fatalf("SetSiteFavicon: %v", err)
+	}
+	if res.Applied || res.Reason != sitedom.ReasonBrandingWorkspace {
+		t.Fatalf("result = %+v, want workspace-failed", res)
+	}
+	if !strings.Contains(res.Detail, "boom") {
+		t.Errorf("detail = %q, want the script's own failure", res.Detail)
+	}
+	if res.Site.FaviconKey == nil || len(store.objs) != 1 {
+		t.Error("the row and object store must keep the uploaded favicon")
+	}
+}
+
+func TestSetSiteFaviconDefersToProvisioning(t *testing.T) {
+	envs := brandingEnvs(func(string) (string, int, error) { return `{}`, 0, nil })
+	svc, _, _, site := brandingSite(t, envs)
+	site.Status = sitedom.StatusCreating
+
+	res, err := svc.SetSiteFavicon(context.Background(), site.ProjectID, site.ID, sitedom.SetSiteFaviconInput{
+		Name: "icon.png", ContentB64: base64.StdEncoding.EncodeToString([]byte(pngBytes)),
+	})
+	if err != nil {
+		t.Fatalf("SetSiteFavicon: %v", err)
+	}
+	if res.Applied || res.Reason != sitedom.ReasonBrandingNotReady {
+		t.Fatalf("result = %+v, want not-ready", res)
+	}
+	if len(envs.snapshot()) != 0 {
+		t.Error("a provisioning site must not be touched in the workspace")
 	}
 }
 
@@ -421,8 +467,12 @@ func TestSiteFaviconRoundtrip(t *testing.T) {
 	if string(content.Bytes) != pngBytes || content.MIME != "image/png" {
 		t.Errorf("content = %q / %q, want the stored bytes and png", content.Bytes, content.MIME)
 	}
-	if err := svc.ClearSiteFavicon(context.Background(), site.ProjectID, site.ID); err != nil {
+	cleared, err := svc.ClearSiteFavicon(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
 		t.Fatalf("ClearSiteFavicon: %v", err)
+	}
+	if !cleared.Applied || cleared.Reason != "" {
+		t.Errorf("clear result = %+v, want applied with no reason", cleared)
 	}
 	if site.FaviconKey != nil || site.FaviconName != "" || site.FaviconMime != "" {
 		t.Errorf("row = %v / %q / %q, want cleared", site.FaviconKey, site.FaviconName, site.FaviconMime)
@@ -433,7 +483,7 @@ func TestSiteFaviconRoundtrip(t *testing.T) {
 	if _, err := svc.GetSiteFavicon(context.Background(), site.ProjectID, site.ID); !errors.Is(err, sitedom.ErrSiteFaviconNotFound) {
 		t.Errorf("get after clear err = %v, want ErrSiteFaviconNotFound", err)
 	}
-	if err := svc.ClearSiteFavicon(context.Background(), site.ProjectID, site.ID); !errors.Is(err, sitedom.ErrSiteFaviconNotFound) {
+	if _, err := svc.ClearSiteFavicon(context.Background(), site.ProjectID, site.ID); !errors.Is(err, sitedom.ErrSiteFaviconNotFound) {
 		t.Errorf("clear without a favicon err = %v, want ErrSiteFaviconNotFound", err)
 	}
 }
@@ -453,10 +503,11 @@ func TestSetSiteFaviconFromURL(t *testing.T) {
 	svc, _, store, site := brandingSite(t, envs)
 	svc = svc.WithImportHTTP(&fakeImportHTTP{status: 200, body: pngBytes})
 
-	got, err := svc.SetSiteFaviconFromURL(context.Background(), site.ProjectID, site.ID, srv.URL+"/favicon.png")
+	res, err := svc.SetSiteFaviconFromURL(context.Background(), site.ProjectID, site.ID, srv.URL+"/favicon.png")
 	if err != nil {
 		t.Fatalf("SetSiteFaviconFromURL: %v", err)
 	}
+	got := res.Site
 	if got.FaviconName != "favicon.png" || got.FaviconMime != "image/png" {
 		t.Errorf("row = %q / %q, want favicon.png / image/png", got.FaviconName, got.FaviconMime)
 	}

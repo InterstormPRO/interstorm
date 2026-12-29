@@ -79,6 +79,18 @@ type SiteBrandingResult struct {
 	Detail  string
 }
 
+// SiteFaviconResult is the favicon write's answer — the same three-half story
+// the branding save tells: the row and object storage always carry the change,
+// while Applied reports whether the workspace copy followed in the same call,
+// with Reason naming why not and Detail carrying the failure when a workspace
+// pass failed ('workspace-failed').
+type SiteFaviconResult struct {
+	Site    *Site
+	Applied bool
+	Reason  string
+	Detail  string
+}
+
 // BrandingProposal is what the site's environment proposes from a URL (the
 // render.mjs probe): colors found on the page plus the favicon candidates, so
 // the panel can show swatches before the user applies them. Nothing is

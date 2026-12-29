@@ -374,7 +374,7 @@ func (h *SiteHandler) UploadSiteFavicon(w http.ResponseWriter, r *http.Request) 
 		presenter.Error(w, r, err)
 		return
 	}
-	site, err := h.svc.SetSiteFavicon(r.Context(), projectID, siteID, sitedom.SetSiteFaviconInput{
+	res, err := h.svc.SetSiteFavicon(r.Context(), projectID, siteID, sitedom.SetSiteFaviconInput{
 		Name:        req.Name,
 		ContentB64:  req.ContentB64,
 		ContentLen:  int64(len(req.ContentB64) * 3 / 4),
@@ -384,7 +384,7 @@ func (h *SiteHandler) UploadSiteFavicon(w http.ResponseWriter, r *http.Request) 
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, dto.SiteFromEntity(site))
+	presenter.OK(w, r, dto.SiteFaviconFromResult(res))
 }
 
 // SetSiteFaviconFromURL handles POST .../sites/:siteId/favicon/from-url —
@@ -404,27 +404,30 @@ func (h *SiteHandler) SetSiteFaviconFromURL(w http.ResponseWriter, r *http.Reque
 		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "url is required"))
 		return
 	}
-	site, err := h.svc.SetSiteFaviconFromURL(r.Context(), projectID, siteID, req.URL)
+	res, err := h.svc.SetSiteFaviconFromURL(r.Context(), projectID, siteID, req.URL)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, dto.SiteFromEntity(site))
+	presenter.OK(w, r, dto.SiteFaviconFromResult(res))
 }
 
 // ClearSiteFavicon handles DELETE .../sites/:siteId/favicon — removes the
-// icon from the row, the object storage and the workspace.
+// icon from the row, the object storage and the workspace. The answer carries
+// the updated site and whether the workspace pass followed in the same call,
+// the same shape the branding save and the favicon upload use.
 func (h *SiteHandler) ClearSiteFavicon(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	if err := h.svc.ClearSiteFavicon(r.Context(), projectID, siteID); err != nil {
+	res, err := h.svc.ClearSiteFavicon(r.Context(), projectID, siteID)
+	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, map[string]any{"deleted": true})
+	presenter.OK(w, r, dto.SiteFaviconFromResult(res))
 }
 
 // GetSiteFavicon handles GET .../sites/:siteId/favicon — the stored icon's

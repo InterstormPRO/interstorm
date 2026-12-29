@@ -42,6 +42,7 @@ import {
 	type SiteBranding,
 	type SiteBrandingProposal,
 	type SiteBrandingResult,
+	type SiteFaviconResult,
 	type SiteFonts,
 	type StdFontStack,
 	searchGoogleFonts,
@@ -182,6 +183,11 @@ export function SiteBrandingPanel({
 	);
 	const [themes, setThemes] = useState(storedThemes);
 	const [result, setResult] = useState<SiteBrandingResult | null>(null);
+	// The favicon's own workspace outcome — the upload/from-url/clear answer
+	// says whether the workspace copy followed, like the branding save does.
+	const [faviconResult, setFaviconResult] = useState<SiteFaviconResult | null>(
+		null,
+	);
 
 	// The favicon "take by link" input and the shared error line of the
 	// favicon/suggest/font actions (they are independent writes, one message).
@@ -239,6 +245,7 @@ export function SiteBrandingPanel({
 		});
 		setThemes(storedThemes);
 		setResult(null);
+		setFaviconResult(null);
 	}, [storedBranding, storedThemes]);
 
 	const setColor = (key: ColorField, value: string) => {
@@ -389,18 +396,20 @@ export function SiteBrandingPanel({
 				throw new Error("too-large");
 			}
 			const base64 = await fileToBase64(file);
-			await uploadSiteFavicon(projectId, siteId, {
+			return uploadSiteFavicon(projectId, siteId, {
 				name: file.name,
 				content_base64: base64,
 				content_type: file.type || undefined,
 			});
 		},
-		onSuccess: () => {
+		onSuccess: (res) => {
+			setFaviconResult(res);
 			setActionError(null);
 			invalidateSite();
 			if (faviconInputRef.current) faviconInputRef.current.value = "";
 		},
 		onError: (error) => {
+			setFaviconResult(null);
 			setActionError(
 				error instanceof Error && error.message === "too-large"
 					? t("sites.detail.branding.errorFaviconTooLarge")
@@ -412,28 +421,48 @@ export function SiteBrandingPanel({
 	const faviconUrlMutation = useMutation({
 		meta: { silent: true },
 		mutationFn: (url: string) => setSiteFaviconFromURL(projectId, siteId, url),
-		onSuccess: () => {
+		onSuccess: (res) => {
+			setFaviconResult(res);
 			setActionError(null);
 			setFaviconUrl("");
 			invalidateSite();
 		},
-		onError: (error) => setActionError(faviconErrorFor(error)),
+		onError: (error) => {
+			setFaviconResult(null);
+			setActionError(faviconErrorFor(error));
+		},
 	});
 
 	const clearFaviconMutation = useMutation({
 		meta: { silent: true },
 		mutationFn: () => clearSiteFavicon(projectId, siteId),
-		onSuccess: () => {
+		onSuccess: (res) => {
+			setFaviconResult(res);
 			setActionError(null);
 			invalidateSite();
 		},
-		onError: (error) => setActionError(faviconErrorFor(error)),
+		onError: (error) => {
+			setFaviconResult(null);
+			setActionError(faviconErrorFor(error));
+		},
 	});
 
 	const faviconBusy =
 		uploadFaviconMutation.isPending ||
 		faviconUrlMutation.isPending ||
 		clearFaviconMutation.isPending;
+
+	// The favicon write answers whether the workspace copy followed; when it
+	// did not, the row still holds the icon and the warning says why the site
+	// files show the old one (or none yet).
+	const faviconWarning =
+		faviconResult && !faviconResult.applied
+			? faviconResult.reason === "not-ready"
+				? t("sites.detail.branding.faviconReasonNotReady")
+				: faviconResult.reason === "no-workspace"
+					? t("sites.detail.branding.faviconReasonNoWorkspace")
+					: t("sites.detail.branding.faviconReasonWorkspace")
+			: null;
 
 	// ── Fonts (package upload, open-catalog import, removal, three slots) ───
 
@@ -596,7 +625,7 @@ export function SiteBrandingPanel({
 				<div className="flex flex-wrap items-center gap-3">
 					{site.favicon_url ? (
 						<img
-							src={site.favicon_url}
+							src={`${site.favicon_url}?v=${encodeURIComponent(site.updated_at)}`}
 							alt=""
 							className="size-9 rounded-md border border-border/50 bg-white object-contain p-0.5"
 						/>
@@ -688,6 +717,12 @@ export function SiteBrandingPanel({
 				)}
 				{actionError && (
 					<p className="text-xs text-destructive">{actionError}</p>
+				)}
+				{faviconWarning && (
+					<p className="text-xs text-amber-600">
+						{faviconWarning}
+						{faviconResult?.detail ? ` — ${faviconResult.detail}` : ""}
+					</p>
 				)}
 			</div>
 

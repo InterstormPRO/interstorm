@@ -80,14 +80,15 @@ type Service interface {
 	ProposeSiteBranding(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*BrandingProposal, error)
 	// SetSiteFavicon stores the favicon's canonical bytes in object storage
 	// and applies them into the workspace (row first, then the workspace
-	// copy + head injection when the site is ready, best effort).
-	SetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID, in SetSiteFaviconInput) (*Site, error)
+	// copy + head injection when the site is ready); the result says whether
+	// that pass happened and why not.
+	SetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID, in SetSiteFaviconInput) (*SiteFaviconResult, error)
 	// SetSiteFaviconFromURL downloads a favicon from an absolute http(s)
 	// URL and stores it the same way an upload does.
-	SetSiteFaviconFromURL(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*Site, error)
+	SetSiteFaviconFromURL(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*SiteFaviconResult, error)
 	// ClearSiteFavicon removes the favicon from the row, the object storage
-	// and the workspace.
-	ClearSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) error
+	// and the workspace; the result says whether the workspace pass happened.
+	ClearSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) (*SiteFaviconResult, error)
 	// GetSiteFavicon returns the stored favicon's bytes with their MIME
 	// type — the panel's preview and the published page's icon source.
 	GetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) (*SiteFaviconContent, error)

@@ -26,9 +26,9 @@ type fakeSiteBrandingSvc struct {
 	sitedom.Service
 	setBranding    func(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.SetSiteBrandingInput) (*sitedom.SiteBrandingResult, error)
 	propose        func(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*sitedom.BrandingProposal, error)
-	setFavicon     func(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.SetSiteFaviconInput) (*sitedom.Site, error)
-	faviconFromURL func(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*sitedom.Site, error)
-	clearFavicon   func(ctx context.Context, projectID, siteID uuid.UUID) error
+	setFavicon     func(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.SetSiteFaviconInput) (*sitedom.SiteFaviconResult, error)
+	faviconFromURL func(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*sitedom.SiteFaviconResult, error)
+	clearFavicon   func(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteFaviconResult, error)
 	getFavicon     func(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteFaviconContent, error)
 	create         func(ctx context.Context, projectID uuid.UUID, in sitedom.CreateSiteInput) (*sitedom.Site, error)
 
@@ -57,7 +57,7 @@ func (f *fakeSiteBrandingSvc) ProposeSiteBranding(ctx context.Context, projectID
 	return nil, sitedom.ErrSiteNotReady
 }
 
-func (f *fakeSiteBrandingSvc) SetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.SetSiteFaviconInput) (*sitedom.Site, error) {
+func (f *fakeSiteBrandingSvc) SetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.SetSiteFaviconInput) (*sitedom.SiteFaviconResult, error) {
 	f.calls++
 	f.lastFaviconIn = in
 	if f.setFavicon != nil {
@@ -66,7 +66,7 @@ func (f *fakeSiteBrandingSvc) SetSiteFavicon(ctx context.Context, projectID, sit
 	return nil, sitedom.ErrSiteNotFound
 }
 
-func (f *fakeSiteBrandingSvc) SetSiteFaviconFromURL(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*sitedom.Site, error) {
+func (f *fakeSiteBrandingSvc) SetSiteFaviconFromURL(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) (*sitedom.SiteFaviconResult, error) {
 	f.calls++
 	f.lastProposeURL = rawURL
 	if f.faviconFromURL != nil {
@@ -75,12 +75,12 @@ func (f *fakeSiteBrandingSvc) SetSiteFaviconFromURL(ctx context.Context, project
 	return nil, sitedom.ErrSiteNotFound
 }
 
-func (f *fakeSiteBrandingSvc) ClearSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) error {
+func (f *fakeSiteBrandingSvc) ClearSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteFaviconResult, error) {
 	f.calls++
 	if f.clearFavicon != nil {
 		return f.clearFavicon(ctx, projectID, siteID)
 	}
-	return sitedom.ErrSiteFaviconNotFound
+	return nil, sitedom.ErrSiteFaviconNotFound
 }
 
 func (f *fakeSiteBrandingSvc) GetSiteFavicon(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteFaviconContent, error) {
@@ -280,8 +280,8 @@ func TestProposeSiteBranding_NotReady(t *testing.T) {
 func TestUploadSiteFavicon_Success(t *testing.T) {
 	projectID, siteID := uuid.New(), uuid.New()
 	svc := &fakeSiteBrandingSvc{
-		setFavicon: func(_ context.Context, _, sid uuid.UUID, _ sitedom.SetSiteFaviconInput) (*sitedom.Site, error) {
-			return brandingSite(sid, projectID), nil
+		setFavicon: func(_ context.Context, _, sid uuid.UUID, _ sitedom.SetSiteFaviconInput) (*sitedom.SiteFaviconResult, error) {
+			return &sitedom.SiteFaviconResult{Site: brandingSite(sid, projectID), Applied: true}, nil
 		},
 	}
 	r := newSiteBrandingRouter(svc)
@@ -302,6 +302,15 @@ func TestUploadSiteFavicon_Success(t *testing.T) {
 	if svc.lastFaviconIn.ContentLen != 3 {
 		t.Fatalf("content length = %d, want 3", svc.lastFaviconIn.ContentLen)
 	}
+	var env struct {
+		Data dto.SiteFaviconResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode envelope: %v", err)
+	}
+	if !env.Data.Applied || env.Data.Reason != "" || env.Data.Site.ID != siteID {
+		t.Fatalf("payload state wrong: %+v", env.Data)
+	}
 }
 
 func TestUploadSiteFavicon_Errors(t *testing.T) {
@@ -315,7 +324,7 @@ func TestUploadSiteFavicon_Errors(t *testing.T) {
 		{sitedom.ErrSiteStorageUnavailable, http.StatusServiceUnavailable, "SITE_STORAGE_UNAVAILABLE"},
 	}
 	for _, c := range cases {
-		svc := &fakeSiteBrandingSvc{setFavicon: func(context.Context, uuid.UUID, uuid.UUID, sitedom.SetSiteFaviconInput) (*sitedom.Site, error) {
+		svc := &fakeSiteBrandingSvc{setFavicon: func(context.Context, uuid.UUID, uuid.UUID, sitedom.SetSiteFaviconInput) (*sitedom.SiteFaviconResult, error) {
 			return nil, c.err
 		}}
 		r := newSiteBrandingRouter(svc)
@@ -335,8 +344,8 @@ func TestUploadSiteFavicon_Errors(t *testing.T) {
 func TestSetSiteFaviconFromURL_Success(t *testing.T) {
 	projectID, siteID := uuid.New(), uuid.New()
 	svc := &fakeSiteBrandingSvc{
-		faviconFromURL: func(_ context.Context, _, sid uuid.UUID, _ string) (*sitedom.Site, error) {
-			return brandingSite(sid, projectID), nil
+		faviconFromURL: func(_ context.Context, _, sid uuid.UUID, _ string) (*sitedom.SiteFaviconResult, error) {
+			return &sitedom.SiteFaviconResult{Site: brandingSite(sid, projectID), Applied: true}, nil
 		},
 	}
 	r := newSiteBrandingRouter(svc)
@@ -349,14 +358,23 @@ func TestSetSiteFaviconFromURL_Success(t *testing.T) {
 	if svc.lastProposeURL != "https://old.example/favicon.ico" {
 		t.Fatalf("url not forwarded: %q", svc.lastProposeURL)
 	}
+	var env struct {
+		Data dto.SiteFaviconResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode envelope: %v", err)
+	}
+	if !env.Data.Applied || env.Data.Site.ID != siteID {
+		t.Fatalf("payload state wrong: %+v", env.Data)
+	}
 }
 
 func TestClearSiteFavicon_Success(t *testing.T) {
 	projectID, siteID := uuid.New(), uuid.New()
 	cleared := false
-	svc := &fakeSiteBrandingSvc{clearFavicon: func(_ context.Context, _, _ uuid.UUID) error {
+	svc := &fakeSiteBrandingSvc{clearFavicon: func(_ context.Context, _, sid uuid.UUID) (*sitedom.SiteFaviconResult, error) {
 		cleared = true
-		return nil
+		return &sitedom.SiteFaviconResult{Site: brandingSite(sid, projectID), Applied: true}, nil
 	}}
 	r := newSiteBrandingRouter(svc)
 
@@ -368,13 +386,38 @@ func TestClearSiteFavicon_Success(t *testing.T) {
 		t.Fatal("the service was not asked to clear the favicon")
 	}
 	var env struct {
-		Data map[string]any `json:"data"`
+		Data dto.SiteFaviconResponse `json:"data"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
 		t.Fatalf("decode envelope: %v", err)
 	}
-	if env.Data["deleted"] != true {
-		t.Fatalf("payload = %+v", env.Data)
+	if !env.Data.Applied || env.Data.Site.ID != siteID {
+		t.Fatalf("payload state wrong: %+v", env.Data)
+	}
+}
+
+func TestClearSiteFavicon_NotReadyStillReportsTheRow(t *testing.T) {
+	projectID, siteID := uuid.New(), uuid.New()
+	svc := &fakeSiteBrandingSvc{clearFavicon: func(_ context.Context, _, sid uuid.UUID) (*sitedom.SiteFaviconResult, error) {
+		return &sitedom.SiteFaviconResult{
+			Site:   brandingSite(sid, projectID),
+			Reason: sitedom.ReasonBrandingNotReady,
+		}, nil
+	}}
+	r := newSiteBrandingRouter(svc)
+
+	w := do(t, r, http.MethodDelete, fmt.Sprintf("/projects/%s/sites/%s/favicon", projectID, siteID), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var env struct {
+		Data dto.SiteFaviconResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode envelope: %v", err)
+	}
+	if env.Data.Applied || env.Data.Reason != sitedom.ReasonBrandingNotReady {
+		t.Fatalf("payload state wrong: %+v", env.Data)
 	}
 }
 

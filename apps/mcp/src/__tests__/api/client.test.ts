@@ -109,6 +109,30 @@ describe("InterstormAPIClient – request headers", () => {
 			(options.headers as Record<string, string>)["X-Agent-ID"],
 		).toBeUndefined();
 	});
+
+	it("sends X-Interstorm-Conversation-Id when conversationId is configured", async () => {
+		vi.stubGlobal("fetch", mockFetchOk([]));
+		const client = makeClient({ conversationId: "conv-42" });
+		await client.listProjects();
+		const [, options] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(
+			(options.headers as Record<string, string>)[
+				"X-Interstorm-Conversation-Id"
+			],
+		).toBe("conv-42");
+	});
+
+	it("omits X-Interstorm-Conversation-Id when conversationId is not configured", async () => {
+		vi.stubGlobal("fetch", mockFetchOk([]));
+		const client = makeClient();
+		await client.listProjects();
+		const [, options] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(
+			(options.headers as Record<string, string>)[
+				"X-Interstorm-Conversation-Id"
+			],
+		).toBeUndefined();
+	});
 });
 
 // ---------------------------------------------------------------------------

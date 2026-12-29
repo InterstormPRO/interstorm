@@ -32,6 +32,7 @@ import type {
 	UpdateTaskInput,
 } from "../types/index.js";
 import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
+import { jsonApiHeaders } from "./headers.js";
 import {
 	LIST_PAGE_SIZE,
 	type Page,
@@ -65,15 +66,7 @@ export class InterstormAPIClient {
 		body?: any,
 	): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-		};
-		// Lets core attribute what the agent posts to this conversation; core
-		// ignores it unless the calling agent owns the conversation.
-		if (this.config.conversationId) {
-			headers["X-Interstorm-Conversation-Id"] = this.config.conversationId;
-		}
+		const headers = jsonApiHeaders(this.config);
 
 		const options: RequestInit = {
 			method,

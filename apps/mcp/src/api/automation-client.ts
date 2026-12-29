@@ -15,6 +15,7 @@ import type {
 	UpdateAutomationNodeInput,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { jsonApiHeaders } from "./headers.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 
 /**
@@ -33,10 +34,7 @@ export class InterstormAPIAutomationClient {
 		body?: any,
 	): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-		};
+		const headers = jsonApiHeaders(this.config);
 
 		const options: RequestInit = {
 			method,

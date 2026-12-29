@@ -667,6 +667,7 @@ func New(deps Deps) http.Handler {
 			// paths like /projects/workspace-stats, shadowing the static route.
 			r.Group(func(r chi.Router) {
 				r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+				r.Use(httpmw.RequireConversationActor(deps.Conversations))
 				r.Use(httpmw.RequireFreshPassword())
 				r.Get("/projects", deps.Project.ListProjects)
 				r.Get("/projects/workspace-stats", deps.Project.GetWorkspaceStats)
@@ -683,6 +684,7 @@ func New(deps Deps) http.Handler {
 			if deps.Annotation != nil {
 				r.Group(func(r chi.Router) {
 					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireConversationActor(deps.Conversations))
 					r.Get("/port-forwards/resolve", deps.Annotation.ResolvePortForward)
 				})
 			}
@@ -885,6 +887,7 @@ func New(deps Deps) http.Handler {
 			// Single-project routes.
 			r.Route("/projects/{projectId}", func(r chi.Router) {
 				r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+				r.Use(httpmw.RequireConversationActor(deps.Conversations))
 				r.Use(httpmw.RequireFreshPassword())
 				r.Use(httpmw.ChangeHead(deps.ChangeHeads))
 

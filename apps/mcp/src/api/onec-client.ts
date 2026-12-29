@@ -1,5 +1,6 @@
 import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { jsonApiHeaders } from "./headers.js";
 
 /** One 1C publication the agent may read, as the API lists it. */
 export interface OnecConnection {
@@ -60,10 +61,7 @@ export class InterstormAPIOnecClient {
 
 	private async request(method: string, path: string): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-		};
+		const headers = jsonApiHeaders(this.config);
 
 		const response = await fetch(url, { method, headers });
 

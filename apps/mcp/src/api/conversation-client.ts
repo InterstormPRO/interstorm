@@ -8,6 +8,7 @@ import type {
 	SuccessEnvelope,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { apiHeaders, jsonApiHeaders } from "./headers.js";
 
 /**
  * Read-only API client for another conversation's transcript. Backs the
@@ -51,10 +52,7 @@ export class InterstormAPIConversationClient {
 		body?: unknown,
 	): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-		};
+		const headers = jsonApiHeaders(this.config);
 
 		const response = await fetch(url, {
 			method,
@@ -159,7 +157,7 @@ export class InterstormAPIConversationClient {
 		// No Content-Type header: fetch sets the multipart boundary itself.
 		const response = await fetch(url, {
 			method: "POST",
-			headers: { "X-API-Key": this.config.apiKey },
+			headers: apiHeaders(this.config),
 			body: form,
 		});
 

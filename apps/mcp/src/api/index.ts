@@ -4,6 +4,7 @@ export * from "./client.js";
 export * from "./conversation-client.js";
 export * from "./doc-client.js";
 export * from "./extended-client.js";
+export * from "./headers.js";
 export * from "./mail-client.js";
 export * from "./meeting-client.js";
 export * from "./memory-client.js";

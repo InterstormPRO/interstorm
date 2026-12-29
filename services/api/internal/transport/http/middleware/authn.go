@@ -294,10 +294,12 @@ func ClaimsFrom(r *http.Request) *domainauth.Claims {
 // Intended for use in tests that need to inject synthetic claims.
 func ClaimsContextKey() any { return claimsContextKey{} }
 
-// ActorIDFromContext extracts the authenticated account's UUID from a Go
-// context.Context. Returns (uuid.Nil, false) when no actor is set.
+// ActorIDFromContext extracts the acting account's UUID from a Go
+// context.Context: the user a project-less conversation belongs to when the
+// request is bound to one (see EnforceConversationActor), otherwise the
+// authenticated account. Returns (uuid.Nil, false) when no actor is set.
 func ActorIDFromContext(ctx context.Context) (uuid.UUID, bool) {
-	p, ok := PrincipalFromContext(ctx)
+	p, ok := EffectivePrincipalFromContext(ctx)
 	if !ok {
 		return uuid.Nil, false
 	}

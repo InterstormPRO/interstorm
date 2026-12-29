@@ -1,5 +1,6 @@
 import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { jsonApiHeaders } from "./headers.js";
 
 /**
  * How many results a search returns when the caller does not say, and the two
@@ -109,10 +110,7 @@ export class InterstormAPIWebClient {
 		body?: unknown,
 	): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-		};
+		const headers = jsonApiHeaders(this.config);
 
 		const response = await fetch(url, {
 			method,

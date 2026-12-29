@@ -11,6 +11,7 @@ import type {
 	UpdateFolderInput,
 } from "../types/index.js";
 import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
+import { jsonApiHeaders } from "./headers.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 
 /** An error answer from the Interstorm PRO API, with its status, code and details. */
@@ -127,10 +128,7 @@ export class InterstormAPIDocClient {
 		body?: any,
 	): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-		};
+		const headers = jsonApiHeaders(this.config);
 
 		const options: RequestInit = {
 			method,
@@ -180,11 +178,7 @@ export class InterstormAPIDocClient {
 		body?: unknown,
 		extraHeaders: Record<string, string> = {},
 	): Promise<{ status: number; headers: Headers | undefined; data: any }> {
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-			...extraHeaders,
-		};
+		const headers = jsonApiHeaders(this.config, extraHeaders);
 		const response = await fetch(`${this.config.baseURL}${path}`, {
 			method,
 			headers,

@@ -14,6 +14,7 @@ import type {
 	View,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { apiHeaders, jsonApiHeaders } from "./headers.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 
 /**
@@ -32,10 +33,7 @@ export class InterstormAPIViewsClient {
 		body?: any,
 	): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-		};
+		const headers = jsonApiHeaders(this.config);
 
 		const options: RequestInit = {
 			method,
@@ -339,9 +337,7 @@ export class InterstormAPIViewsClient {
 		attachmentId: string,
 	): Promise<{ buffer: ArrayBuffer; contentType?: string }> {
 		const url = `${this.config.baseURL}/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}/content`;
-		const headers: Record<string, string> = {
-			"X-API-Key": this.config.apiKey,
-		};
+		const headers = apiHeaders(this.config);
 
 		const response = await fetch(url, { headers });
 		if (!response.ok) {

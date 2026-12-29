@@ -67,11 +67,13 @@ func RequireAnyActions(a *iam.Authorizer, groups ...[]ActionCheck) func(http.Han
 	}
 }
 
-// IAMPrincipalFrom turns the request's authenticated Principal into an IAM
-// principal: the caller is exactly the account it authenticated as (a user, an
-// agent or a service account), never anything inferred from another source.
+// IAMPrincipalFrom turns the request's acting Principal into an IAM principal:
+// the authenticated caller (a user, an agent or a service account), or the
+// human user behind an agent's project-less conversation when the request is
+// bound to one (see EnforceConversationActor). Never anything inferred from
+// another source.
 func IAMPrincipalFrom(r *http.Request) (iam.Principal, error) {
-	p, ok := PrincipalFrom(r)
+	p, ok := EffectivePrincipalFrom(r)
 	if !ok {
 		return iam.Principal{}, apierr.New(apierr.CodeUnauthenticated, "unauthenticated")
 	}

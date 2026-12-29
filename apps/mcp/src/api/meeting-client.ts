@@ -6,6 +6,7 @@ import type {
 	SuccessEnvelope,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { jsonApiHeaders } from "./headers.js";
 import { LIST_PAGE_SIZE, type Page, toPage } from "./paginate.js";
 
 /**
@@ -44,10 +45,7 @@ export class InterstormAPIMeetingClient {
 		const url = `${this.config.baseURL}${path}`;
 		const options: RequestInit = {
 			method,
-			headers: {
-				"Content-Type": "application/json",
-				"X-API-Key": this.config.apiKey,
-			},
+			headers: jsonApiHeaders(this.config),
 		};
 		if (body !== undefined) {
 			options.body = JSON.stringify(body);

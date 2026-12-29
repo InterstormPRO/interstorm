@@ -1007,6 +1007,7 @@ func New(cfg *config.Config) (*App, error) {
 
 	pluginHandler := handler.NewPluginHandler(pluginService, pluginRuntime, projectRepo).
 		WithRouteAuth(tokenManager, apiKeyService, authorizer).
+		WithConversationLookup(agentRepo).
 		WithMarketplace(marketplaceClient, pluginInstaller, pluginMigrationRunner)
 
 	agentHandler := handler.NewAgentHandler(triggerGate.WrapService(agentService), cfg.AIAgentURL, cfg.AIAgentInternalKey, cfg.Server.PublicURL).

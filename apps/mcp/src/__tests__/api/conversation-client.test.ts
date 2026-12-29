@@ -62,6 +62,34 @@ describe("InterstormAPIConversationClient", () => {
 		expect(fetchMock.mock.calls[0][1].headers["X-Agent-ID"]).toBeUndefined();
 	});
 
+	it("sends X-Interstorm-Conversation-Id when conversationId is configured", async () => {
+		const client = new InterstormAPIConversationClient({
+			...CONFIG,
+			conversationId: "conv-42",
+		});
+		await client.getConversation("c1");
+		expect(
+			fetchMock.mock.calls[0][1].headers["X-Interstorm-Conversation-Id"],
+		).toBe("conv-42");
+	});
+
+	it("sends conversation header on multipart uploads without overriding Content-Type", async () => {
+		const client = new InterstormAPIConversationClient({
+			...CONFIG,
+			conversationId: "conv-42",
+		});
+		fetchMock.mockResolvedValue(
+			rawOk({ id: "att-1", file: { file_name: "a.txt", file_size: 1 } }),
+		);
+		await client.attachConversationFile("c1", {
+			fileName: "a.txt",
+			data: new Uint8Array([65]),
+		});
+		const headers = fetchMock.mock.calls[0][1].headers;
+		expect(headers["X-Interstorm-Conversation-Id"]).toBe("conv-42");
+		expect(headers["Content-Type"]).toBeUndefined();
+	});
+
 	it("throws on non-OK response", async () => {
 		fetchMock.mockResolvedValue(errorResponse(503, "Service Unavailable"));
 		const client = new InterstormAPIConversationClient(CONFIG);

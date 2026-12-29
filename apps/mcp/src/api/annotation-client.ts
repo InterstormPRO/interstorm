@@ -5,6 +5,7 @@ import type {
 	SuccessEnvelope,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { jsonApiHeaders } from "./headers.js";
 
 /**
  * Read-only API client for page annotations ("comments" pinned to elements
@@ -25,10 +26,7 @@ export class InterstormAPIAnnotationClient {
 
 	private async request(method: string, path: string): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-		};
+		const headers = jsonApiHeaders(this.config);
 
 		const response = await fetch(url, { method, headers });
 

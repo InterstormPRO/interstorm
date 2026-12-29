@@ -1,5 +1,6 @@
 import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { apiHeaders, jsonApiHeaders } from "./headers.js";
 
 /**
  * One fact an agent chose to remember across conversations, as the API returns
@@ -76,10 +77,7 @@ export class InterstormAPIMemoryClient {
 		body?: unknown,
 	): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-		};
+		const headers = jsonApiHeaders(this.config);
 
 		const response = await fetch(url, {
 			method,
@@ -178,7 +176,7 @@ export class InterstormAPIMemoryClient {
 
 		const response = await fetch(url, {
 			method: "POST",
-			headers: { "X-API-Key": this.config.apiKey },
+			headers: apiHeaders(this.config),
 			body: form,
 		});
 		return this.unwrap<AgentMemory>(response);
@@ -195,7 +193,7 @@ export class InterstormAPIMemoryClient {
 		memoryFileId: string,
 	): Promise<{ buffer: ArrayBuffer; contentType?: string }> {
 		const response = await fetch(this.memoryFileUrl(memoryFileId), {
-			headers: { "X-API-Key": this.config.apiKey },
+			headers: apiHeaders(this.config),
 		});
 		if (!response.ok) {
 			const errorText = await response.text().catch(() => "");

@@ -32,6 +32,7 @@ type PluginHandler struct {
 	tokenManager    *jwttoken.Manager
 	apiKeyAuth      middleware.APIKeyAuthenticator
 	authorizer      *iam.Authorizer
+	conversations   middleware.ConversationLookup
 	marketplace     *pluginrt.MarketplaceClient
 	installer       *pluginrt.Installer
 	migrationRunner *pluginrt.MigrationRunner
@@ -52,6 +53,13 @@ func (h *PluginHandler) WithRouteAuth(
 	h.tokenManager = tm
 	h.apiKeyAuth = apiKeyAuth
 	h.authorizer = authorizer
+	return h
+}
+
+// WithConversationLookup wires the lookup that binds an agent's plugin request
+// to the human user behind its project-less conversation.
+func (h *PluginHandler) WithConversationLookup(lookup middleware.ConversationLookup) *PluginHandler {
+	h.conversations = lookup
 	return h
 }
 
@@ -648,7 +656,7 @@ func (h *PluginHandler) ProxyRequest(w http.ResponseWriter, r *http.Request) {
 	// The kind of the authenticated account, so the runtime's permission_check
 	// judges the caller as the same principal the router's gates do.
 	accountKind := ""
-	principal, authenticated := middleware.PrincipalFrom(r)
+	principal, authenticated := middleware.EffectivePrincipalFrom(r)
 	if authenticated {
 		accountKind = string(principal.Kind)
 	}
@@ -845,6 +853,10 @@ func (h *PluginHandler) applyPluginRouteMiddlewares(w http.ResponseWriter, r *ht
 			if !ok {
 				return r, false
 			}
+			r, ok = middleware.EnforceConversationActor(w, r, h.conversations)
+			if !ok {
+				return r, false
+			}
 		case "optionalauthn":
 			if h.tokenManager == nil {
 				presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "plugin route auth middleware is not configured"))
@@ -852,6 +864,10 @@ func (h *PluginHandler) applyPluginRouteMiddlewares(w http.ResponseWriter, r *ht
 			}
 			var ok bool
 			r, ok = middleware.EnforceOptionalAuthn(w, r, h.tokenManager, h.apiKeyAuth)
+			if !ok {
+				return r, false
+			}
+			r, ok = middleware.EnforceConversationActor(w, r, h.conversations)
 			if !ok {
 				return r, false
 			}

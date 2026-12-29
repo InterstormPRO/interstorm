@@ -1,5 +1,6 @@
 import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { jsonApiHeaders } from "./headers.js";
 
 /** One database connection the agent may query, as the API lists it. */
 export interface SQLConnection {
@@ -60,10 +61,7 @@ export class InterstormAPISQLClient {
 		body?: unknown,
 	): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
-		};
+		const headers = jsonApiHeaders(this.config);
 
 		const response = await fetch(url, {
 			method,

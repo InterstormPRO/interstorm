@@ -1,5 +1,6 @@
 import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { jsonApiHeaders } from "./headers.js";
 import type { Page } from "./paginate.js";
 
 /**
@@ -129,11 +130,7 @@ export class InterstormAPIMailClient {
 		const url = `${this.config.baseURL}${path}`;
 		const options: RequestInit = {
 			method,
-			headers: {
-				"Content-Type": "application/json",
-				"X-API-Key": this.config.apiKey,
-				...headers,
-			},
+			headers: jsonApiHeaders(this.config, headers),
 		};
 		if (body !== undefined) {
 			options.body = JSON.stringify(body);

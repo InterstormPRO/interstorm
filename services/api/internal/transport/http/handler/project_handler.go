@@ -392,10 +392,12 @@ func (h *ProjectHandler) CreateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The caller is the creator, whatever kind of account it is: an agent that
-	// creates a project does so with its own permissions and owns the result.
+	// The acting caller is the creator, whatever kind of account it is: an
+	// agent that creates a project does so with its own permissions and owns
+	// the result, unless it acts in a project-less conversation for a user —
+	// then the user is the creator.
 	var createdBy *uuid.UUID
-	if p, ok := middleware.PrincipalFrom(r); ok {
+	if p, ok := middleware.EffectivePrincipalFrom(r); ok {
 		createdBy = &p.AccountID
 	}
 

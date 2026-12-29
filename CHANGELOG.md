@@ -23,6 +23,86 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [1.2.3] — 2026-12-29
+
+### Added
+
+**The studio preview shows and edits a page's own source.** The preview could
+draw a page but not let its owner look at the file behind it. A Code view beside
+the preview reads the active page's workspace file — `src/pages/*.astro` for a
+custom page, `src/content/pages/*.json` for a kit template — through the new
+`GET/PUT /projects/{projectId}/sites/{siteId}/pages/source` route, edits it in
+place and saves the whole draft back with an auto-committed workspace write,
+republishing the frame. Reading sits on `sites:read` and writing on
+`sites:write`, so a visitor without write permission sees the source read-only
+with no Save action. Empty source, markup over 256 KiB and an entry that is not
+a JSON object are refused in the browser before the request leaves it, with
+the same caps the API enforces and its `SITE_PAGE_SOURCE_*` error codes: a
+missing file, an unsafe path or unsupported extension, an over-cap body, and
+the kit's own generated markup, which is not editable through this view.
+
+**A page can be created from an existing source file.** The create dialog
+accepts a local `.astro`, `.html`, `.md` or `.mdx` file instead of a kit
+template: the file is previewed before submit, capped at 256 KiB, and sent as
+`source` + `source_ext`, which writes the markup as a custom page under
+`src/pages` (an omitted extension means `.astro`). The template picker hides
+while a source is attached, and removing the file brings it back.
+
+**The header and footer have a visual editor, page by page too.** The chrome
+tab is now laid out as the page reads, with a live header and footer preview: a
+logo (upload into the site library, pick from it, or remove), the menu as an
+ordered list with page suggestions and add, remove, reorder, the header call to
+action with either a link or a named lead form as its target (only the chosen
+target travels), footer contacts, socials and the legal line, and the global
+show/hide switches that remove the flag rather than store it. Below it a Pages
+section toggles header and footer on each template page through the new
+`PATCH /projects/{projectId}/sites/{siteId}/pages/chrome` route, which writes
+`hideHeader`/`hideFooter` into the page's `pages` entry and auto-commits; a
+workspace whose kit schema predates the flags gets the kit re-applied first so
+the write is not silently stripped. The pages inventory now carries
+`hide_header`, `hide_footer` and `toggleable`.
+
+**Content import writes kit pages on a kit site.** A site running the kit lists
+its pages as the `pages` collection, not as a blog, so content import used to
+write markdown into a collection the studio never listed. It now writes the
+kit's pages JSON: the route picks the entry path (`home.json` for `/`,
+`blog/intro.json` for `/blog/intro`), the extracted blocks become the kit's
+hero and sections, pictures land in the page's own image folder, a route an
+owner file already serves is skipped with the reason in the report, and the
+starter's demo index is replaced when the import writes the site root. The
+import panel and wizard drop the collection picker on such a site, label a page
+by its route alongside its entry path, and refresh the workspace-backed reads
+when a pass settles.
+
+### Fixed
+
+- **Font archives upload to the site.** The branding panel compared every chosen
+  file — the `.zip` archive included — against the 4 MiB single-face ceiling, so
+  a font package never left the browser, and the refusal was printed up in the
+  favicon block where nobody saw it. The archive is now bounded by the 32 MiB
+  package budget the service enforces, single faces keep the 4 MiB bar, and font
+  errors render right under the upload controls. The gateway capped every
+  non-storage request at 10 MB while the API accepts ~43 MiB of base64 font
+  payload, so packages past ~7.4 MiB got a 413 before reaching the API; all
+  three Caddyfiles now give the fonts endpoint a 64 MB ceiling, and the API
+  answers a body over its own cap as `SITE_FONT_TOO_LARGE` and malformed JSON as
+  `BAD_REQUEST`, which the panel maps to the package-too-large message.
+- **The favicon preview and its workspace apply agree.** The branding panel
+  previews the favicon with the row `updated_at` as a cache-bust, and every
+  favicon write (upload, from-url, clear) answers with the workspace outcome
+  `applied`/`reason`/`detail` like the branding save, warning the user when the
+  site files did not follow. The kit brand script rewrites existing icon links
+  in starter and owner files to the uploaded `paca-favicon` with the original
+  kept in `data-paca-orig` and restores them when the favicon is removed;
+  `SiteHead` falls back to a starter `public/favicon` and emits the type from
+  the extension.
+- **Mail OAuth settings load again.** The API registers the mail OAuth
+  application routes inside the `/admin` group, at
+  `/api/v1/admin/settings/mail/oauth`. The settings screen called
+  `/api/v1/settings/mail/oauth` and showed a load error on the resulting 404.
+  The client now asks the admin path, with a regression test for the list, save
+  and delete URLs.
+
 ## [1.2.2] — 2026-12-27
 
 ### Added

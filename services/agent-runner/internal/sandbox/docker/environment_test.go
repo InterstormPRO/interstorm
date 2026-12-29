@@ -296,3 +296,41 @@ func TestInterstormInfraEnvKeys_IncludeConversationScopedKeys(t *testing.T) {
 		}
 	}
 }
+
+// TestEnvironmentProviderAction covers the whole re-bake/refuse policy without
+// a Docker daemon, because the difference between the two non-noop outcomes is
+// whether a live conversation loses its container underneath itself.
+//
+// The conflict rows are the regression: environments are project-scoped, so
+// before this policy a second agent attaching to a project environment baked
+// for another provider silently ran its turn on the first agent's
+// provider/model/key and reported that vendor's auth error (live incident
+// 2026-12-29: web-maker, a correctly configured Interstorm agent, attaching to
+// the environment an agent with llm_provider=google had baked).
+func TestEnvironmentProviderAction(t *testing.T) {
+	cases := []struct {
+		name          string
+		existing      string
+		wanted        string
+		hasActiveTurn bool
+		want          providerReconcileAction
+	}{
+		{"same provider is a no-op", "openai", "openai", false, providerActionNoop},
+		{"same provider even while busy", "openai", "openai", true, providerActionNoop},
+		{"missing provider backfills", "", "openai", false, providerActionRecreate},
+		{"conflicting provider while idle re-bakes", "google", "openai", false, providerActionRecreate},
+		{"conflicting provider while busy refuses", "google", "openai", true, providerActionBusyConflict},
+		// A container that has never had a provider must be backfilled even
+		// with a turn live in it: that turn could not have worked anyway,
+		// since goose serve refuses every session/new without GOOSE_PROVIDER.
+		{"missing provider backfills even while busy", "", "openai", true, providerActionRecreate},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := environmentProviderAction(c.existing, c.wanted, c.hasActiveTurn); got != c.want {
+				t.Errorf("environmentProviderAction(%q, %q, %v) = %d, want %d",
+					c.existing, c.wanted, c.hasActiveTurn, got, c.want)
+			}
+		})
+	}
+}

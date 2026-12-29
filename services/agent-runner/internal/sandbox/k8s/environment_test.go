@@ -575,17 +575,16 @@ func TestEnsureEnvironmentEnv_BackfillsMissingProvider(t *testing.T) {
 	}
 }
 
-// TestEnsureEnvironmentEnv_NoopWhenProviderAlreadyPresent verifies the
-// "fixed for the environment's whole life" semantic: once GOOSE_PROVIDER
-// is set, a later conversation attach from a different agent (a different
-// provider in cfg.Env) must not overwrite it — the existing value wins,
-// unchanged.
-func TestEnsureEnvironmentEnv_NoopWhenProviderAlreadyPresent(t *testing.T) {
+// TestEnsureEnvironmentEnv_NoopWhenSameProviderAlreadyPresent is the hot path:
+// the ordinary repeated attach of the agent the environment is already baked
+// for must not patch the Deployment at all, or every conversation would pay a
+// rolling restart.
+func TestEnsureEnvironmentEnv_NoopWhenSameProviderAlreadyPresent(t *testing.T) {
 	const name = "interstorm-env-env2"
-	existing := []corev1.EnvVar{{Name: "GOOSE_PROVIDER", Value: "anthropic"}}
+	existing := []corev1.EnvVar{{Name: "GOOSE_PROVIDER", Value: "anthropic"}, {Name: "INTERSTORM_AGENT_ID", Value: "agent-a"}}
 	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, existing))
 
-	cfg := sandbox.EnvironmentConfig{Env: map[string]string{"GOOSE_PROVIDER": "openai"}}
+	cfg := sandbox.EnvironmentConfig{Env: map[string]string{"GOOSE_PROVIDER": "anthropic", "GOOSE_MODEL": "claude-sonnet-5"}}
 	if err := m.ensureEnvironmentEnv(context.Background(), name, cfg); err != nil {
 		t.Fatalf("ensureEnvironmentEnv: %v", err)
 	}
@@ -595,8 +594,91 @@ func TestEnsureEnvironmentEnv_NoopWhenProviderAlreadyPresent(t *testing.T) {
 		t.Fatalf("get deployment: %v", err)
 	}
 	gotEnv := got.Spec.Template.Spec.Containers[0].Env
-	if len(gotEnv) != 1 || gotEnv[0].Name != "GOOSE_PROVIDER" || gotEnv[0].Value != "anthropic" {
-		t.Errorf("deployment env after ensureEnvironmentEnv = %+v, want unchanged [GOOSE_PROVIDER=anthropic]", gotEnv)
+	if len(gotEnv) != 2 || gotEnv[1].Name != "INTERSTORM_AGENT_ID" || gotEnv[1].Value != "agent-a" {
+		t.Errorf("deployment env after ensureEnvironmentEnv = %+v, want the untouched original pair", gotEnv)
+	}
+}
+
+// TestEnsureEnvironmentEnv_RebakesIdleProviderConflict covers the second
+// defect behind a live incident: environments are project-scoped, so a second
+// agent in the same project attaching to an environment the first one baked
+// used to run its whole turn under the FIRST agent's provider/model/key —
+// surfacing as the other vendor's "API key not valid". With the environment
+// idle, the attaching agent's identity now wins.
+func TestEnsureEnvironmentEnv_RebakesIdleProviderConflict(t *testing.T) {
+	const name = "interstorm-env-env4"
+	existing := []corev1.EnvVar{
+		{Name: "GOOSE_PROVIDER", Value: "google"},
+		{Name: "GOOSE_MODEL", Value: "gemini-3.1-flash-lite"},
+		{Name: "GOOGLE_API_KEY", Value: "sk-or-stale"},
+		{Name: "INTERSTORM_WORKDIR", Value: "/workspace/keep-me"},
+	}
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, existing))
+
+	cfg := sandbox.EnvironmentConfig{
+		LLMKeyEnvVar: "OPENAI_API_KEY",
+		Env: map[string]string{
+			"GOOSE_PROVIDER":      "openai",
+			"GOOSE_MODEL":         "deepseek/deepseek-v4.1-flash",
+			"OPENAI_HOST":         "https://api.interstorm.site/api",
+			"OPENAI_API_KEY":      "sk-new",
+			"GOOGLE_API_KEY":      "",
+			"INTERSTORM_AGENT_ID": "agent-b",
+		},
+	}
+	if err := m.ensureEnvironmentEnv(context.Background(), name, cfg); err != nil {
+		t.Fatalf("ensureEnvironmentEnv: %v", err)
+	}
+
+	got, err := m.clientset.AppsV1().Deployments("interstorm").Get(context.Background(), name, metav1.GetOptions{})
+	if err != nil {
+		t.Fatalf("get deployment: %v", err)
+	}
+	gotEnv := map[string]string{}
+	for _, ev := range got.Spec.Template.Spec.Containers[0].Env {
+		gotEnv[ev.Name] = ev.Value
+	}
+	for _, k := range []string{"GOOSE_PROVIDER", "GOOSE_MODEL", "OPENAI_HOST", "OPENAI_API_KEY", "INTERSTORM_AGENT_ID"} {
+		if gotEnv[k] != cfg.Env[k] {
+			t.Errorf("deployment env[%q] = %q, want %q", k, gotEnv[k], cfg.Env[k])
+		}
+	}
+	// GOOGLE_API_KEY is empty in cfg.Env, so it is skipped rather than
+	// blanked — an empty key var must never overwrite a working one.
+	if gotEnv["GOOGLE_API_KEY"] != "sk-or-stale" {
+		t.Errorf("deployment env[GOOGLE_API_KEY] = %q, want the old value kept (empty cfg values are skipped)", gotEnv["GOOGLE_API_KEY"])
+	}
+	// Anything ensureEnvironmentEnv doesn't own survives the re-bake.
+	if gotEnv["INTERSTORM_WORKDIR"] != "/workspace/keep-me" {
+		t.Errorf("deployment env[INTERSTORM_WORKDIR] = %q, want it preserved", gotEnv["INTERSTORM_WORKDIR"])
+	}
+}
+
+// TestEnsureEnvironmentEnv_RefusesToRebakeBusyEnvironment is the other half of
+// the policy: re-baking rolls the Pod, so it must not silently kill another
+// conversation's in-flight turn. The error has to be identifiable as
+// sandbox.ErrProviderConflictBusy for the caller to report it without marking
+// the environment failed.
+func TestEnsureEnvironmentEnv_RefusesToRebakeBusyEnvironment(t *testing.T) {
+	const name = "interstorm-env-env5"
+	existing := []corev1.EnvVar{{Name: "GOOSE_PROVIDER", Value: "google"}}
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, existing))
+
+	cfg := sandbox.EnvironmentConfig{
+		HasActiveTurn: true,
+		Env:           map[string]string{"GOOSE_PROVIDER": "openai", "OPENAI_API_KEY": "sk-new"},
+	}
+	err := m.ensureEnvironmentEnv(context.Background(), name, cfg)
+	if !errors.Is(err, sandbox.ErrProviderConflictBusy) {
+		t.Fatalf("ensureEnvironmentEnv error = %v, want it to wrap sandbox.ErrProviderConflictBusy", err)
+	}
+
+	got, getErr := m.clientset.AppsV1().Deployments("interstorm").Get(context.Background(), name, metav1.GetOptions{})
+	if getErr != nil {
+		t.Fatalf("get deployment: %v", getErr)
+	}
+	if env := got.Spec.Template.Spec.Containers[0].Env; len(env) != 1 || env[0].Value != "google" {
+		t.Errorf("deployment env after a refused re-bake = %+v, want unchanged [GOOSE_PROVIDER=google]", env)
 	}
 }
 

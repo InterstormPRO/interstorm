@@ -82,6 +82,25 @@ func (r *ConversationRepository) ListRunningConversations(ctx context.Context) (
 	return rows, nil
 }
 
+// HasOtherRunningConversations reports whether any conversation other than
+// exceptID is currently "running" on the given static environment — the
+// busy/idle guard on agent-runner's GOOSE_PROVIDER re-bake (see
+// sandbox.EnvironmentConfig.HasActiveTurn). "running" only, not "paused": a
+// paused conversation is waiting for the user and has no live stream to cut.
+func (r *ConversationRepository) HasOtherRunningConversations(ctx context.Context, environmentID, exceptID uuid.UUID) (bool, error) {
+	var found bool
+	err := r.db.GetContext(ctx, &found, `
+		SELECT EXISTS (
+			SELECT 1 FROM agent_conversations
+			WHERE environment_id = $1 AND status = 'running' AND id <> $2 AND deleted_at IS NULL
+		)
+	`, environmentID, exceptID)
+	if err != nil {
+		return false, fmt.Errorf("postgres: check running conversations on environment %s: %w", environmentID, err)
+	}
+	return found, nil
+}
+
 // FailIfNotTerminal mirrors fail_if_not_terminal: atomically marks a
 // conversation failed unless it already reached a terminal status or was
 // paused (an idle conversation waiting for the user, not a stuck turn).

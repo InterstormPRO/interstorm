@@ -2,12 +2,18 @@ package executor
 
 import (
 	"context"
+	"database/sql"
+	"io"
+	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
 
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/acp"
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 )
 
 func findInterstormServer(t *testing.T, servers []acp.MCPServerConfig) acp.MCPServerConfig {
@@ -145,4 +151,39 @@ type fakeAgentKeys struct{}
 
 func (fakeAgentKeys) APIKeyFor(context.Context, uuid.UUID) (string, error) {
 	return "paca_issued-key", nil
+}
+
+// TestEnvironmentHasOtherActiveTurn_FailsClosedOnADownDatabase pins the safe
+// direction of the uncertainty behind sandbox.ErrProviderConflictBusy: not
+// knowing whether a turn is live must never be read as "idle", because the
+// alternative silently rolls the container out from under a running
+// conversation — losing its in-flight turn and everything not on the volume.
+func TestEnvironmentHasOtherActiveTurn_FailsClosedOnADownDatabase(t *testing.T) {
+	sqlDB, err := sql.Open("pgx", "host=127.0.0.1 port=1 dbname=nope user=nope sslmode=disable connect_timeout=1")
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	t.Cleanup(func() { sqlDB.Close() })
+
+	e := &Executor{
+		convRepo: postgres.NewConversationRepository(sqlx.NewDb(sqlDB, "pgx")),
+		log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	if !e.environmentHasOtherActiveTurn(ctx, uuid.New(), uuid.New()) {
+		t.Error("environmentHasOtherActiveTurn reported an unreachable database as idle, want busy (fail closed)")
+	}
+}
+
+// TestEnvironmentHasOtherActiveTurn_NoRepositoryIsIdle covers the ephemeral
+// path: an executor built without an environment repository never attaches a
+// conversation to a static environment, so there is no other turn to wait for
+// — and it must not panic on the nil field.
+func TestEnvironmentHasOtherActiveTurn_NoRepositoryIsIdle(t *testing.T) {
+	e := &Executor{}
+	if e.environmentHasOtherActiveTurn(context.Background(), uuid.New(), uuid.New()) {
+		t.Error("environmentHasOtherActiveTurn without a convRepo = busy, want idle")
+	}
 }

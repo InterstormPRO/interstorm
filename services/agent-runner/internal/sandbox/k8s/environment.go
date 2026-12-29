@@ -502,26 +502,32 @@ func (m *Manager) RestartEnvironmentPorts(ctx context.Context, backendRef, volum
 	return &sandbox.EnvironmentHandle{BackendRef: backendRef, BaseURL: baseURL}, nil
 }
 
-// ensureEnvironmentEnv backfills cfg.Env onto backendRef's Deployment the
-// one time it's actually needed: a Deployment created by
-// ExecuteCreateEnvironment (which has no agent/LLM context at all — an
-// environment isn't owned by one agent) never got
-// GOOSE_PROVIDER/GOOSE_MODEL/the provider's API key baked in, so goose
-// serve fails every session/new with "Configuration value not found:
-// GOOSE_PROVIDER" until this runs once.
+// ensureEnvironmentEnv owns backendRef's Deployment LLM identity: GOOSE_PROVIDER,
+// GOOSE_MODEL, the provider's API-key host/variable. Two cases.
 //
-// Deliberately narrow, per StartEnvironment's own historical doc note on
-// this exact gap: this only APPENDS cfg.Env keys the existing container
-// spec's Env slice doesn't already have, preserving every existing entry
-// (and its order) untouched — never reconstructs the whole list from
-// cfg.Env's own (non-deterministic) map iteration order. That's what
-// keeps this a true one-time patch: GOOSE_PROVIDER's presence is the
-// check, so once applied, every later call short-circuits before ever
-// touching the Deployment again, instead of risking a spurious rolling
-// restart on every single conversation attach. A real patch here does
-// roll the Pod once — Kubernetes has no live "update a running
-// container's env" primitive either, same tradeoff Docker's
-// recreateEnvironmentIfMissingEnv takes.
+//  1. Backfill (no GOOSE_PROVIDER yet). A Deployment created by
+//     ExecuteCreateEnvironment has no agent/LLM context at all — an
+//     environment isn't owned by one agent — so goose serve fails every
+//     session/new with "Configuration value not found: GOOSE_PROVIDER"
+//     until this runs once. This path only APPENDS cfg.Env keys the existing
+//     container spec's Env slice doesn't already have, preserving every
+//     existing entry (and its order) — never reconstructs the whole list from
+//     cfg.Env's own (non-deterministic) map iteration order.
+//  2. Re-bake (GOOSE_PROVIDER present but different from this agent's).
+//     Environments are project-scoped and long-lived, so the agent that
+//     attached first froze the identity; a later agent with another provider
+//     would otherwise silently run its turn under the first agent's
+//     provider/model/key and report that vendor's auth error. When the
+//     environment is idle this REPLACES the overlapping keys with cfg.Env's
+//     values; when sandbox.EnvironmentConfig.HasActiveTurn says another
+//     conversation is mid-turn on it, it refuses with
+//     sandbox.ErrProviderConflictBusy instead of killing that turn's Pod.
+//     Same policy as docker/environment.go's recreateEnvironmentIfMissingEnv.
+//
+// Either real mutation rolls the Pod once — Kubernetes has no live "update a
+// running container's env" primitive, the same tradeoff Docker's recreate
+// takes. The equal-provider case short-circuits before touching the
+// Deployment, so the ordinary repeated attach causes no restart.
 func (m *Manager) ensureEnvironmentEnv(ctx context.Context, backendRef string, cfg sandbox.EnvironmentConfig) error {
 	if cfg.Env["GOOSE_PROVIDER"] == "" {
 		return nil
@@ -538,10 +544,55 @@ func (m *Manager) ensureEnvironmentEnv(ctx context.Context, backendRef string, c
 	}
 	container := &dep.Spec.Template.Spec.Containers[0]
 	existing := make(map[string]bool, len(container.Env))
+	existingValues := make(map[string]string, len(container.Env))
 	for _, ev := range container.Env {
 		existing[ev.Name] = true
+		existingValues[ev.Name] = ev.Value
 	}
 	if existing["GOOSE_PROVIDER"] {
+		if existingValues["GOOSE_PROVIDER"] == cfg.Env["GOOSE_PROVIDER"] {
+			return nil
+		}
+		// A different agent attached this environment first, and its
+		// provider is what the running Pod reads. Environments are
+		// project-scoped, so that is normal, not a caller bug — but it must
+		// not be silently kept: the attaching agent would run its turn under
+		// someone else's provider/model/key and surface that vendor's auth
+		// error. Re-bake when the Pod is idle; refuse while another turn is
+		// live in it (see sandbox.EnvironmentConfig.HasActiveTurn).
+		if cfg.HasActiveTurn {
+			return fmt.Errorf("sandbox/k8s: environment deployment %s currently runs GOOSE_PROVIDER=%q, this agent needs %q: %w",
+				backendRef, existingValues["GOOSE_PROVIDER"], cfg.Env["GOOSE_PROVIDER"], sandbox.ErrProviderConflictBusy)
+		}
+		rebaked := make([]corev1.EnvVar, 0, len(container.Env)+len(cfg.Env))
+		for _, ev := range container.Env {
+			// An empty cfg.Env value means "this agent's env set doesn't
+			// include that key" (buildAgentContainerEnv only writes keys it
+			// actually has), never "blank it" — overwriting a working key
+			// with "" would be strictly worse than leaving it stale, since a
+			// stale key belongs to a provider GOOSE_PROVIDER no longer names.
+			if v, ok := cfg.Env[ev.Name]; ok && v != "" {
+				ev.Value = v
+			}
+			rebaked = append(rebaked, ev)
+		}
+		// Keys this agent's env set carries but the Deployment has never
+		// seen (a provider that switched its key var, an identity key added
+		// after the environment was created) go on the end; everything else
+		// was just overwritten in place above, so the whole cfg.Env ends up
+		// applied — the same "re-bake to the attaching agent" Docker's
+		// recreateEnvironmentContainer gets by building the container from
+		// scratch. Empty cfg values are skipped for the same reason as above.
+		for k, v := range cfg.Env {
+			if _, ok := existingValues[k]; ok || v == "" {
+				continue
+			}
+			rebaked = append(rebaked, corev1.EnvVar{Name: k, Value: v})
+		}
+		container.Env = rebaked
+		if err := m.patchDeploymentContainers(ctx, backendRef, dep.Spec.Template.Spec.Containers); err != nil {
+			return fmt.Errorf("sandbox/k8s: update environment deployment %s to re-bake its LLM provider: %w", backendRef, err)
+		}
 		return nil
 	}
 	for k, v := range cfg.Env {

@@ -1,6 +1,11 @@
 package executor
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
@@ -222,6 +227,153 @@ func TestResolveCLIProviderEnv_UnmappedProvidersPassThroughUnchanged(t *testing.
 		if env["GOOSE_PROVIDER"] != provider {
 			t.Errorf("resolveCLIProviderEnv(%q) GOOSE_PROVIDER = %q, want unchanged %q — no ACP equivalent exists for this provider",
 				provider, env["GOOSE_PROVIDER"], provider)
+		}
+	}
+}
+
+// TestResolveProviderEnvForBase_GoogleOnGatewayHostRoutesThroughOpenAI is the
+// regression test for the live incident described on resolveProviderEnvForBase:
+// an agent with llm_provider=google and a gateway llm_base_url used to get
+// GOOSE_PROVIDER=google, whose native client ignores OPENAI_HOST and posts to
+// generativelanguage.googleapis.com — answering 400 "API key not valid" for a
+// key the gateway happily accepts. Verified against the hosted stand: the same
+// key returns 200 from openrouter.interstorm.site and 400 from Google.
+func TestResolveProviderEnvForBase_GoogleOnGatewayHostRoutesThroughOpenAI(t *testing.T) {
+	provider, envVar := resolveProviderEnvForBase("google", "https://openrouter.interstorm.site/api/v1")
+	if provider != "openai" || envVar != "OPENAI_API_KEY" {
+		t.Errorf("got (%q, %q), want (openai, OPENAI_API_KEY) — a foreign base URL can only mean an OpenAI-compatible endpoint", provider, envVar)
+	}
+}
+
+// TestResolveProviderEnvForBase_NativeHostKeepsNativeProvider guards the other
+// half of the rule: a user who really does point a provider at its own API
+// (or leaves llm_base_url empty) must keep Goose's native client, not get
+// flattened into the openai fallback — the native clients are what carry each
+// vendor's own auth/param handling.
+func TestResolveProviderEnvForBase_NativeHostKeepsNativeProvider(t *testing.T) {
+	cases := []struct {
+		llmProvider  string
+		baseURL      string
+		wantProvider string
+		wantEnvVar   string
+	}{
+		{"google", "https://generativelanguage.googleapis.com/v1beta", "google", "GOOGLE_API_KEY"},
+		{"gemini", "", "google", "GOOGLE_API_KEY"},
+		{"groq", "api.groq.com/openai/v1", "groq", "GROQ_API_KEY"},
+		{"zai", "https://api.z.ai/api/paas/v4", "zai", "ZHIPU_API_KEY"},
+		// Empty/unparseable base URL: nothing to contradict the native choice.
+		{"mistral", "   ", "mistral", "MISTRAL_API_KEY"},
+		{"mistral", "://", "mistral", "MISTRAL_API_KEY"},
+	}
+	for _, c := range cases {
+		provider, envVar := resolveProviderEnvForBase(c.llmProvider, c.baseURL)
+		if provider != c.wantProvider || envVar != c.wantEnvVar {
+			t.Errorf("resolveProviderEnvForBase(%q, %q) = (%q, %q), want (%q, %q)",
+				c.llmProvider, c.baseURL, provider, envVar, c.wantProvider, c.wantEnvVar)
+		}
+	}
+}
+
+// TestResolveProviderEnvForBase_AlreadyOpenAICompatibleIsUnchanged covers the
+// providers that already resolve to a client with a real host override: the
+// gateways aliased onto "openai" in gooseProviderID, openai/anthropic
+// themselves, and an unknown provider's fallback. None of them may be
+// re-routed, and anthropic in particular must keep ANTHROPIC_API_KEY rather
+// than being pulled into the openai branch by a non-anthropic host.
+func TestResolveProviderEnvForBase_AlreadyOpenAICompatibleIsUnchanged(t *testing.T) {
+	cases := []struct {
+		llmProvider  string
+		wantProvider string
+		wantEnvVar   string
+	}{
+		{"Interstorm", "openai", "OPENAI_API_KEY"},
+		{"fluxionai", "openai", "OPENAI_API_KEY"},
+		{"openai", "openai", "OPENAI_API_KEY"},
+		{"anthropic", "anthropic", "ANTHROPIC_API_KEY"},
+		{"some-custom-litellm-provider", "openai", "OPENAI_API_KEY"},
+	}
+	for _, c := range cases {
+		provider, envVar := resolveProviderEnvForBase(c.llmProvider, "https://gw.example/v1")
+		if provider != c.wantProvider || envVar != c.wantEnvVar {
+			t.Errorf("resolveProviderEnvForBase(%q, gateway) = (%q, %q), want (%q, %q)",
+				c.llmProvider, provider, envVar, c.wantProvider, c.wantEnvVar)
+		}
+	}
+}
+
+func TestProviderBaseURLHostname(t *testing.T) {
+	cases := map[string]string{
+		"https://API.InterStorm.site/api/v1": "api.interstorm.site",
+		"http://gw.example:8080/v1":          "gw.example",
+		"api.deepseek.com":                   "api.deepseek.com",
+		"":                                   "",
+		"   ":                                "",
+		"not a url \x7f":                     "",
+		"https://[::1]:9443/v1":              "::1",
+	}
+	for input, want := range cases {
+		if got := providerBaseURLHostname(input); got != want {
+			t.Errorf("providerBaseURLHostname(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+// TestProviderNativeHostMatchesCatalog keeps providerNativeHost honest against
+// the model catalog the UI's provider dropdown actually offers: the table
+// claims "this is vendor X's own API host", and data/llm_models.json's own
+// base_url for the same key is the authoritative statement of that. A host
+// entered wrong here silently switches a legitimate native configuration onto
+// the openai fallback, while a catalog host that appeared after the table was
+// written silently keeps the native client and drops the user's base URL on
+// the floor — the exact bug class this table exists to prevent. Same
+// read-the-real-file approach as TestSandboxPythonLibrariesMatchRequirements.
+func TestProviderNativeHostMatchesCatalog(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "data", "llm_models.json"))
+	if err != nil {
+		t.Fatalf("read data/llm_models.json: %v", err)
+	}
+	var catalog map[string]struct {
+		BaseURL string `json:"base_url"`
+	}
+	if err := json.Unmarshal(raw, &catalog); err != nil {
+		t.Fatalf("parse data/llm_models.json: %v", err)
+	}
+
+	for key, entry := range catalog {
+		if entry.BaseURL == "" {
+			continue
+		}
+		host := providerBaseURLHostname(entry.BaseURL)
+		if native, ok := providerNativeHost[strings.ToLower(key)]; ok {
+			if native != host {
+				t.Errorf("providerNativeHost[%q] = %q but data/llm_models.json's base_url for it is on %q", key, native, host)
+			}
+			continue
+		}
+		// Not in the table: only legitimate when Goose has no native client
+		// needing a host guess for it — i.e. resolveProviderEnvForBase already
+		// returns early for it.
+		gooseProvider, _ := resolveProviderEnv(key)
+		if gooseProvider != "openai" && gooseProvider != "anthropic" {
+			t.Errorf("catalog provider %q resolves to Goose's native %q but has no providerNativeHost entry — its base_url would be silently ignored; add it (or alias the provider to openai in gooseProviderID)", key, gooseProvider)
+		}
+	}
+
+	// Conversely, every table key must be reachable, so a renamed catalog key
+	// doesn't leave a dead entry behind claiming a host nobody uses.
+	var catalogKeys []string
+	for key := range catalog {
+		catalogKeys = append(catalogKeys, strings.ToLower(key))
+	}
+	for key, host := range providerNativeHost {
+		if slices.Contains(catalogKeys, key) {
+			continue
+		}
+		// "google" is Interstorm PRO's accepted second spelling of the
+		// catalog's "gemini" (see gooseProviderID), and "cohere" is kept ahead
+		// of its catalog re-add. Anything else is stale.
+		if key != "google" && key != "cohere" {
+			t.Errorf("providerNativeHost has %q -> %q, which data/llm_models.json no longer offers — drop it", key, host)
 		}
 	}
 }

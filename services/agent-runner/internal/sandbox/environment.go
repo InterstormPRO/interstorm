@@ -20,6 +20,17 @@ import (
 // persists it verbatim to environments.error_message either way.
 var ErrEnvironmentGone = errors.New("sandbox: environment's backing container/pod no longer exists")
 
+// ErrProviderConflictBusy is returned by StartEnvironment when the attaching
+// agent resolves to a different GOOSE_PROVIDER than the one this environment's
+// container currently runs AND EnvironmentConfig.HasActiveTurn says another
+// conversation is mid-turn on it — re-baking the provider would recreate the
+// container and cut that turn's ACP session loose, so the attach is refused
+// with an actionable error instead of being silently run under the wrong
+// provider (which is what every agent in a mixed-provider project used to get:
+// a provider's own auth error naming a vendor nobody configured). When the
+// environment is idle the same conflict resolves by itself, by recreate.
+var ErrProviderConflictBusy = errors.New("sandbox: environment is running a different LLM provider and is busy with an active turn — wait for it to finish, or restart the environment from the UI to switch it to this agent's provider")
+
 // EnvironmentConfig describes one static environment's sandbox — the
 // long-lived counterpart to Config. Unlike a conversation's sandbox, an
 // environment's container/Pod is created once and then started/stopped an
@@ -46,6 +57,20 @@ type EnvironmentConfig struct {
 	// with "Authentication required". Empty for a provider_cli agent,
 	// which has no model key of its own.
 	LLMKeyEnvVar string
+
+	// HasActiveTurn reports that some OTHER conversation is mid-turn on this
+	// environment right now. It only matters on the one path that would
+	// change the environment's current LLM identity — a StartEnvironment whose
+	// Env carries a GOOSE_PROVIDER different from the container's (static
+	// environments are project-scoped, so agents with different providers
+	// legitimately attach to the same one). Idle → the backend re-bakes the
+	// whole env set onto a fresh container over the same volume, so the
+	// attaching agent actually gets its own provider/model/key/host instead of
+	// silently running under whoever attached first. Busy → the backend
+	// returns ErrProviderConflictBusy rather than tearing out from under the
+	// live turn what its ACP session, running processes and in-container
+	// state depend on.
+	HasActiveTurn bool
 
 	CPULimit, MemoryLimit string
 	// DiskLimitGB is enforced natively via the backing PersistentVolumeClaim
@@ -174,11 +199,14 @@ type EnvironmentBackend interface {
 	// WaitForReady's auth header) and Env: neither backend can live-patch
 	// an already-configured container/Pod's env on every start without
 	// disrupting whatever the environment's own process tree is doing, so
-	// Env's GOOSE_PROVIDER is backfilled at most once — only when the
-	// container/Pod doesn't already have it (see
+	// Env's GOOSE_PROVIDER is only ever applied when it differs from what the
+	// container/Pod runs — absent (backfilled once) or conflicting, in which
+	// case an idle environment is re-baked onto the attaching agent and a busy
+	// one refuses the attach with ErrProviderConflictBusy (see
 	// docker.Manager.recreateEnvironmentIfMissingEnv /
-	// k8s.Manager.ensureEnvironmentEnv); the keys that legitimately change
-	// between attaches (INTERSTORM_*, GOOSE_MODEL with
+	// k8s.Manager.ensureEnvironmentEnv and EnvironmentConfig.HasActiveTurn); a
+	// same-provider attach touches nothing at all. The keys that legitimately
+	// change between attaches (INTERSTORM_*, GOOSE_MODEL with
 	// LLMKeyEnvVar/OPENAI_HOST/ANTHROPIC_HOST for a same-provider agent) are
 	// reconciled on every call instead, see
 	// both backends' ensureEnvironmentInfraEnv.

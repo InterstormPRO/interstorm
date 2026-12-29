@@ -5,6 +5,7 @@ package executor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path"
@@ -554,7 +555,7 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 		return nil, fmt.Errorf("executor: decrypt llm api key: %w", err)
 	}
 
-	gooseProvider, apiKeyEnvVar := resolveProviderEnv(cfg.LLMProvider)
+	gooseProvider, apiKeyEnvVar := resolveProviderEnvForBase(cfg.LLMProvider, cfg.LLMBaseURL)
 	containerEnv := map[string]string{
 		"GOOSE_PROVIDER": gooseProvider,
 		"GOOSE_MODEL":    cfg.LLMModel,
@@ -951,13 +952,19 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	// infer it from Env alone — see EnvironmentConfig.LLMKeyEnvVar.
 	keyEnvVar := ""
 	if cfg.AgentType != agent.AgentTypeProviderCLI {
-		_, keyEnvVar = resolveProviderEnv(cfg.LLMProvider)
+		_, keyEnvVar = resolveProviderEnvForBase(cfg.LLMProvider, cfg.LLMBaseURL)
 	}
+	// Environments are project-scoped, so several agents routinely attach the
+	// same one. HasActiveTurn tells the backend whether some other
+	// conversation is mid-turn on it right now, which is what decides between
+	// re-baking a differing GOOSE_PROVIDER and refusing to disturb the live
+	// turn — see that field's own doc comment.
 	handle, err := e.sandboxMgr.StartEnvironment(ctx, *env.BackendRef, sandbox.EnvironmentConfig{
 		EnvironmentID:   environmentID.String(),
 		Image:           image,
 		Env:             containerEnv,
 		LLMKeyEnvVar:    keyEnvVar,
+		HasActiveTurn:   e.environmentHasOtherActiveTurn(ctx, environmentID, trigger.ConversationID),
 		CPULimit:        env.CPULimit,
 		MemoryLimit:     env.MemoryLimit,
 		DiskLimitGB:     env.DiskLimitGB,
@@ -967,19 +974,33 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 		MCPDevSourceDir: e.opts.MCPDevSourceDir,
 	})
 	if err != nil {
-		errMsg := err.Error()
-		if updErr := e.envRepo.UpdateEnvironmentStatus(context.WithoutCancel(ctx), environmentID, "error", nil, &errMsg); updErr != nil {
-			e.log.Warn("executor: failed to record environment error status",
-				"environment_id", environmentID, "error", updErr)
+		// A provider conflict against a busy environment is not this
+		// environment being broken — it is this attach being refused so the
+		// live turn keeps its container. Writing "error" status here would
+		// take the environment out of rotation (and make
+		// environmentReadyToStart refuse every later attach, including the
+		// busy turn's own) on account of one unlucky timing.
+		if !errors.Is(err, sandbox.ErrProviderConflictBusy) {
+			errMsg := err.Error()
+			if updErr := e.envRepo.UpdateEnvironmentStatus(context.WithoutCancel(ctx), environmentID, "error", nil, &errMsg); updErr != nil {
+				e.log.Warn("executor: failed to record environment error status",
+					"environment_id", environmentID, "error", updErr)
+			}
 		}
 		return nil, "", "", fmt.Errorf("executor: start environment %s: %w", environmentID, err)
 	}
 
-	// handle.BackendRef only differs from *env.BackendRef when the docker
-	// backend had to recreate a container removed outside of Interstorm PRO (see
-	// docker.Manager.recreateGoneEnvironmentContainer's doc comment) — pass
-	// it through non-nil so the COALESCE below persists the new value; nil
-	// (leave backend_ref as-is) on the ordinary path where nothing changed.
+	// handle.BackendRef only differs from *env.BackendRef when this attach had
+	// to build a brand-new container: either the docker backend recreating one
+	// removed outside of Interstorm PRO (see
+	// docker.Manager.recreateGoneEnvironmentContainer's doc comment) or
+	// recreateEnvironmentIfMissingEnv re-baking a conflicting GOOSE_PROVIDER
+	// onto the attaching agent. Pass it through non-nil so the COALESCE below
+	// persists the new value; nil (leave backend_ref as-is) on the ordinary
+	// path where nothing changed. Either way the container is fresh, and the
+	// runPostStartBootstrap call below — which always runs against
+	// handle.BackendRef, not env.BackendRef — is what re-pushes its
+	// authorized_keys and CLI home directories onto it.
 	var newBackendRef *string
 	if handle.BackendRef != "" && handle.BackendRef != *env.BackendRef {
 		newBackendRef = &handle.BackendRef
@@ -1106,6 +1127,27 @@ fi
 `, sandboxWorkdir, persistDir)
 	}
 	return script
+}
+
+// environmentHasOtherActiveTurn reports whether some conversation other than
+// this one is mid-turn on the given environment, which is the guard on the
+// sandbox backends' GOOSE_PROVIDER re-bake (see
+// sandbox.EnvironmentConfig.HasActiveTurn). Fail-closed on a query error — a
+// refused attach costs one turn, while a wrong "idle" answer would recreate a
+// container somebody is streaming into. A nil convRepo (tests/tooling that
+// never attach to an environment, see that field's own doc comment) reports
+// false, since there is nothing that could be running.
+func (e *Executor) environmentHasOtherActiveTurn(ctx context.Context, environmentID, conversationID uuid.UUID) bool {
+	if e.convRepo == nil {
+		return false
+	}
+	busy, err := e.convRepo.HasOtherRunningConversations(ctx, environmentID, conversationID)
+	if err != nil {
+		e.log.Warn("executor: failed to check environment activity — assuming a live turn",
+			"environment_id", environmentID, "error", err)
+		return true
+	}
+	return busy
 }
 
 // syncProviderCLIConfig bootstraps a provider_cli agent's CLI home

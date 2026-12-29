@@ -1,6 +1,7 @@
 package executor
 
 import (
+	neturl "net/url"
 	"strings"
 
 	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
@@ -161,12 +162,107 @@ var gooseProviderID = map[string]string{
 	"interstorm":   "openai",
 }
 
+// providerNativeHost records, for each llm_provider this table knows, the
+// hostname of that vendor's OWN API — the host data/llm_models.json's own
+// base_url entry for the same key points at (TestProviderNativeHostMatchesCatalog
+// fails the build if the two ever drift). Only needed for the providers Goose
+// implements as a native client: "openai" and "anthropic" are absent because
+// those two already read an explicit host override (OPENAI_HOST /
+// ANTHROPIC_HOST, see buildAgentContainerEnv), so for them any base URL is
+// honored and nothing has to be recognized as "native". "google" is listed
+// alongside the catalog's "gemini" key because Interstorm PRO accepts both
+// spellings for the same vendor.
+var providerNativeHost = map[string]string{
+	"aiml":              "api.aimlapi.com",
+	"cerebras":          "api.cerebras.ai",
+	"cohere":            "api.cohere.com",
+	"dashscope":         "dashscope-intl.aliyuncs.com",
+	"deepseek":          "api.deepseek.com",
+	"fireworks_ai":      "api.fireworks.ai",
+	"friendliai":        "api.friendli.ai",
+	"gemini":            "generativelanguage.googleapis.com",
+	"google":            "generativelanguage.googleapis.com",
+	"groq":              "api.groq.com",
+	"inception":         "api.inceptionlabs.ai",
+	"minimax":           "api.minimax.io",
+	"mistral":           "api.mistral.ai",
+	"moonshot":          "api.moonshot.cn",
+	"novita":            "api.novita.ai",
+	"nvidia_nim":        "integrate.api.nvidia.com",
+	"openrouter":        "openrouter.ai",
+	"ovhcloud":          "oai.endpoints.kepler.ai.cloud.ovh.net",
+	"perplexity":        "api.perplexity.ai",
+	"together_ai":       "api.together.xyz",
+	"vercel_ai_gateway": "ai-gateway.vercel.sh",
+	"xai":               "api.x.ai",
+	"zai":               "api.z.ai",
+}
+
+// providerBaseURLHostname extracts the comparable host from a stored
+// llm_base_url, tolerating a missing scheme and any path/query. Empty on
+// empty/unparseable input, which callers read as "no explicit base URL".
+func providerBaseURLHostname(baseURL string) string {
+	s := strings.TrimSpace(baseURL)
+	if s == "" {
+		return ""
+	}
+	if !strings.Contains(s, "://") {
+		s = "https://" + s
+	}
+	u, err := neturl.Parse(s)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Hostname())
+}
+
+// resolveProviderEnvForBase is resolveProviderEnv plus the base-URL guard, and
+// is what every caller that knows the agent's llm_base_url must use —
+// buildAgentContainerEnv and the EnvironmentConfig.LLMKeyEnvVar it must agree
+// with alike.
+//
+// The problem it fixes: a Goose-native provider (google, groq, openrouter, …)
+// talks to its vendor's own API and has NO host-override env var, so an
+// agent's llm_base_url pointing somewhere else used to be written into
+// OPENAI_HOST and silently ignored. The turn then went to the vendor with a
+// key that vendor never issued — live incident (2026-12-29, agent ba-4 on the
+// hosted stand): llm_provider=google + an OpenRouter-shaped gateway key made
+// Goose ask generativelanguage.googleapis.com, which answered 400 "API key not
+// valid. Please pass a valid API key." for a key that answers 200 against the
+// base URL the user actually configured.
+//
+// Rule: with an explicit base URL whose host is not the vendor's own API, the
+// only thing that URL can mean is "an OpenAI-compatible endpoint", so route
+// through Goose's openai client — the same deliberate choice already made for
+// the interstorm/fluxionai gateways in gooseProviderID, and the one case
+// OPENAI_HOST actually controls. An empty base URL, a base URL on the vendor's
+// own host, or a provider whose native client is already openai/anthropic all
+// keep today's behavior.
+func resolveProviderEnvForBase(llmProvider, llmBaseURL string) (gooseProvider, apiKeyEnvVar string) {
+	gooseProvider, apiKeyEnvVar = resolveProviderEnv(llmProvider)
+	if gooseProvider == "openai" || gooseProvider == "anthropic" {
+		return gooseProvider, apiKeyEnvVar
+	}
+	host := providerBaseURLHostname(llmBaseURL)
+	if host == "" {
+		return gooseProvider, apiKeyEnvVar
+	}
+	if native, ok := providerNativeHost[strings.ToLower(llmProvider)]; ok && host == native {
+		return gooseProvider, apiKeyEnvVar
+	}
+	return "openai", "OPENAI_API_KEY"
+}
+
 // resolveProviderEnv maps a Interstorm PRO llm_provider value onto the Goose
 // GOOSE_PROVIDER value and the env var its API key needs. Providers outside
 // the table above fall back to routing through Goose's own "openai"
 // provider with an explicit base URL — the same "treat as an OpenAI-
 // compatible endpoint" fallback build_llm() uses in builder.py for
 // providers outside its own catalog.
+//
+// Prefer resolveProviderEnvForBase wherever the agent's llm_base_url is
+// available: this function cannot see it, so it can only ever name a native
+// provider whose base URL would then be dropped on the floor.
 func resolveProviderEnv(llmProvider string) (gooseProvider, apiKeyEnvVar string) {
 	provider := strings.ToLower(llmProvider)
 	envVar, ok := providerAPIKeyEnvVar[provider]

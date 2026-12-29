@@ -457,35 +457,105 @@ func (m *Manager) RestartEnvironmentPorts(ctx context.Context, backendRef, volum
 	return m.recreateEnvironmentContainer(ctx, backendRef, volumeRef, cfg)
 }
 
-// recreateEnvironmentIfMissingEnv backfills cfg.Env onto backendRef the one
-// time it's actually needed: a container created by handleCreateEnvironment
-// (which has no agent/LLM context at all — an environment isn't owned by
-// one agent) never got GOOSE_PROVIDER/GOOSE_MODEL/the provider's API key
-// baked in, so goose serve fails every session/new with "Configuration
-// value not found: GOOSE_PROVIDER" until this runs once. GOOSE_PROVIDER's
-// presence in the container's own Config.Env is the check — not a diff
-// against cfg.Env — so this is a true one-time backfill: once applied, a
-// static environment's LLM config is fixed for its whole life (whichever
-// agent's conversation attaches first "wins"), never re-negotiated per
-// conversation, exactly like ssh_port. Returns (nil, nil) when nothing
-// needs to change (cfg.Env carries no provider, the container already has
-// one, or backendRef can't be inspected — that last case is left for the
-// caller's own ContainerStart to surface clearly via its existing
-// not-found handling).
+// providerReconcileAction is the outcome recreateEnvironmentIfMissingEnv
+// decides on for one attach to an existing environment container.
+type providerReconcileAction int
+
+const (
+	// providerActionNoop: the container already runs this agent's provider.
+	providerActionNoop providerReconcileAction = iota
+	// providerActionRecreate: it has no provider yet (the original backfill
+	// this method was written for) or a different one and nothing is running
+	// in it, so re-baking onto the attaching agent is safe.
+	providerActionRecreate
+	// providerActionBusyConflict: a different provider, but another turn is
+	// live in the container right now, so it must not be rolled.
+	providerActionBusyConflict
+)
+
+// environmentProviderAction decides that outcome from the two provider values
+// and whether anything is live in the container. Factored out of
+// recreateEnvironmentIfMissingEnv so the policy — the part that decides whether
+// a running conversation loses its container — is testable without a Docker
+// daemon, same reason infraEnvKeysFor above is its own function.
+func environmentProviderAction(existingProvider, wantProvider string, hasActiveTurn bool) providerReconcileAction {
+	switch {
+	case existingProvider == wantProvider:
+		return providerActionNoop
+	case existingProvider == "":
+		return providerActionRecreate
+	case hasActiveTurn:
+		return providerActionBusyConflict
+	default:
+		return providerActionRecreate
+	}
+}
+
+// recreateEnvironmentIfMissingEnv gives backendRef the LLM identity it is
+// missing or the one the attaching agent now needs, against the same volume.
+// Two distinct cases, decided by environmentProviderAction:
+//
+//   - A container created by handleCreateEnvironment (which has no agent/LLM
+//     context at all — an environment isn't owned by one agent) never got
+//     GOOSE_PROVIDER/GOOSE_MODEL/the provider's API key baked in, so goose
+//     serve fails every session/new with "Configuration value not found:
+//     GOOSE_PROVIDER" until this runs once.
+//   - A container that DOES have a provider, created by some other agent's
+//     conversation in the same project, came up baked for it — but environments
+//     are project-scoped (see services/api's environments.project_id), and each
+//     goose serve process reads its provider from its own environment, so
+//     without this an agent whose provider differs would run its turn under
+//     the other agent's provider, model, key and host, and surface that
+//     vendor's own auth error. Static environments are therefore re-baked to
+//     whoever attaches while the environment is idle, and refuse the attach
+//     (sandbox.ErrProviderConflictBusy) while another turn is live in it.
+//
+// GOOSE_PROVIDER's value in the container's own Config.Env is the check, so a
+// same-provider attach is a true no-op and never rolls the container; only a
+// missing or differing one does. Returns (nil, nil) when nothing needs to
+// change (cfg.Env carries no provider, the container already has this one, or
+// backendRef can't be inspected — that last case is left for the caller's own
+// ContainerStart to surface clearly via its existing not-found handling).
+// Recreating preserves the volume (so workspace and goose session store
+// survive) but not what lived only in the container: authorized_keys are
+// re-pushed by the caller's own post-start bootstrap, and a running dev server
+// inside the environment is lost — which is exactly why an active turn has to
+// be refused rather than relocated.
 func (m *Manager) recreateEnvironmentIfMissingEnv(ctx context.Context, backendRef string, cfg sandbox.EnvironmentConfig) (*sandbox.EnvironmentHandle, error) {
-	if cfg.Env["GOOSE_PROVIDER"] == "" {
+	wantProvider := cfg.Env["GOOSE_PROVIDER"]
+	if wantProvider == "" {
 		return nil, nil
 	}
 	inspect, err := m.docker.ContainerInspect(ctx, backendRef, client.ContainerInspectOptions{})
 	if err != nil {
 		return nil, nil
 	}
+	// Parsed out of the container's own Config.Env rather than the
+	// environment row: the row has no idea what the running container
+	// actually got baked with.
+	existingProvider := ""
 	if inspect.Container.Config != nil {
 		for _, kv := range inspect.Container.Config.Env {
 			if strings.HasPrefix(kv, "GOOSE_PROVIDER=") {
-				return nil, nil
+				existingProvider = strings.TrimPrefix(kv, "GOOSE_PROVIDER=")
+				break
 			}
 		}
+	}
+	switch environmentProviderAction(existingProvider, wantProvider, cfg.HasActiveTurn) {
+	case providerActionNoop:
+		// The common case: this agent's provider is the one already baked in.
+		return nil, nil
+	case providerActionBusyConflict:
+		// Someone else is mid-turn in this exact container: its goose serve
+		// process holds their ACP session, and recreating would cut it loose
+		// (authorized_keys, running dev servers and any in-container state
+		// that is not on the volume go with it). Refuse loudly instead of
+		// running this turn under the other agent's frozen provider, which is
+		// what silently happened here for years.
+		return nil, fmt.Errorf("sandbox/docker: environment container %s currently runs GOOSE_PROVIDER=%q, this agent needs %q: %w",
+			backendRef, existingProvider, wantProvider, sandbox.ErrProviderConflictBusy)
+	case providerActionRecreate:
 	}
 
 	var volumeName string
@@ -516,11 +586,10 @@ func (m *Manager) recreateEnvironmentIfMissingEnv(ctx context.Context, backendRe
 // container's own OS env, which is fixed at ContainerCreate time, so a
 // container created (or last recreated) while one conversation's trigger
 // fields were in scope has no way to pick up a later conversation whose
-// trigger fields differ. Unlike GOOSE_PROVIDER (frozen forever to whichever
-// agent's conversation first attached — see
-// recreateEnvironmentIfMissingEnv's doc comment; GOOSE_MODEL, OPENAI_HOST,
-// ANTHROPIC_HOST and the model key var DO follow a same-provider agent, see
-// infraEnvKeysFor), ensureEnvironmentInfraEnv
+// trigger fields differ. Unlike GOOSE_PROVIDER (which recreateEnvironmentIfMissingEnv
+// only re-bakes on an idle environment's conflicting attach — see its doc
+// comment; GOOSE_MODEL, OPENAI_HOST, ANTHROPIC_HOST and the model key var DO
+// follow a same-provider agent, see infraEnvKeysFor), ensureEnvironmentInfraEnv
 // keeps all of these in sync on every StartEnvironment call instead of
 // baking them in once and never again — for any of these four that means a
 // recreate each time a conversation's trigger fields differ from what the
@@ -536,12 +605,13 @@ func (m *Manager) recreateEnvironmentIfMissingEnv(ctx context.Context, backendRe
 // INTERSTORM_AGENT_ID/INTERSTORM_PROJECT_ID are deliberately NOT in this list, even
 // though buildMCPServers sets them per-trigger too: unlike workdir/actor/
 // repo-plugins, they describe which agent and project this environment
-// itself belongs to, and recreateEnvironmentIfMissingEnv's own doc comment
-// already establishes that identity as frozen forever to whichever
-// conversation first attached — silently resyncing it here on every
-// StartEnvironment call would let a wrong environment_id/agent_id pairing
-// on some later trigger quietly reassign a live environment's identity
-// instead of surfacing as the caller bug it actually is.
+// itself belongs to, so they change only when the environment's identity
+// legitimately moves to another agent — which recreateEnvironmentIfMissingEnv
+// performs, on an idle environment with a conflicting provider, as a full
+// cfg.Env re-bake that carries them along. Silently resyncing them here on
+// every StartEnvironment call instead would let a wrong environment_id/
+// agent_id pairing on some later trigger quietly reassign a live
+// environment's identity instead of surfacing as the caller bug it actually is.
 var interstormInfraEnvKeys = []string{
 	"INTERSTORM_API_KEY", "INTERSTORM_API_URL", "INTERSTORM_GATEWAY_URL",
 	"INTERSTORM_WORKDIR", "INTERSTORM_REPO_PLUGIN_IDS", "INTERSTORM_OWNER_MEMBER_ID",
@@ -557,13 +627,18 @@ var interstormInfraEnvKeys = []string{
 
 // infraEnvKeysFor is interstormInfraEnvKeys plus the LLM keys that follow the
 // attaching agent: GOOSE_MODEL, OPENAI_HOST, ANTHROPIC_HOST and the agent's own
-// model key var (cfg.LLMKeyEnvVar). GOOSE_PROVIDER stays frozen to whichever
-// agent attached first (see recreateEnvironmentIfMissingEnv), and these four are
-// gated on a matching provider because a model id or base URL from a
+// model key var (cfg.LLMKeyEnvVar). GOOSE_PROVIDER itself is never in this
+// list: changing it means recreating the container, which is
+// recreateEnvironmentIfMissingEnv's job, not a key-sync's. The remaining four
+// are gated on a matching provider because a model id or base URL from a
 // different provider's agent is meaningless to the provider the container
-// is frozen to. Under that gate they must be reconciled, not frozen: the
-// model is per-agent config a user edits after the fact, the base URL
-// follows the provider, and a rotated or replaced API key otherwise never
+// currently runs — in the normal conflicting-attach case that gate no longer
+// decides anything, since recreateEnvironmentIfMissingEnv has already
+// re-baked (or refused) and this function is not reached; it stays as the
+// fallback for a container whose provider could not be inspected or
+// reconciled at all. Under a matching provider they must be reconciled, not
+// frozen: the model is per-agent config a user edits after the fact, the base
+// URL follows the provider, and a rotated or replaced API key otherwise never
 // reaches the container — which is exactly how a static environment ends up
 // failing every attach with "Authentication required" against a credential
 // the agent row no longer holds.

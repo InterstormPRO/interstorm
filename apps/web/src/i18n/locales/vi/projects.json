@@ -1587,7 +1587,19 @@
 					"contacts": "Liên hệ với biểu mẫu của site"
 				},
 				"addToMenu": "Thêm vào menu của site",
-				"inMenu": "Trong menu"
+				"inMenu": "Trong menu",
+				"sourceLabel": "Tệp mã nguồn có sẵn",
+				"sourceHint": "Tải lên tệp .astro, .html, .md hoặc .mdx để tạo trang bằng markup riêng thay vì mẫu",
+				"sourceChoose": "Chọn tệp",
+				"sourceRemove": "Gỡ tệp",
+				"sourcePreviewLabel": "Xem trước mã nguồn đã tải",
+				"sourceProblems": {
+					"unsupported": "Định dạng tệp không được hỗ trợ. Hãy dùng .astro, .html, .md hoặc .mdx.",
+					"tooLarge": "Tệp lớn hơn 256 KB.",
+					"empty": "Tệp trống.",
+					"readFailed": "Không đọc được tệp."
+				}
+
 			},
 			"hosting": {
 				"title": "Địa chỉ công khai",
@@ -2151,6 +2163,23 @@
 				"refresh": "Làm mới",
 				"editableHint": "{{route}} — nhấp vào văn bản ở bản xem trước để sửa",
 				"customHint": "{{route}} — markup tự viết, agent sẽ sửa"
+			},
+			"code": {
+				"tab": "Mã",
+				"loading": "Đang đọc mã nguồn trang…",
+				"loadFailed": "Không đọc được mã nguồn của trang này.",
+				"noPage": "Không có trang nào của site phản hồi tuyến này.",
+				"save": "Lưu",
+				"saving": "Đang lưu…",
+				"unsaved": "Thay đổi chưa lưu",
+				"reload": "Tải lại",
+				"readOnly": "Chỉ đọc",
+				"editorLabel": "Mã nguồn trang",
+				"problems": {
+					"empty": "Mã nguồn không được để trống.",
+					"tooLarge": "Mã nguồn lớn hơn 256 KB.",
+					"badJson": "Mục phải là một đối tượng JSON."
+				}
 			},
 			"preview": {
 				"label": "Xem trước",

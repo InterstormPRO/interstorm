@@ -1589,7 +1589,19 @@
 					"contacts": "Contact avec le formulaire du site"
 				},
 				"addToMenu": "Ajouter au menu du site",
-				"inMenu": "Dans le menu"
+				"inMenu": "Dans le menu",
+				"sourceLabel": "Fichier source existant",
+				"sourceHint": "Chargez un fichier .astro, .html, .md ou .mdx pour créer la page avec son propre balisage",
+				"sourceChoose": "Choisir un fichier",
+				"sourceRemove": "Retirer le fichier",
+				"sourcePreviewLabel": "Aperçu du code chargé",
+				"sourceProblems": {
+					"unsupported": "Type de fichier non pris en charge. Utilisez .astro, .html, .md ou .mdx.",
+					"tooLarge": "Le fichier dépasse 256 Ko.",
+					"empty": "Le fichier est vide.",
+					"readFailed": "Impossible de lire le fichier."
+				}
+
 			},
 			"hosting": {
 				"title": "Adresse publique",
@@ -2153,6 +2165,23 @@
 				"refresh": "Actualiser",
 				"editableHint": "{{route}} — cliquez le texte de l'aperçu pour le modifier",
 				"customHint": "{{route}} — maquette maison, l'agent la modifie"
+			},
+			"code": {
+				"tab": "Code",
+				"loading": "Lecture du code de la page…",
+				"loadFailed": "Impossible de lire le code de cette page.",
+				"noPage": "Aucune page du site ne répond à cette route.",
+				"save": "Enregistrer",
+				"saving": "Enregistrement…",
+				"unsaved": "Modifications non enregistrées",
+				"reload": "Recharger",
+				"readOnly": "Lecture seule",
+				"editorLabel": "Code de la page",
+				"problems": {
+					"empty": "Le code ne peut pas être vide.",
+					"tooLarge": "Le code dépasse 256 Ko.",
+					"badJson": "L'entrée doit être un objet JSON."
+				}
 			},
 			"preview": {
 				"label": "Aperçu",

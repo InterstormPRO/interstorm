@@ -921,6 +921,18 @@ const (
 	// CodeSitePageInvalid indicates a title, description or template the new
 	// page could not carry.
 	CodeSitePageInvalid Code = "SITE_PAGE_INVALID"
+	// CodeSitePageSourceNotFound indicates there is no page file at the given
+	// workspace path.
+	CodeSitePageSourceNotFound Code = "SITE_PAGE_SOURCE_NOT_FOUND"
+	// CodeSitePageSourceInvalid indicates a page source path or body the write
+	// could not carry — an unsafe path, an unsupported extension, an empty body
+	// or an entry that is not a JSON object.
+	CodeSitePageSourceInvalid Code = "SITE_PAGE_SOURCE_INVALID"
+	// CodeSitePageSourceTooLarge indicates a page source past the byte cap.
+	CodeSitePageSourceTooLarge Code = "SITE_PAGE_SOURCE_TOO_LARGE"
+	// CodeSitePageSourceKit indicates the kit's own generated markup is not
+	// editable through the code view.
+	CodeSitePageSourceKit Code = "SITE_PAGE_SOURCE_KIT"
 
 	// --- Project export errors -------------------------------------------------
 

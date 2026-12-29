@@ -11,7 +11,9 @@ package sitedom
 // URL-safe alphabet the site's slug follows, one segment per folder.
 
 import (
+	"encoding/json"
 	"errors"
+	"path"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -47,7 +49,20 @@ const (
 	// ceilings.
 	MaxSitePageTitleLength       = 100
 	MaxSitePageDescriptionLength = 200
+	// MaxSitePageSourceBytes is the ceiling on one page source file read or
+	// written through the code view: a page is markup, not an archive, and the
+	// body travels through one exec argument and one JSON answer.
+	MaxSitePageSourceBytes = 256 * 1024
 )
+
+// sitePageSourceExts is the extension whitelist for custom pages under
+// src/pages: the formats Astro serves as a page.
+var sitePageSourceExts = map[string]bool{
+	".astro": true,
+	".html":  true,
+	".md":    true,
+	".mdx":   true,
+}
 
 // sitePageRouteSegmentPattern is one route segment's shape: a bare lowercase
 // word, dashes allowed — the same URL-safe alphabet the site's own slug
@@ -99,12 +114,34 @@ type SitePage struct {
 // path under src/pages, so it is validated like one; the template decides
 // which kit components the page starts with; AddToMenu appends the page to the
 // site settings' menu when the settings exist.
+//
+// Source carries an existing page's own markup: when it is set the page is
+// created as a custom file under src/pages (SourceExt picks the extension,
+// 'astro' when empty) instead of a kit collection entry, and Template is
+// ignored — a page written from a source file is code, not kit data.
 type SitePageInput struct {
 	Route       string
 	Title       string
 	Description string
 	Template    string
 	AddToMenu   bool
+	Source      string
+	SourceExt   string
+}
+
+// HasSource reports whether the create payload carries page markup.
+func (in SitePageInput) HasSource() bool {
+	return in.Source != ""
+}
+
+// CleanSourceExt normalizes the source extension to a bare lowercase word,
+// defaulting to 'astro'.
+func (in SitePageInput) CleanSourceExt() string {
+	ext := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(in.SourceExt), "."))
+	if ext == "" {
+		return "astro"
+	}
+	return ext
 }
 
 // CleanRoute normalizes the payload's route to the shape the file path
@@ -144,6 +181,17 @@ func (in SitePageInput) Validate() error {
 	if utf8.RuneCountInString(strings.TrimSpace(in.Description)) > MaxSitePageDescriptionLength {
 		return ErrSitePageInvalid
 	}
+	if in.HasSource() {
+		if strings.TrimSpace(in.Source) == "" {
+			return ErrSitePageSourceInvalid
+		}
+		if len(in.Source) > MaxSitePageSourceBytes {
+			return ErrSitePageSourceTooLarge
+		}
+		if !sitePageSourceExts["."+in.CleanSourceExt()] {
+			return ErrSitePageSourceInvalid
+		}
+	}
 	switch strings.TrimSpace(in.Template) {
 	case "", PageTemplatePage, PageTemplateLanding, PageTemplateContacts:
 	default:
@@ -173,6 +221,96 @@ func (in SitePageChromeInput) Validate() error {
 	return validateSitePagePath(in.CleanEntry())
 }
 
+// SitePageSource is one page's own source text: a template page's 'pages'
+// collection entry (still JSON, edited as its document) or a custom page's
+// markup under src/pages. The json tags are the script's own, so its report
+// decodes straight into it.
+type SitePageSource struct {
+	File    string `json:"file"`
+	Content string `json:"content"`
+	Kind    string `json:"kind"`
+	Size    int64  `json:"size"`
+	// UpdatedAt is the file's last change, ISO 8601.
+	UpdatedAt string `json:"updatedAt"`
+}
+
+// SitePageSourceInput replaces one page's file content. The file is the
+// workspace path the inventory reported (src/content/pages/**/*.json or
+// src/pages/**/*.{astro,html,md,mdx}); the content is the whole new text.
+type SitePageSourceInput struct {
+	File    string
+	Content string
+}
+
+// ValidateSitePageSourceFile checks a page file path: project-relative,
+// forward slashes, no traversal or dotfiles, and one of the two shapes the
+// inventory reports — a 'pages' collection entry or a custom page markup file.
+// The scripts repeat the check: the two layers never disagree because both
+// reject the same shapes.
+func ValidateSitePageSourceFile(file string) error {
+	if file == "" || len(file) > 240 || strings.HasPrefix(file, "/") || strings.Contains(file, "\\") {
+		return ErrSitePageSourceInvalid
+	}
+	for _, r := range file {
+		if r < 0x20 || r == 0x7f {
+			return ErrSitePageSourceInvalid
+		}
+	}
+	segments := strings.Split(file, "/")
+	for _, seg := range segments {
+		if seg == "" || seg == "." || seg == ".." || strings.HasPrefix(seg, ".") {
+			return ErrSitePageSourceInvalid
+		}
+	}
+	base := segments[len(segments)-1]
+	dot := strings.LastIndex(base, ".")
+	if dot <= 0 {
+		return ErrSitePageSourceInvalid
+	}
+	ext := strings.ToLower(base[dot:])
+	switch {
+	case strings.HasPrefix(file, "src/content/pages/"):
+		if ext != ".json" {
+			return ErrSitePageSourceInvalid
+		}
+	case strings.HasPrefix(file, "src/pages/"):
+		if !sitePageSourceExts[ext] {
+			return ErrSitePageSourceInvalid
+		}
+	default:
+		return ErrSitePageSourceInvalid
+	}
+	// path.Clean is a second net over the segment walk: a file that normalizes
+	// to anything but itself has no business reaching the script.
+	if path.Clean(file) != file {
+		return ErrSitePageSourceInvalid
+	}
+	return nil
+}
+
+// Validate checks the source write before the script touches the workspace:
+// a known page file, a non-empty body within the byte cap, and — for a
+// 'pages' collection entry — a JSON object, because that file is data the
+// content pipeline reads back.
+func (in SitePageSourceInput) Validate() error {
+	if err := ValidateSitePageSourceFile(in.File); err != nil {
+		return err
+	}
+	if strings.TrimSpace(in.Content) == "" {
+		return ErrSitePageSourceInvalid
+	}
+	if len(in.Content) > MaxSitePageSourceBytes {
+		return ErrSitePageSourceTooLarge
+	}
+	if strings.HasPrefix(in.File, "src/content/pages/") {
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(in.Content), &obj); err != nil || obj == nil {
+			return ErrSitePageSourceInvalid
+		}
+	}
+	return nil
+}
+
 // Page errors (slice 3).
 var (
 	// ErrSitePageRouteInvalid refuses a route that is not a relative path of
@@ -189,4 +327,18 @@ var (
 	// ErrSitePageInvalid rejects a title, description or template the page
 	// could not carry.
 	ErrSitePageInvalid = errors.New("site page is invalid")
+	// ErrSitePageSourceNotFound refuses a source read or write for a page file
+	// the workspace does not have.
+	ErrSitePageSourceNotFound = errors.New("the site has no page file at this path")
+	// ErrSitePageSourceInvalid rejects a page source path or body the write
+	// could not carry — an unsafe path, an unsupported extension, an empty body
+	// or an entry that is not a JSON object.
+	ErrSitePageSourceInvalid = errors.New("site page source is invalid")
+	// ErrSitePageSourceTooLarge refuses a page source past the byte cap.
+	ErrSitePageSourceTooLarge = errors.New("site page source is too large")
+	// ErrSitePageSourceKit refuses to hand the kit's own generated markup to
+	// the code editor: the kit re-applies it from its templates, so an edit
+	// there would be overwritten; and a created page must not claim to be kit
+	// output it is not.
+	ErrSitePageSourceKit = errors.New("the kit's own page files are not editable here")
 )

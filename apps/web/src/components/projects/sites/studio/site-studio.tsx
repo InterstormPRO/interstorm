@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { SiteFormPanel } from "@/components/projects/sites/studio/site-form-panel";
 import { SiteInlineEditor } from "@/components/projects/sites/studio/site-inline-editor";
 import { SiteStudioChat } from "@/components/projects/sites/studio/site-studio-chat";
+import { SiteStudioCodeView } from "@/components/projects/sites/studio/site-studio-code-view";
 import { SiteStudioPagesStrip } from "@/components/projects/sites/studio/site-studio-pages-strip";
 import { useInlineField } from "@/components/projects/sites/studio/use-inline-field";
 import { useSitePreview } from "@/components/projects/sites/studio/use-site-preview";
@@ -232,6 +233,10 @@ export function SiteStudio({
 	// reachable through a switch instead of one very long scroll.
 	const [mobileView, setMobileView] = useState<"preview" | "chat">("preview");
 
+	// The preview column flips between the rendered page and its source file
+	// (the code view), which follows the active route like the frame does.
+	const [previewView, setPreviewView] = useState<"preview" | "code">("preview");
+
 	const src = preview.previewUrl
 		? activeRoute === "/"
 			? preview.previewUrl
@@ -321,9 +326,29 @@ export function SiteStudio({
 					)}
 				>
 					<div className="flex items-center gap-2 shrink-0">
-						<span className="text-xs text-muted-foreground shrink-0">
-							{t("sites.studio.preview.label")}
-						</span>
+						<div className="inline-flex items-center rounded-lg border border-border/60 p-0.5 shrink-0">
+							<Button
+								variant={previewView === "preview" ? "secondary" : "ghost"}
+								size="sm"
+								className="h-6 px-2 text-xs"
+								onClick={() => setPreviewView("preview")}
+							>
+								{t("sites.studio.preview.label")}
+							</Button>
+							<Button
+								variant={previewView === "code" ? "secondary" : "ghost"}
+								size="sm"
+								className="h-6 px-2 text-xs"
+								onClick={() => {
+									// The frame is about to unmount: its markers are gone.
+									inline.clear();
+									setPreviewView("code");
+								}}
+								disabled={!ready}
+							>
+								{t("sites.studio.code.tab")}
+							</Button>
+						</div>
 						<code className="text-[11px] font-mono truncate flex-1 text-muted-foreground">
 							{src ?? t("sites.studio.preview.starting")}
 						</code>
@@ -411,10 +436,20 @@ export function SiteStudio({
 						ref={previewBoxRef}
 						className={cn(
 							"relative flex-1 min-h-[420px] rounded-xl border border-border/60 bg-card overflow-hidden",
-							!src && "flex items-center justify-center",
+							!src &&
+								previewView !== "code" &&
+								"flex items-center justify-center",
 						)}
 					>
-						{src ? (
+						{previewView === "code" ? (
+							<SiteStudioCodeView
+								projectId={projectId}
+								siteId={site.id}
+								activeRoute={activeRoute}
+								canWrite={canWrite}
+								onSaved={onInlineSaved}
+							/>
+						) : src ? (
 							<iframe
 								ref={iframeRef}
 								src={src}
@@ -489,7 +524,7 @@ export function SiteStudio({
 						) : (
 							<Skeleton className="absolute inset-0 rounded-none" />
 						)}
-						{src && canWrite && (
+						{src && canWrite && previewView === "preview" && (
 							<SiteInlineEditor
 								projectId={projectId}
 								siteId={site.id}
@@ -503,7 +538,7 @@ export function SiteStudio({
 								onFocusField={inline.focus}
 							/>
 						)}
-						{src && canWrite && (
+						{src && canWrite && previewView === "preview" && (
 							// A clicked form opens its own panel instead of the field
 							// editor: its rows live in the site's tables, not in the page's
 							// content entry, so the two never show at once.

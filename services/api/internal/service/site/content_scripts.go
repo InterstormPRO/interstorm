@@ -3805,13 +3805,16 @@ console.log(JSON.stringify({ ok: true, pages }));
 
 `
 
-// pagesWriteScript lands one new page as a pages-collection entry: the route is
-// the file name, the template decides which blocks it starts with, and both are
-// data the studio edits afterwards. It refuses a file that is already there
-// ('exists') and a route an owner's page already answers ('hidden') - writing an
-// entry nobody can reach would look like a page and behave like nothing. The
-// menu entry travels to src/content/site/site.json, deduplicated by href, and the
-// report says whether the kit's route file is in place to serve the new page.
+// pagesWriteScript lands one new page: by default as a pages-collection entry
+// (the route is the file name, the template decides which blocks it starts
+// with, and both are data the studio edits afterwards), or — when the payload
+// carries staged markup — as a custom page file under src/pages, so an
+// existing source file can become a page verbatim. It refuses a file that is
+// already there ('exists') and a route an owner's page already answers
+// ('hidden') - writing an entry nobody can reach would look like a page and
+// behave like nothing. The menu entry travels to src/content/site/site.json,
+// deduplicated by href, and the report says whether the kit's route file is in
+// place to serve the new page.
 const pagesWriteScript = `import fs from 'node:fs';
 import path from 'node:path';
 
@@ -3846,6 +3849,58 @@ for (const s of segs) {
 }
 
 const dir = process.cwd();
+const want = route === 'home' || route === 'index' ? '/' : '/' + route;
+
+// --- the custom-source half: an existing page's markup becomes a page file ---
+// The body arrives base64-staged into /tmp (one tar upload), decoded here and
+// written verbatim under src/pages. A file claiming to be kit output is
+// refused ('kit'): the kit re-applies its own files, so a page born from it
+// would silently disappear from the inventory.
+if (input.sourceStaged === true) {
+  const SOURCE_EXTS = ['astro', 'html', 'md', 'mdx'];
+  const sourceExt = typeof input.sourceExt === 'string' && input.sourceExt
+    ? input.sourceExt.toLowerCase().replace(/^\.+/, '')
+    : 'astro';
+  if (SOURCE_EXTS.indexOf(sourceExt) < 0) FAIL('bad-source');
+  const staging = '/tmp/paca-page-source.b64';
+  let body = '';
+  try {
+    body = Buffer.from(fs.readFileSync(staging, 'utf8').trim(), 'base64').toString('utf8');
+    try { fs.unlinkSync(staging); } catch {}
+  } catch {
+    FAIL('staging-missing');
+  }
+  if (!body.trim()) FAIL('bad-source');
+  if (Buffer.byteLength(body, 'utf8') > 256 * 1024) FAIL('too-large');
+  if (body.slice(0, 400).indexOf('paca:site-kit') >= 0) FAIL('kit');
+  const baseRel = route === 'home' || route === 'index' ? 'index' : route;
+  const fileRel = 'src/pages/' + baseRel + '.' + sourceExt;
+  const fileFull = path.join(dir, fileRel);
+  if (fs.existsSync(fileFull)) FAIL('exists');
+  const entryRel = route === 'home' || route === 'index'
+    ? 'src/content/pages/home.json'
+    : 'src/content/pages/' + route + '.json';
+  if (fs.existsSync(path.join(dir, entryRel))) FAIL('hidden');
+  const shadow = ownerAnswers(want);
+  if (shadow) FAIL('hidden');
+  fs.mkdirSync(path.dirname(fileFull), { recursive: true });
+  if (!body.endsWith('\n')) body += '\n';
+  fs.writeFileSync(fileFull, body);
+  const st = fs.statSync(fileFull);
+  console.log(JSON.stringify({
+    ok: true,
+    kind: 'custom',
+    file: fileRel,
+    entry: '',
+    route: want,
+    size: st.size,
+    updatedAt: st.mtime.toISOString(),
+    menu: addMenu(want),
+    routeFile: 'ok',
+  }));
+  process.exit(0);
+}
+
 const entryRel = 'src/content/pages/' + route + '.json';
 const entryFull = path.join(dir, entryRel);
 if (fs.existsSync(entryFull)) FAIL('exists');
@@ -3999,7 +4054,6 @@ function ownerAnswers(want) {
   return hit;
 }
 
-const want = route === 'home' ? '/' : '/' + route;
 const shadow = ownerAnswers(want);
 if (shadow) FAIL('hidden');
 
@@ -4008,38 +4062,33 @@ fs.writeFileSync(entryFull, JSON.stringify(doc, null, 2) + '\n');
 
 // The menu lives in the site settings, never in a hardcoded header: adding the
 // page is one entry in site.json, and an href already there is left be.
-let menu = 'off';
-if (addToMenu) {
+function addMenu(href) {
+  if (!addToMenu) return 'off';
   const siteEntry = path.join(dir, 'src', 'content', 'site', 'site.json');
-  if (!fs.existsSync(siteEntry)) {
-    menu = 'skipped:no-settings';
-  } else {
-    try {
-      const settings = JSON.parse(fs.readFileSync(siteEntry, 'utf8'));
-      const items = Array.isArray(settings.menu) ? settings.menu : [];
-      if (items.some((item) => item && item.href === want)) {
-        menu = 'skipped:exists';
-      } else {
-        items.push({ label: title, href: want });
-        settings.menu = items;
-        fs.writeFileSync(siteEntry, JSON.stringify(settings, null, 2) + '\n');
-        menu = 'added';
-      }
-    } catch {
-      menu = 'skipped:broken-settings';
-    }
+  if (!fs.existsSync(siteEntry)) return 'skipped:no-settings';
+  try {
+    const settings = JSON.parse(fs.readFileSync(siteEntry, 'utf8'));
+    const items = Array.isArray(settings.menu) ? settings.menu : [];
+    if (items.some((item) => item && item.href === href)) return 'skipped:exists';
+    items.push({ label: title, href: href });
+    settings.menu = items;
+    fs.writeFileSync(siteEntry, JSON.stringify(settings, null, 2) + '\n');
+    return 'added';
+  } catch {
+    return 'skipped:broken-settings';
   }
 }
 
 const st = fs.statSync(entryFull);
 console.log(JSON.stringify({
   ok: true,
+  kind: 'template',
   file: entryRel,
   entry: route,
   route: want,
   size: st.size,
   updatedAt: st.mtime.toISOString(),
-  menu,
+  menu: addMenu(want),
   routeFile,
 }));
 
@@ -4113,6 +4162,132 @@ console.log(JSON.stringify({
 
 `
 
+// pageSourceScript reads and writes one page's own file text for the studio's
+// code view: a template page's 'pages' collection entry (a JSON document) or a
+// custom page's markup under src/pages. The path arrives as the inventory
+// reported it and is re-validated here — project-relative, forward slashes, no
+// traversal or dotfiles, only the two known shapes and their extensions. The
+// kit's own generated files answer 'kit' rather than being handed out or
+// overwritten: the kit re-applies them from its templates. A write decodes the
+// new text from the staging file one tar upload landed, refuses an empty body,
+// a byte count past the cap and a broken entry document ('bad-json'), and
+// reports the file's fresh size and timestamp.
+const pageSourceScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const FAIL = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+let input;
+try {
+  input = JSON.parse(Buffer.from(process.argv[2] || '', 'base64').toString('utf8'));
+} catch {
+  FAIL('bad-input');
+}
+if (!input || typeof input !== 'object') FAIL('bad-input');
+
+const KIT_MARK = 'paca:site-kit';
+const PAGE_EXTS = ['.astro', '.md', '.mdx', '.html'];
+const MAX_BYTES = 256 * 1024;
+
+const file = typeof input.file === 'string' ? input.file.trim() : '';
+if (!file || file.length > 240 || file.startsWith('/') || file.indexOf('\\') >= 0) FAIL('bad-file');
+for (let i = 0; i < file.length; i++) {
+  const c = file.charCodeAt(i);
+  if (c < 32 || c === 127) FAIL('bad-file');
+}
+const segs = file.split('/');
+for (const s of segs) {
+  if (!s || s === '.' || s === '..' || s.charAt(0) === '.') FAIL('bad-file');
+}
+const last = segs[segs.length - 1];
+const dot = last.lastIndexOf('.');
+if (dot <= 0) FAIL('bad-file');
+const ext = last.slice(dot).toLowerCase();
+const isEntry = file.indexOf('src/content/pages/') === 0;
+if (isEntry) {
+  if (ext !== '.json') FAIL('bad-file');
+} else if (file.indexOf('src/pages/') === 0) {
+  if (PAGE_EXTS.indexOf(ext) < 0) FAIL('bad-file');
+} else {
+  FAIL('bad-file');
+}
+
+const root = path.resolve(process.cwd());
+const full = path.resolve(root, file);
+if (full.indexOf(root + path.sep) !== 0) FAIL('bad-file');
+const kind = isEntry ? 'template' : 'custom';
+const op = input.op === 'write' ? 'write' : 'read';
+
+if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) FAIL('missing');
+
+if (op === 'read') {
+  let text = '';
+  try {
+    text = fs.readFileSync(full, 'utf8');
+  } catch {
+    FAIL('missing');
+  }
+  if (!isEntry && text.slice(0, 400).indexOf(KIT_MARK) >= 0) FAIL('kit');
+  if (Buffer.byteLength(text, 'utf8') > MAX_BYTES) FAIL('too-large');
+  const st = fs.statSync(full);
+  console.log(JSON.stringify({
+    ok: true,
+    op: 'read',
+    file,
+    content: text,
+    kind,
+    size: st.size,
+    updatedAt: st.mtime.toISOString(),
+  }));
+  process.exit(0);
+}
+
+let old = '';
+try {
+  old = fs.readFileSync(full, 'utf8');
+} catch {
+  FAIL('missing');
+}
+if (!isEntry && old.slice(0, 400).indexOf(KIT_MARK) >= 0) FAIL('kit');
+
+const staging = '/tmp/paca-page-source.b64';
+let raw = '';
+try {
+  raw = Buffer.from(fs.readFileSync(staging, 'utf8').trim(), 'base64').toString('utf8');
+  try { fs.unlinkSync(staging); } catch {}
+} catch {
+  FAIL('staging-missing');
+}
+if (!raw.trim()) FAIL('bad-source');
+if (Buffer.byteLength(raw, 'utf8') > MAX_BYTES) FAIL('too-large');
+if (isEntry) {
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    FAIL('bad-json');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) FAIL('bad-json');
+} else if (raw.slice(0, 400).indexOf(KIT_MARK) >= 0) {
+  FAIL('kit');
+}
+
+fs.writeFileSync(full, raw);
+const st = fs.statSync(full);
+console.log(JSON.stringify({
+  ok: true,
+  op: 'write',
+  file,
+  kind,
+  size: st.size,
+  updatedAt: st.mtime.toISOString(),
+}));
+
+`
+
 // contentScriptFiles maps every script filename to its contents — the
 // base64 writer below iterates it, so adding a script is one entry here.
 func contentScriptFiles() map[string]string {
@@ -4138,5 +4313,6 @@ func contentScriptFiles() map[string]string {
 		"pages.mjs":          pagesScript,
 		"pages-write.mjs":    pagesWriteScript,
 		"pages-chrome.mjs":   pagesChromeScript,
+		"page-source.mjs":    pageSourceScript,
 	}
 }

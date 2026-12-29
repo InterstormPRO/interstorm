@@ -2157,6 +2157,11 @@ export interface SitePageInput {
 	description?: string;
 	template?: SitePageTemplate;
 	add_to_menu?: boolean;
+	// Existing page markup: when present the page is created as a custom file
+	// under src/pages instead of a kit template, and source_ext picks its
+	// extension (.astro when omitted). Mirrors sitedom.SitePageInput.
+	source?: string;
+	source_ext?: string;
 }
 
 // The caps the service enforces — carried here so the panel can say so while
@@ -2223,6 +2228,121 @@ export async function setSitePageChrome(
 	);
 	return data.data;
 }
+
+// The caps and shapes one page source file follows — shared by the create
+// dialog's upload and the code view's save, and mirrored by the service.
+export const SITE_PAGE_SOURCE_MAX_BYTES = 256 * 1024;
+export const SITE_PAGE_SOURCE_EXTENSIONS = [
+	".astro",
+	".html",
+	".md",
+	".mdx",
+] as const;
+
+// Mirrors dto.SitePageSourceResponse: one page file's whole text as the code
+// view sees it. A template page's content is its 'pages' collection entry
+// (still JSON); a custom page's is the markup under src/pages.
+export interface SitePageSource {
+	file: string;
+	content: string;
+	kind: SitePageKind;
+	size: number;
+	updated_at: string;
+}
+
+export interface SitePageSourceInput {
+	file: string;
+	content: string;
+}
+
+// Why a source file cannot be used, checked before the request so the dialog
+// and the editor can say so inline. Mirrors the service's own refusals.
+export type SitePageSourceProblem = "empty" | "tooLarge" | "badJson";
+
+/** Checks one page source draft against the service's caps and shapes: a
+ * non-empty body under the byte ceiling, and a JSON object when the path is a
+ * 'pages' collection entry the kit parses as one. */
+export function validateSitePageSource(
+	file: string,
+	content: string,
+): SitePageSourceProblem | null {
+	if (content.trim() === "") return "empty";
+	if (new TextEncoder().encode(content).length > SITE_PAGE_SOURCE_MAX_BYTES) {
+		return "tooLarge";
+	}
+	if (file.startsWith("src/content/pages/")) {
+		try {
+			const parsed: unknown = JSON.parse(content);
+			if (
+				parsed === null ||
+				typeof parsed !== "object" ||
+				Array.isArray(parsed)
+			) {
+				return "badJson";
+			}
+		} catch {
+			return "badJson";
+		}
+	}
+	return null;
+}
+
+/** The extension of a picked file name ('.astro', '.html', ...), or null when
+ * the file is not one of the page markup formats the service accepts. */
+export function sitePageSourceExtension(fileName: string): string | null {
+	const dot = fileName.lastIndexOf(".");
+	if (dot < 0) return null;
+	const ext = fileName.slice(dot).toLowerCase();
+	return (SITE_PAGE_SOURCE_EXTENSIONS as readonly string[]).includes(ext)
+		? ext
+		: null;
+}
+
+/** One page's own source text, read from the site's workspace. */
+export async function getSitePageSource(
+	projectId: string,
+	siteId: string,
+	file: string,
+): Promise<SitePageSource> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<SitePageSource>
+	>(`/projects/${projectId}/sites/${siteId}/pages/source`, {
+		params: { file },
+	});
+	return data.data;
+}
+
+/** Replaces one page's file content; the workspace commits the change. */
+export async function saveSitePageSource(
+	projectId: string,
+	siteId: string,
+	input: SitePageSourceInput,
+): Promise<SitePageSource> {
+	const { data } = await apiClient.instance.put<
+		SuccessEnvelope<SitePageSource>
+	>(`/projects/${projectId}/sites/${siteId}/pages/source`, input);
+	return data.data;
+}
+
+export const sitePageSourceQueryOptions = (
+	projectId: string,
+	siteId: string,
+	file: string,
+) =>
+	queryOptions({
+		queryKey: [
+			...sitesKey(projectId),
+			siteId,
+			"pages",
+			"source",
+			file,
+		] as const,
+		queryFn: () => getSitePageSource(projectId, siteId, file),
+		// The file changes only when someone writes it — the studio's own saves
+		// and the page's invalidation keep the cache fresh — so a short window
+		// keeps a page switch cheap without hiding a fresh edit.
+		staleTime: 30_000,
+	});
 
 export const sitePagesQueryOptions = (projectId: string, siteId: string) =>
 	queryOptions({

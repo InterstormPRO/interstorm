@@ -779,13 +779,17 @@ type SiteFormDestinationsResponse struct {
 // SitePageRequest is the body for POST /projects/:projectId/sites/:siteId/
 // pages — one new page. route is the path under the site (a leading slash is
 // optional), template decides which kit components the page starts with and
-// add_to_menu appends it to the site settings' menu.
+// add_to_menu appends it to the site settings' menu. source, when set, is an
+// existing page's markup and creates a custom file under src/pages instead of
+// a kit entry; source_ext picks its extension ('astro' when empty).
 type SitePageRequest struct {
 	Route       string `json:"route"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Template    string `json:"template"`
 	AddToMenu   bool   `json:"add_to_menu"`
+	Source      string `json:"source"`
+	SourceExt   string `json:"source_ext"`
 }
 
 // ToDomain maps the payload onto the domain's create input.
@@ -796,6 +800,8 @@ func (req SitePageRequest) ToDomain() sitedom.SitePageInput {
 		Description: req.Description,
 		Template:    req.Template,
 		AddToMenu:   req.AddToMenu,
+		Source:      req.Source,
+		SourceExt:   req.SourceExt,
 	}
 }
 
@@ -863,6 +869,40 @@ func SitePageFromEntity(page sitedom.SitePage) SitePageResponse {
 // sorted by route. There is no page — a site's routes are a curated set.
 type SitePageListResponse struct {
 	Items []SitePageResponse `json:"items"`
+}
+
+// SitePageSourceRequest is the body for PUT /projects/:projectId/sites/
+// :siteId/pages/source — one page's whole new file text. file is the workspace
+// path the inventory reported; content replaces the file.
+type SitePageSourceRequest struct {
+	File    string `json:"file"`
+	Content string `json:"content"`
+}
+
+// ToDomain maps the payload onto the domain's source input.
+func (req SitePageSourceRequest) ToDomain() sitedom.SitePageSourceInput {
+	return sitedom.SitePageSourceInput{File: req.File, Content: req.Content}
+}
+
+// SitePageSourceResponse is what GET and PUT .../pages/source answer with:
+// the page file's whole text, its kind and its fresh size and timestamp.
+type SitePageSourceResponse struct {
+	File      string `json:"file"`
+	Content   string `json:"content"`
+	Kind      string `json:"kind"`
+	Size      int64  `json:"size"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+// SitePageSourceFromEntity maps one page source to its response view.
+func SitePageSourceFromEntity(src *sitedom.SitePageSource) SitePageSourceResponse {
+	return SitePageSourceResponse{
+		File:      src.File,
+		Content:   src.Content,
+		Kind:      src.Kind,
+		Size:      src.Size,
+		UpdatedAt: src.UpdatedAt,
+	}
 }
 
 // KitManifestResponse is what GET .../kit/manifest answers with: the kit's

@@ -1587,7 +1587,19 @@
 					"contacts": "带站点表单的联系我们"
 				},
 				"addToMenu": "添加到站点菜单",
-				"inMenu": "在菜单中"
+				"inMenu": "在菜单中",
+				"sourceLabel": "已有源代码文件",
+				"sourceHint": "加载 .astro、.html、.md 或 .mdx 文件，以自有标记创建页面而非使用模板",
+				"sourceChoose": "选择文件",
+				"sourceRemove": "移除文件",
+				"sourcePreviewLabel": "已加载源代码预览",
+				"sourceProblems": {
+					"unsupported": "不支持的文件类型。请使用 .astro、.html、.md 或 .mdx。",
+					"tooLarge": "文件超过 256 KB。",
+					"empty": "文件为空。",
+					"readFailed": "无法读取文件。"
+				}
+
 			},
 			"hosting": {
 				"title": "公开地址",
@@ -2151,6 +2163,23 @@
 				"refresh": "刷新",
 				"editableHint": "{{route}} —— 点击预览中的文字进行编辑",
 				"customHint": "{{route}} —— 自行排版，由智能体修改"
+			},
+			"code": {
+				"tab": "代码",
+				"loading": "正在读取页面源代码…",
+				"loadFailed": "无法读取此页面的源代码。",
+				"noPage": "站点中没有页面响应该路由。",
+				"save": "保存",
+				"saving": "保存中…",
+				"unsaved": "未保存的更改",
+				"reload": "重新加载",
+				"readOnly": "只读",
+				"editorLabel": "页面源代码",
+				"problems": {
+					"empty": "源代码不能为空。",
+					"tooLarge": "源代码超过 256 KB。",
+					"badJson": "条目必须是 JSON 对象。"
+				}
 			},
 			"preview": {
 				"label": "预览",

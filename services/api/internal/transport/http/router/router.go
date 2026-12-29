@@ -1983,6 +1983,12 @@ func New(deps Deps) http.Handler {
 						// the flags live in its 'pages' collection entry, the
 						// write auto-commits, so it sits on sites:write.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/pages/chrome", deps.Site.SetSitePageChrome)
+						// The code view behind one page: reading its file text is
+						// sites:read; saving it replaces the file and auto-commits,
+						// so it sits on sites:write like every other workspace
+						// write.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/pages/source", deps.Site.GetSitePageSource)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/pages/source", deps.Site.SaveSitePageSource)
 					})
 				}
 

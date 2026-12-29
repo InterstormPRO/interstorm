@@ -11,7 +11,12 @@ package sitesvc
 // The write half lands one new collection entry through pages-write.mjs, which
 // refuses a route the workspace already answers; the service maps that refusal to
 // the conflict the panel shows, and commits the new page the way an image upload
-// commits.
+// commits. The same script also lands a page from an existing source file: the
+// markup is staged into the environment and written verbatim as a custom page.
+//
+// page-source.mjs reads and saves one page's own file text for the studio's code
+// view — a template page's collection entry or a custom page's markup. Like the
+// chrome write it auto-commits, and a saved entry refreshes the schema dump.
 
 import (
 	"context"
@@ -24,7 +29,13 @@ import (
 
 	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
+
+// pageSourceStagingName is the staging file inside the environment's scratch
+// dir that carries a page's markup into the scripts: one tar upload lands it,
+// and the scripts decode the base64 and unlink it.
+const pageSourceStagingName = "paca-page-source.b64"
 
 // ListSitePages inventories the site's routes: pages.mjs joins the kit's
 // 'pages' collection with the .astro files under src/pages the kit does not own,
@@ -73,17 +84,30 @@ func (s *Service) CreateSitePage(ctx context.Context, projectID, siteID, actorID
 	if err != nil {
 		return nil, err
 	}
-	payload, err := json.Marshal(map[string]any{
+	fields := map[string]any{
 		"route":       in.CleanRoute(),
 		"title":       in.Title,
 		"description": in.Description,
-		"template":    in.Template,
 		"addToMenu":   in.AddToMenu,
 		// The page is written in the site's own language: the templates name
 		// their headings in the word table the script carries, and a locale the
 		// entry does not know falls back to English there.
 		"locale": site.DefaultLocale,
-	})
+	}
+	if in.HasSource() {
+		// An existing source file becomes a custom page verbatim: the markup
+		// travels as one staging upload, and the script writes it under
+		// src/pages instead of building a collection entry.
+		b64 := base64.StdEncoding.EncodeToString([]byte(in.Source))
+		if err := s.uploadTar(ctx, site, env, envScratchDir, map[string][]byte{pageSourceStagingName: []byte(b64)}); err != nil {
+			return nil, err
+		}
+		fields["sourceStaged"] = true
+		fields["sourceExt"] = in.CleanSourceExt()
+	} else {
+		fields["template"] = in.Template
+	}
+	payload, err := json.Marshal(fields)
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +120,7 @@ func (s *Service) CreateSitePage(ctx context.Context, projectID, siteID, actorID
 	}
 	var written struct {
 		OK        bool   `json:"ok"`
+		Kind      string `json:"kind"`
 		File      string `json:"file"`
 		Entry     string `json:"entry"`
 		Route     string `json:"route"`
@@ -106,25 +131,36 @@ func (s *Service) CreateSitePage(ctx context.Context, projectID, siteID, actorID
 	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &written); err != nil {
 		return nil, fmt.Errorf("%w: malformed write output: %v", sitedom.ErrContentExecFailed, err)
 	}
-	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: add page /"+in.CleanRoute()); err != nil {
+	// A custom page sits under src/pages and is only ever read as code; its
+	// locale follows the same first-segment rule the inventory applies.
+	kind := sitedom.PageKindTemplate
+	editable := true
+	toggleable := false
+	locale := site.DefaultLocale
+	if written.Kind == sitedom.PageKindCustom {
+		kind = sitedom.PageKindCustom
+		editable = false
+		locale = sitePageLocale(written.Route, site.Locales)
+	}
+	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: add page "+written.Route); err != nil {
 		return nil, err
 	}
-	// The entry the script just wrote is a template page, so it is editable and
-	// carries the address the inline editor saves to. The route comes back from
-	// the report rather than being rebuilt here: 'home' is the site root, and
-	// the script is the one place that knows how an entry id addresses itself.
+	// The route comes back from the report rather than being rebuilt here:
+	// 'home' is the site root, and the script is the one place that knows how
+	// an entry id addresses itself.
 	return &sitedom.SitePage{
 		Route:       written.Route,
 		File:        written.File,
-		Kind:        sitedom.PageKindTemplate,
+		Kind:        kind,
 		Entry:       written.Entry,
-		Editable:    true,
+		Editable:    editable,
 		InMenu:      written.Menu == "added",
-		Locale:      site.DefaultLocale,
+		Locale:      locale,
 		Title:       in.Title,
 		Description: in.Description,
 		UpdatedAt:   written.UpdatedAt,
 		Size:        written.Size,
+		Toggleable:  toggleable,
 	}, nil
 }
 
@@ -209,6 +245,109 @@ func (s *Service) SetSitePageChrome(ctx context.Context, projectID, siteID, acto
 	}, nil
 }
 
+// sitePageLocale reports the site language a route belongs to: its first
+// segment when it names one of the site's languages, empty otherwise. The same
+// rule pages.mjs applies to the inventory.
+func sitePageLocale(route string, locales []string) string {
+	route = strings.Trim(route, "/")
+	if route == "" {
+		return ""
+	}
+	first := strings.ToLower(strings.Split(route, "/")[0])
+	for _, code := range locales {
+		if strings.EqualFold(strings.TrimSpace(code), first) {
+			return first
+		}
+	}
+	return ""
+}
+
+// GetSitePageSource reads one page's whole file text for the studio's code
+// view. The path is the one the inventory reported and is validated here before
+// the environment exec; the script refuses a file the workspace does not have
+// and the kit's own generated markup.
+func (s *Service) GetSitePageSource(ctx context.Context, projectID, siteID uuid.UUID, file string) (*sitedom.SitePageSource, error) {
+	file = strings.TrimSpace(file)
+	if err := sitedom.ValidateSitePageSourceFile(file); err != nil {
+		return nil, err
+	}
+	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	payload, err := json.Marshal(map[string]any{"op": "read", "file": file})
+	if err != nil {
+		return nil, err
+	}
+	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "page-source.mjs", base64.StdEncoding.EncodeToString(payload))
+	if err != nil {
+		return nil, err
+	}
+	if exitCode != 0 {
+		return nil, mapSitePageSourceFailure(out)
+	}
+	var src sitedom.SitePageSource
+	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &src); err != nil {
+		return nil, fmt.Errorf("%w: malformed page source output: %v", sitedom.ErrContentExecFailed, err)
+	}
+	if src.File == "" {
+		src.File = file
+	}
+	return &src, nil
+}
+
+// SaveSitePageSource replaces one page's whole file text and auto-commits the
+// workspace when the site has a Git repository linked, like the chrome write.
+// The body validates here first (path shape, byte cap, a collection entry must
+// still be a JSON object); the script re-checks the same rules inside the
+// environment. A saved entry refreshes the schema dump best-effort, because a
+// hand-edited entry can gain fields the content editor should see.
+func (s *Service) SaveSitePageSource(ctx context.Context, projectID, siteID, actorID uuid.UUID, in sitedom.SitePageSourceInput) (*sitedom.SitePageSource, error) {
+	in.File = strings.TrimSpace(in.File)
+	if err := in.Validate(); err != nil {
+		return nil, err
+	}
+	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	b64 := base64.StdEncoding.EncodeToString([]byte(in.Content))
+	if err := s.uploadTar(ctx, site, env, envScratchDir, map[string][]byte{pageSourceStagingName: []byte(b64)}); err != nil {
+		return nil, err
+	}
+	payload, err := json.Marshal(map[string]any{"op": "write", "file": in.File})
+	if err != nil {
+		return nil, err
+	}
+	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "page-source.mjs", base64.StdEncoding.EncodeToString(payload))
+	if err != nil {
+		return nil, err
+	}
+	if exitCode != 0 {
+		return nil, mapSitePageSourceFailure(out)
+	}
+	var written sitedom.SitePageSource
+	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &written); err != nil {
+		return nil, fmt.Errorf("%w: malformed page source output: %v", sitedom.ErrContentExecFailed, err)
+	}
+	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: edit "+in.File); err != nil {
+		return nil, err
+	}
+	if strings.HasPrefix(in.File, "src/content/pages/") {
+		// Best effort, like a saved entry: the write landed either way, and a
+		// failed refresh only means the next read refreshes again.
+		_, _ = s.RefreshContentSchemas(ctx, projectID, siteID)
+	}
+	s.record(ctx, site, events.TopicSiteUpdated)
+	return &sitedom.SitePageSource{
+		File:      in.File,
+		Content:   in.Content,
+		Kind:      written.Kind,
+		Size:      written.Size,
+		UpdatedAt: written.UpdatedAt,
+	}, nil
+}
+
 // ensureKitChromeSchema re-applies the kit when the workspace's collections
 // schema knows nothing about the chrome flags. The probe is one grep inside
 // the site's directory: a workspace the exec cannot reach at all is left for
@@ -243,11 +382,45 @@ func mapSitePageScriptFailure(out string) error {
 			return sitedom.ErrSitePageMissing
 		case "bad-route":
 			return sitedom.ErrSitePageRouteInvalid
+		case "bad-source", "staging-missing", "bad-json":
+			return sitedom.ErrSitePageSourceInvalid
+		case "too-large":
+			return sitedom.ErrSitePageSourceTooLarge
+		case "kit":
+			return sitedom.ErrSitePageSourceKit
 		default:
 			return sitedom.ErrSitePageInvalid
 		}
 	}
 	return fmt.Errorf("%w: writing page failed: %s", sitedom.ErrContentExecFailed, tailOutput(out))
+}
+
+// mapSitePageSourceFailure turns page-source.mjs's refusal into the sentinel
+// the error surface knows: a missing file is the not-found, the kit's own
+// markup and an oversized body have their own answers, and everything else is
+// the invalid source — the script only refuses what the domain already
+// validated, so a report that is not there at all is an exec problem.
+func mapSitePageSourceFailure(out string) error {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	var report struct {
+		OK     bool   `json:"ok"`
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &report); err == nil && !report.OK {
+		switch report.Reason {
+		case "missing":
+			return sitedom.ErrSitePageSourceNotFound
+		case "kit":
+			return sitedom.ErrSitePageSourceKit
+		case "too-large":
+			return sitedom.ErrSitePageSourceTooLarge
+		case "staging-missing":
+			return fmt.Errorf("%w: the upload staging file is gone", sitedom.ErrContentExecFailed)
+		default:
+			return sitedom.ErrSitePageSourceInvalid
+		}
+	}
+	return fmt.Errorf("%w: page source failed: %s", sitedom.ErrContentExecFailed, tailOutput(out))
 }
 
 // GetKitManifest reads the kit's editable-field contract out of the site's

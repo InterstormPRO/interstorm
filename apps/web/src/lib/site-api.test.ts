@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockGet, mockPost } = vi.hoisted(() => ({
+const { mockGet, mockPost, mockPut } = vi.hoisted(() => ({
 	mockGet: vi.fn(),
 	mockPost: vi.fn(),
+	mockPut: vi.fn(),
 }));
 
 vi.mock("./api-client", () => ({
@@ -10,7 +11,7 @@ vi.mock("./api-client", () => ({
 		instance: {
 			get: mockGet,
 			post: mockPost,
-			put: vi.fn(),
+			put: mockPut,
 			patch: vi.fn(),
 			delete: vi.fn(),
 		},
@@ -26,18 +27,23 @@ import {
 	EMPTY_SITE_BRANDING,
 	ensureSiteWorkspaceFolder,
 	filterSiteImagesByPage,
+	getSitePageSource,
 	imagePageForEntry,
 	imagePageForSitePage,
 	isReservedSiteSlug,
 	isValidSiteSlug,
 	listSiteImages,
+	SITE_PAGE_SOURCE_MAX_BYTES,
 	SITE_SLUG_MAX_LENGTH,
 	SITE_WORKSPACE_DIR,
+	saveSitePageSource,
 	siteImagePageFromRoute,
 	siteImagesQueryOptions,
+	sitePageSourceExtension,
 	siteWorkspaceDir,
 	slugifySiteName,
 	uploadSiteImage,
+	validateSitePageSource,
 } from "./site-api";
 
 // The dump hands back project-relative entry paths and the entry endpoints
@@ -414,6 +420,105 @@ describe("image library page folders", () => {
 		expect(mockPost).toHaveBeenLastCalledWith(
 			"/projects/proj-1/sites/site-1/images",
 			{ name: "hero.png", content_base64: "YWJj", page: "about" },
+		);
+	});
+});
+
+// The code view and the create dialog share the service's caps and shapes:
+// checking them client-side keeps the refusal inline instead of a round trip.
+describe("page source validation", () => {
+	it("accepts the page markup formats by extension", () => {
+		expect(sitePageSourceExtension("promo.astro")).toBe(".astro");
+		expect(sitePageSourceExtension("docs/README.MDX")).toBe(".mdx");
+		expect(sitePageSourceExtension("index.html")).toBe(".html");
+		expect(sitePageSourceExtension("notes.md")).toBe(".md");
+		expect(sitePageSourceExtension("script.js")).toBeNull();
+		expect(sitePageSourceExtension("noextension")).toBeNull();
+	});
+
+	it("checks markup sources for emptiness and the byte ceiling", () => {
+		expect(
+			validateSitePageSource("src/pages/old.astro", "<h1>x</h1>\n"),
+		).toBeNull();
+		expect(validateSitePageSource("src/pages/old.astro", " \n\t")).toBe(
+			"empty",
+		);
+		expect(
+			validateSitePageSource(
+				"src/pages/old.astro",
+				"a".repeat(SITE_PAGE_SOURCE_MAX_BYTES + 1),
+			),
+		).toBe("tooLarge");
+		// Markup is arbitrary text: only collection entries are JSON documents.
+		expect(
+			validateSitePageSource("src/pages/old.astro", "not json"),
+		).toBeNull();
+	});
+
+	it("requires a JSON object for a pages collection entry", () => {
+		expect(
+			validateSitePageSource(
+				"src/content/pages/about.json",
+				'{"title":"About"}',
+			),
+		).toBeNull();
+		expect(
+			validateSitePageSource("src/content/pages/about.json", "{not json"),
+		).toBe("badJson");
+		expect(
+			validateSitePageSource("src/content/pages/about.json", "[1,2]"),
+		).toBe("badJson");
+		expect(validateSitePageSource("src/content/pages/about.json", "null")).toBe(
+			"badJson",
+		);
+	});
+});
+
+describe("page source api", () => {
+	beforeEach(() => {
+		mockGet.mockReset();
+		mockPut.mockReset();
+	});
+
+	it("reads the source by file query parameter", async () => {
+		const source = {
+			file: "src/pages/old.astro",
+			content: "<h1>Old</h1>\n",
+			kind: "custom",
+			size: 14,
+			updated_at: "2026-01-01T00:00:00.000Z",
+		};
+		mockGet.mockResolvedValue({ data: { data: source } });
+
+		await expect(
+			getSitePageSource("proj-1", "site-1", "src/pages/old.astro"),
+		).resolves.toEqual(source);
+		expect(mockGet).toHaveBeenCalledWith(
+			"/projects/proj-1/sites/site-1/pages/source",
+			{ params: { file: "src/pages/old.astro" } },
+		);
+	});
+
+	it("writes the source through the put body", async () => {
+		const saved = {
+			file: "src/content/pages/about.json",
+			content: '{"title":"About us"}\n',
+			kind: "template",
+			size: 23,
+			updated_at: "2026-01-01T00:00:00.000Z",
+		};
+		mockPut.mockResolvedValue({ data: { data: saved } });
+		const input = {
+			file: "src/content/pages/about.json",
+			content: '{"title":"About us"}\n',
+		};
+
+		await expect(
+			saveSitePageSource("proj-1", "site-1", input),
+		).resolves.toEqual(saved);
+		expect(mockPut).toHaveBeenCalledWith(
+			"/projects/proj-1/sites/site-1/pages/source",
+			input,
 		);
 	});
 });

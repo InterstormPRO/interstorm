@@ -265,6 +265,19 @@ type Service interface {
 	// strip them on the next content read. The entry auto-commits when the
 	// site has a Git repository linked.
 	SetSitePageChrome(ctx context.Context, projectID, siteID, actorID uuid.UUID, in SitePageChromeInput) (*SitePage, error)
+	// GetSitePageSource reads one page's own file text live from the
+	// workspace: a template page's 'pages' collection entry or a custom
+	// page's markup under src/pages. The path is the one the inventory
+	// reported; a file the workspace does not have is refused, and so is
+	// the kit's own generated markup, which the kit re-applies from its
+	// templates.
+	GetSitePageSource(ctx context.Context, projectID, siteID uuid.UUID, file string) (*SitePageSource, error)
+	// SaveSitePageSource replaces one page's file text and auto-commits it
+	// when the site has a Git repository linked — the code view's save. A
+	// collection entry must still be a JSON object; a custom page's body
+	// must not carry the kit's marker; an existing page is edited, never
+	// created here.
+	SaveSitePageSource(ctx context.Context, projectID, siteID, actorID uuid.UUID, in SitePageSourceInput) (*SitePageSource, error)
 	// GetKitManifest reads the kit's editable-field contract from
 	// src/paca-kit/kit.manifest.json inside the site's environment. A workspace
 	// whose kit carries no manifest answers an empty one rather than an error —

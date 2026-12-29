@@ -1874,13 +1874,15 @@ func (h *SiteHandler) ListFormDestinations(w http.ResponseWriter, r *http.Reques
 // Pages (slice 3)
 // =========================================================================
 //
-// The inventory and the one write behind it: a site's routes, read live from
-// the workspace, and a new page over the site kit's layout. There is no edit
-// or delete of a route here on purpose — a page's structure belongs to whoever
-// wrote it, and reshaping one is the AI panel's job ("Править с ИИ"). What the
-// studio edits inline is a template page's content, through the content-entry
-// routes, and the kit's manifest below is what tells the editor which fields a
-// page has.
+// The inventory and the writes behind it: a site's routes, read live from the
+// workspace, a new page over the site kit's layout (or from an existing source
+// file), the chrome toggles and the code view that reads and saves one page's
+// own file text. There is no delete of a route here on purpose — a page's
+// structure belongs to whoever wrote it, and reshaping one is the AI panel's
+// job ("Править с ИИ"). What the studio edits inline is a template page's
+// content, through the content-entry routes; the code view edits the file
+// text itself; and the kit's manifest below is what tells the editor which
+// fields a page has.
 
 // ListSitePages handles GET /projects/:projectId/sites/:siteId/pages — the
 // site's routes, sorted: the kit's 'pages' collection entries (kind template,
@@ -1956,6 +1958,51 @@ func (h *SiteHandler) SetSitePageChrome(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	presenter.OK(w, r, dto.SitePageFromEntity(*page))
+}
+
+// GetSitePageSource handles GET /projects/:projectId/sites/:siteId/pages/
+// source?file=... — one page's whole file text for the studio's code view. The
+// path is the workspace path the inventory reported (a 'pages' collection entry
+// or a custom page under src/pages); a bad path answers
+// SITE_PAGE_SOURCE_INVALID, a file the workspace does not have
+// SITE_PAGE_SOURCE_NOT_FOUND, and the kit's own generated markup
+// SITE_PAGE_SOURCE_KIT.
+func (h *SiteHandler) GetSitePageSource(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	src, err := h.svc.GetSitePageSource(r.Context(), projectID, siteID, r.URL.Query().Get("file"))
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SitePageSourceFromEntity(src))
+}
+
+// SaveSitePageSource handles PUT /projects/:projectId/sites/:siteId/pages/
+// source — the code view's save: the whole new file text replaces the page's
+// file and auto-commits when the site has a Git repository linked. The domain
+// validates the path, the byte cap and a collection entry's JSON shape before
+// the workspace is touched.
+func (h *SiteHandler) SaveSitePageSource(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SitePageSourceRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	src, err := h.svc.SaveSitePageSource(r.Context(), projectID, siteID, callerID, req.ToDomain())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SitePageSourceFromEntity(src))
 }
 
 // GetKitManifest handles GET /projects/:projectId/sites/:siteId/kit/manifest —

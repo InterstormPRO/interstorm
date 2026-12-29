@@ -567,6 +567,14 @@ export const ApiErrorCode = {
 	SitePageNotFound: "SITE_PAGE_NOT_FOUND",
 	// A title, description or template the new page could not carry — 400.
 	SitePageInvalid: "SITE_PAGE_INVALID",
+	// The page file the code view asked for is not in the workspace — 404.
+	SitePageSourceNotFound: "SITE_PAGE_SOURCE_NOT_FOUND",
+	// The source text or path the code view sent was refused — 400.
+	SitePageSourceInvalid: "SITE_PAGE_SOURCE_INVALID",
+	// The source file is over the 256 KB cap — 413.
+	SitePageSourceTooLarge: "SITE_PAGE_SOURCE_TOO_LARGE",
+	// The file belongs to the site kit and is edited through its entries — 400.
+	SitePageSourceKit: "SITE_PAGE_SOURCE_KIT",
 
 	// Hosting and domain (slice F) — see components/projects/sites/
 	// site-hosting-panel.tsx and site-api.ts.

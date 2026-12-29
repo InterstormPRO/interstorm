@@ -1587,7 +1587,19 @@
 					"contacts": "Contacts with the site's form"
 				},
 				"addToMenu": "Add to the site menu",
-				"inMenu": "In the menu"
+				"inMenu": "In the menu",
+				"sourceLabel": "Existing source file",
+				"sourceHint": "Load an .astro, .html, .md or .mdx file to create the page as its own markup",
+				"sourceChoose": "Choose file",
+				"sourceRemove": "Remove file",
+				"sourcePreviewLabel": "Loaded source preview",
+				"sourceProblems": {
+					"unsupported": "Unsupported file type. Use .astro, .html, .md or .mdx.",
+					"tooLarge": "The file is larger than 256 KB.",
+					"empty": "The file is empty.",
+					"readFailed": "Could not read the file."
+				}
+
 			},
 			"hosting": {
 				"title": "Public address",
@@ -2151,6 +2163,23 @@
 				"refresh": "Refresh",
 				"editableHint": "{{route}} — click the text in the preview to edit it",
 				"customHint": "{{route}} — hand-written markup, the agent edits it"
+			},
+			"code": {
+				"tab": "Code",
+				"loading": "Reading the page source…",
+				"loadFailed": "Could not read this page's source.",
+				"noPage": "No page on the site answers this route.",
+				"save": "Save",
+				"saving": "Saving…",
+				"unsaved": "Unsaved changes",
+				"reload": "Reload",
+				"readOnly": "Read only",
+				"editorLabel": "Page source",
+				"problems": {
+					"empty": "The source cannot be empty.",
+					"tooLarge": "The source is larger than 256 KB.",
+					"badJson": "The entry must be a JSON object."
+				}
 			},
 			"preview": {
 				"label": "Preview",

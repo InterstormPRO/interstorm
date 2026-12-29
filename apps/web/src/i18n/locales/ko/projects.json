@@ -1587,7 +1587,19 @@
 					"contacts": "사이트 양식이 있는 연락처"
 				},
 				"addToMenu": "사이트 메뉴에 추가",
-				"inMenu": "메뉴에 표시"
+				"inMenu": "메뉴에 표시",
+				"sourceLabel": "기존 소스 파일",
+				"sourceHint": ".astro, .html, .md, .mdx 파일을 불러오면 템플릿 대신 자체 마크업으로 페이지를 만듭니다",
+				"sourceChoose": "파일 선택",
+				"sourceRemove": "파일 제거",
+				"sourcePreviewLabel": "불러온 소스 미리보기",
+				"sourceProblems": {
+					"unsupported": "지원하지 않는 파일 형식입니다. .astro, .html, .md, .mdx 중 하나를 사용하세요.",
+					"tooLarge": "파일이 256KB를 넘습니다.",
+					"empty": "파일이 비어 있습니다.",
+					"readFailed": "파일을 읽지 못했습니다."
+				}
+
 			},
 			"hosting": {
 				"title": "공개 주소",
@@ -2151,6 +2163,23 @@
 				"refresh": "새로고침",
 				"editableHint": "{{route}} — 미리보기 텍스트를 클릭해 편집",
 				"customHint": "{{route}} — 직접 작성한 마크업, 에이전트가 편집"
+			},
+			"code": {
+				"tab": "코드",
+				"loading": "페이지 소스를 읽는 중…",
+				"loadFailed": "이 페이지의 소스를 읽지 못했습니다.",
+				"noPage": "이 경로에 응답하는 페이지가 없습니다.",
+				"save": "저장",
+				"saving": "저장 중…",
+				"unsaved": "저장하지 않은 변경 사항",
+				"reload": "새로고침",
+				"readOnly": "읽기 전용",
+				"editorLabel": "페이지 소스",
+				"problems": {
+					"empty": "소스는 비워 둘 수 없습니다.",
+					"tooLarge": "소스가 256KB를 넘습니다.",
+					"badJson": "항목은 JSON 객체여야 합니다."
+				}
 			},
 			"preview": {
 				"label": "미리보기",

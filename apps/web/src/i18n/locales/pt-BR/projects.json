@@ -1587,7 +1587,19 @@
 					"contacts": "Contato com o formulário do site"
 				},
 				"addToMenu": "Adicionar ao menu do site",
-				"inMenu": "No menu"
+				"inMenu": "No menu",
+				"sourceLabel": "Arquivo de código existente",
+				"sourceHint": "Carregue um arquivo .astro, .html, .md ou .mdx para criar a página com a própria marcação",
+				"sourceChoose": "Escolher arquivo",
+				"sourceRemove": "Remover arquivo",
+				"sourcePreviewLabel": "Prévia do código carregado",
+				"sourceProblems": {
+					"unsupported": "Tipo de arquivo não suportado. Use .astro, .html, .md ou .mdx.",
+					"tooLarge": "O arquivo tem mais de 256 KB.",
+					"empty": "O arquivo está vazio.",
+					"readFailed": "Não foi possível ler o arquivo."
+				}
+
 			},
 			"hosting": {
 				"title": "Endereço público",
@@ -2151,6 +2163,23 @@
 				"refresh": "Atualizar",
 				"editableHint": "{{route}} — clique no texto da pré-visualização",
 				"customHint": "{{route}} — markup próprio, o agente edita"
+			},
+			"code": {
+				"tab": "Código",
+				"loading": "Lendo o código da página…",
+				"loadFailed": "Não foi possível ler o código desta página.",
+				"noPage": "Nenhuma página do site responde a esta rota.",
+				"save": "Salvar",
+				"saving": "Salvando…",
+				"unsaved": "Alterações não salvas",
+				"reload": "Recarregar",
+				"readOnly": "Somente leitura",
+				"editorLabel": "Código da página",
+				"problems": {
+					"empty": "O código não pode ficar vazio.",
+					"tooLarge": "O código tem mais de 256 KB.",
+					"badJson": "A entrada precisa ser um objeto JSON."
+				}
 			},
 			"preview": {
 				"label": "Pré-visualização",

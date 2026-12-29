@@ -949,6 +949,14 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusNotFound, apierr.CodeSitePageNotFound
 	case errors.Is(err, sitedom.ErrSitePageInvalid):
 		return http.StatusBadRequest, apierr.CodeSitePageInvalid
+	case errors.Is(err, sitedom.ErrSitePageSourceNotFound):
+		return http.StatusNotFound, apierr.CodeSitePageSourceNotFound
+	case errors.Is(err, sitedom.ErrSitePageSourceInvalid):
+		return http.StatusBadRequest, apierr.CodeSitePageSourceInvalid
+	case errors.Is(err, sitedom.ErrSitePageSourceTooLarge):
+		return http.StatusRequestEntityTooLarge, apierr.CodeSitePageSourceTooLarge
+	case errors.Is(err, sitedom.ErrSitePageSourceKit):
+		return http.StatusBadRequest, apierr.CodeSitePageSourceKit
 	// --- Automation errors -----------------------------------------------------
 	case errors.Is(err, automationdom.ErrNotFound):
 		return http.StatusNotFound, apierr.CodeAutomationNotFound

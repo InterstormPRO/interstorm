@@ -1587,7 +1587,19 @@
 					"contacts": "サイトフォーム付きのお問い合わせ"
 				},
 				"addToMenu": "サイトのメニューに追加",
-				"inMenu": "メニュー内"
+				"inMenu": "メニュー内",
+				"sourceLabel": "既存のソースファイル",
+				"sourceHint": ".astro、.html、.md、.mdx ファイルを読み込むと、テンプレートではなく独自のマークアップでページを作成します",
+				"sourceChoose": "ファイルを選択",
+				"sourceRemove": "ファイルを外す",
+				"sourcePreviewLabel": "読み込んだソースのプレビュー",
+				"sourceProblems": {
+					"unsupported": "対応していないファイル形式です。.astro、.html、.md、.mdx を使用してください。",
+					"tooLarge": "ファイルが 256 KB を超えています。",
+					"empty": "ファイルが空です。",
+					"readFailed": "ファイルを読み込めませんでした。"
+				}
+
 			},
 			"hosting": {
 				"title": "公開アドレス",
@@ -2151,6 +2163,23 @@
 				"refresh": "更新",
 				"editableHint": "{{route}} — プレビューのテキストをクリックして編集",
 				"customHint": "{{route}} — 自作マークアップ、編集はエージェントへ"
+			},
+			"code": {
+				"tab": "コード",
+				"loading": "ページのソースを読み込み中…",
+				"loadFailed": "このページのソースを読み込めませんでした。",
+				"noPage": "このルートに応答するページはありません。",
+				"save": "保存",
+				"saving": "保存中…",
+				"unsaved": "未保存の変更",
+				"reload": "再読み込み",
+				"readOnly": "読み取り専用",
+				"editorLabel": "ページのソース",
+				"problems": {
+					"empty": "ソースは空にできません。",
+					"tooLarge": "ソースが 256 KB を超えています。",
+					"badJson": "エントリは JSON オブジェクトである必要があります。"
+				}
 			},
 			"preview": {
 				"label": "プレビュー",

@@ -43,12 +43,15 @@ type pagesPage struct {
 type pagesReport struct {
 	OK        bool   `json:"ok"`
 	Reason    string `json:"reason"`
+	Kind      string `json:"kind"`
 	File      string `json:"file"`
 	Entry     string `json:"entry"`
 	Route     string `json:"route"`
 	Size      int64  `json:"size"`
 	UpdatedAt string `json:"updatedAt"`
 	Menu      string `json:"menu"`
+	// Content is page-source.mjs's read answer — the whole file text.
+	Content string `json:"content"`
 	// 'ok' when src/pages/[...route].astro is there to serve the new entry,
 	// 'missing' when the kit never ran — a page nobody can reach is worth
 	// reporting rather than hiding.
@@ -59,9 +62,9 @@ type pagesReport struct {
 	HideFooter bool `json:"hideFooter"`
 }
 
-// pagesScripts writes all three embedded scripts into a temp dir and
+// pagesScripts writes the embedded page scripts into a temp dir and
 // syntax-checks them, so every test below runs exactly the bytes the product
-// ships.
+// ships (page-source.mjs is checked here too; pageSourceFile returns its path).
 func pagesScripts(t *testing.T) (node, listFile, writeFile, chromeFile string) {
 	t.Helper()
 	node = nodeBin(t)
@@ -70,9 +73,10 @@ func pagesScripts(t *testing.T) (node, listFile, writeFile, chromeFile string) {
 	writeFile = filepath.Join(dir, "pages-write.mjs")
 	chromeFile = filepath.Join(dir, "pages-chrome.mjs")
 	for name, body := range map[string]string{
-		listFile:   pagesScript,
-		writeFile:  pagesWriteScript,
-		chromeFile: pagesChromeScript,
+		listFile:                              pagesScript,
+		writeFile:                             pagesWriteScript,
+		chromeFile:                            pagesChromeScript,
+		filepath.Join(dir, "page-source.mjs"): pageSourceScript,
 	} {
 		if err := os.WriteFile(name, []byte(body), 0o600); err != nil {
 			t.Fatalf("write %s: %v", name, err)
@@ -82,6 +86,40 @@ func pagesScripts(t *testing.T) (node, listFile, writeFile, chromeFile string) {
 		}
 	}
 	return node, listFile, writeFile, chromeFile
+}
+
+// pageSourceFile writes page-source.mjs into a temp dir and syntax-checks it,
+// returning the node binary and the script path.
+func pageSourceFile(t *testing.T) (node, file string) {
+	t.Helper()
+	node = nodeBin(t)
+	file = filepath.Join(t.TempDir(), "page-source.mjs")
+	if err := os.WriteFile(file, []byte(pageSourceScript), 0o600); err != nil {
+		t.Fatalf("write page-source.mjs: %v", err)
+	}
+	if out, err := exec.Command(node, "--check", file).CombinedOutput(); err != nil {
+		t.Fatalf("page-source.mjs does not parse: %v\n%s", err, out)
+	}
+	return node, file
+}
+
+// stagePageSource writes the page source's staging file the way the service's
+// tar upload does. The scripts read a fixed /tmp path, so a host without a
+// writable /tmp skips rather than fails.
+func stagePageSource(t *testing.T, content string) {
+	t.Helper()
+	if err := os.WriteFile("/tmp/paca-page-source.b64", []byte(base64.StdEncoding.EncodeToString([]byte(content))), 0o600); err != nil {
+		t.Skipf("the page scripts stage through /tmp: %v", err)
+	}
+}
+
+// clearPageSourceStaging removes any staging file a refused call left behind,
+// so a "no staging" case starts from a clean /tmp.
+func clearPageSourceStaging(t *testing.T) {
+	t.Helper()
+	if err := os.Remove("/tmp/paca-page-source.b64"); err != nil && !os.IsNotExist(err) {
+		t.Skipf("the page scripts stage through /tmp: %v", err)
+	}
 }
 
 // execPages runs one script with a base64 JSON argv and decodes its report.
@@ -658,5 +696,225 @@ func TestPagesChromeRefusesMissingAndBadEntries(t *testing.T) {
 		if report.OK || report.Reason != "bad-entry" {
 			t.Errorf("entry %q = %+v, want the bad-entry refusal", entry, report)
 		}
+	}
+}
+
+// -------------------------------------------------------------------------
+// Pages from an existing source file
+// -------------------------------------------------------------------------
+
+// A page born from a staged source file is written verbatim under src/pages —
+// a custom page the inventory lists and the code view edits, never a collection
+// entry — and its menu href travels the same way a template page's does.
+func TestPagesWriteCustomSourceLandsMarkup(t *testing.T) {
+	node, _, writeFile, _ := pagesScripts(t)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/content/site/site.json", `{
+  "name": "Site",
+  "menu": [],
+  "contacts": {},
+  "socials": []
+}
+`)
+	source := "---\nconst title = 'Promo';\n---\n<h1>{title}</h1>\n"
+	stagePageSource(t, source)
+
+	report := execPages(t, node, writeFile, dir, map[string]any{
+		"route": "promo", "title": "Promo", "sourceStaged": true, "sourceExt": "astro", "addToMenu": true,
+	})
+	if report.Kind != "custom" || report.File != "src/pages/promo.astro" || report.Entry != "" || report.Route != "/promo" {
+		t.Fatalf("report = %+v, want a custom page file at /promo", report)
+	}
+	if report.Menu != "added" || report.Size <= 0 || report.UpdatedAt == "" {
+		t.Errorf("report = %+v, want the menu entry and the file's identity", report)
+	}
+	if got := readFileString(t, dir, "src/pages/promo.astro"); got != source {
+		t.Errorf("written page:\n%s\nwant:\n%s", got, source)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "src", "content", "pages", "promo.json")); err == nil {
+		t.Error("a custom page must not write a pages collection entry")
+	}
+	if body := readFileString(t, dir, "src/content/site/site.json"); !strings.Contains(body, `"/promo"`) {
+		t.Errorf("menu did not grow:\n%s", body)
+	}
+}
+
+func TestPagesWriteCustomSourceRefusals(t *testing.T) {
+	node, _, writeFile, _ := pagesScripts(t)
+
+	// An owner's file already answers the route: the write is refused like an
+	// existing entry and the file is left alone.
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/pages/promo.astro", "<h1>Old</h1>\n")
+	stagePageSource(t, "<h1>New</h1>\n")
+	report := execPages(t, node, writeFile, dir, map[string]any{
+		"route": "promo", "title": "Promo", "sourceStaged": true, "sourceExt": "astro",
+	})
+	if report.OK || report.Reason != "exists" {
+		t.Fatalf("existing file = %+v, want the exists refusal", report)
+	}
+	if got := readFileString(t, dir, "src/pages/promo.astro"); got != "<h1>Old</h1>\n" {
+		t.Errorf("existing file overwritten:\n%s", got)
+	}
+
+	// A collection entry already answers the route: a custom file would shadow
+	// it, so the route is refused the way an owner's file hides a new entry.
+	dir = scaffoldKit(t)
+	writeKitFile(t, dir, "src/content/pages/promo.json", `{"title":"Promo"}`)
+	stagePageSource(t, "<h1>New</h1>\n")
+	report = execPages(t, node, writeFile, dir, map[string]any{
+		"route": "promo", "title": "Promo", "sourceStaged": true, "sourceExt": "astro",
+	})
+	if report.OK || report.Reason != "hidden" {
+		t.Fatalf("shadowed entry = %+v, want the hidden refusal", report)
+	}
+
+	// Markup claiming to be kit output would vanish from the inventory: refused.
+	dir = scaffoldKit(t)
+	stagePageSource(t, "---\n// paca:site-kit\n---\n<SitePage />\n")
+	report = execPages(t, node, writeFile, dir, map[string]any{
+		"route": "promo", "title": "Promo", "sourceStaged": true, "sourceExt": "astro",
+	})
+	if report.OK || report.Reason != "kit" {
+		t.Fatalf("kit-marked body = %+v, want the kit refusal", report)
+	}
+
+	// An unsupported extension never reaches the file system.
+	dir = scaffoldKit(t)
+	stagePageSource(t, "<h1>x</h1>\n")
+	report = execPages(t, node, writeFile, dir, map[string]any{
+		"route": "promo", "title": "Promo", "sourceStaged": true, "sourceExt": "jsx",
+	})
+	if report.OK || report.Reason != "bad-source" {
+		t.Fatalf("unknown ext = %+v, want the bad-source refusal", report)
+	}
+
+	// Without a staging upload the write refuses rather than landing an empty file.
+	dir = scaffoldKit(t)
+	clearPageSourceStaging(t)
+	report = execPages(t, node, writeFile, dir, map[string]any{
+		"route": "promo", "title": "Promo", "sourceStaged": true, "sourceExt": "astro",
+	})
+	if report.OK || report.Reason != "staging-missing" {
+		t.Fatalf("no staging = %+v, want the staging-missing refusal", report)
+	}
+
+	// The root route lands index.<ext>, never a file literally named home.
+	dir = t.TempDir()
+	writeKitFile(t, dir, "package.json", "{\n  \"name\": \"site\"\n}\n")
+	stagePageSource(t, "<h1>Home</h1>\n")
+	report = execPages(t, node, writeFile, dir, map[string]any{
+		"route": "home", "title": "Home", "sourceStaged": true, "sourceExt": "html",
+	})
+	if !report.OK || report.File != "src/pages/index.html" || report.Route != "/" {
+		t.Fatalf("home = %+v, want src/pages/index.html at /", report)
+	}
+}
+
+// -------------------------------------------------------------------------
+// Reading and saving one page's file text
+// -------------------------------------------------------------------------
+
+func TestPageSourceScriptReadsAndWrites(t *testing.T) {
+	node, file := pageSourceFile(t)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/content/pages/about.json", "{\n  \"title\": \"About\"\n}\n")
+	writeKitFile(t, dir, "src/pages/old.astro", "---\nconst x = 1;\n---\n<p>{x}</p>\n")
+
+	// A template page's source is its collection entry document.
+	report := execPages(t, node, file, dir, map[string]any{"op": "read", "file": "src/content/pages/about.json"})
+	if report.Kind != "template" || !strings.Contains(report.Content, `"title": "About"`) || report.Size <= 0 || report.UpdatedAt == "" {
+		t.Fatalf("template read = %+v, want the entry document back", report)
+	}
+	// A custom page's source is its markup.
+	report = execPages(t, node, file, dir, map[string]any{"op": "read", "file": "src/pages/old.astro"})
+	if report.Kind != "custom" || !strings.Contains(report.Content, "const x = 1;") {
+		t.Fatalf("custom read = %+v, want the markup back", report)
+	}
+
+	// Saving a custom page replaces its text verbatim.
+	custom := "---\nconst y = 2;\n---\n<p>{y}</p>\n"
+	stagePageSource(t, custom)
+	report = execPages(t, node, file, dir, map[string]any{"op": "write", "file": "src/pages/old.astro"})
+	if report.Kind != "custom" || report.Size <= 0 || report.UpdatedAt == "" {
+		t.Fatalf("custom write = %+v, want the fresh file identity", report)
+	}
+	if got := readFileString(t, dir, "src/pages/old.astro"); got != custom {
+		t.Errorf("written markup:\n%s\nwant:\n%s", got, custom)
+	}
+
+	// Saving a template page stores the new entry document.
+	entry := "{\n  \"title\": \"About us\",\n  \"sections\": []\n}\n"
+	stagePageSource(t, entry)
+	report = execPages(t, node, file, dir, map[string]any{"op": "write", "file": "src/content/pages/about.json"})
+	if report.Kind != "template" || report.Size <= 0 {
+		t.Fatalf("template write = %+v, want the fresh file identity", report)
+	}
+	if got := readFileString(t, dir, "src/content/pages/about.json"); got != entry {
+		t.Errorf("written entry:\n%s\nwant:\n%s", got, entry)
+	}
+}
+
+func TestPageSourceScriptRefusals(t *testing.T) {
+	node, file := pageSourceFile(t)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/pages/[...route].astro", "---\n// paca:site-kit\n---\n<SitePage />\n")
+	writeKitFile(t, dir, "src/content/pages/broken.json", "{not json")
+
+	for _, f := range []string{
+		"", "../secret.astro", "src/pages/../../etc/passwd", "/etc/passwd",
+		"src/pages/a\\b.astro", "src/pages/.hidden.astro", "src/pages/x.js",
+		"src/content/pages/x.txt", "src/content/pages/x.md", "notes.txt",
+	} {
+		report := execPages(t, node, file, dir, map[string]any{"op": "read", "file": f})
+		if report.OK || report.Reason != "bad-file" {
+			t.Errorf("path %q = %+v, want the bad-file refusal", f, report)
+		}
+	}
+
+	report := execPages(t, node, file, dir, map[string]any{"op": "read", "file": "src/pages/ghost.astro"})
+	if report.OK || report.Reason != "missing" {
+		t.Errorf("missing file = %+v, want the missing refusal", report)
+	}
+	// The kit's own generated markup is never handed out for editing.
+	report = execPages(t, node, file, dir, map[string]any{"op": "read", "file": "src/pages/[...route].astro"})
+	if report.OK || report.Reason != "kit" {
+		t.Errorf("kit file = %+v, want the kit refusal", report)
+	}
+
+	// Writes refuse a missing file, kit-marked markup and a broken entry
+	// document — each without touching the workspace.
+	stagePageSource(t, "<h1>x</h1>\n")
+	report = execPages(t, node, file, dir, map[string]any{"op": "write", "file": "src/pages/ghost.astro"})
+	if report.OK || report.Reason != "missing" {
+		t.Errorf("write missing = %+v, want the missing refusal", report)
+	}
+	stagePageSource(t, "{not json")
+	report = execPages(t, node, file, dir, map[string]any{"op": "write", "file": "src/content/pages/broken.json"})
+	if report.OK || report.Reason != "bad-json" {
+		t.Errorf("broken entry = %+v, want the bad-json refusal", report)
+	}
+	if got := readFileString(t, dir, "src/content/pages/broken.json"); got != "{not json" {
+		t.Errorf("a refused entry write changed the file:\n%s", got)
+	}
+	stagePageSource(t, "[1,2]\n")
+	report = execPages(t, node, file, dir, map[string]any{"op": "write", "file": "src/content/pages/broken.json"})
+	if report.OK || report.Reason != "bad-json" {
+		t.Errorf("array entry = %+v, want the bad-json refusal", report)
+	}
+	stagePageSource(t, "---\n// paca:site-kit\n---\n<SitePage />\n")
+	writeKitFile(t, dir, "src/pages/fresh.astro", "<h1>Fresh</h1>\n")
+	report = execPages(t, node, file, dir, map[string]any{"op": "write", "file": "src/pages/fresh.astro"})
+	if report.OK || report.Reason != "kit" {
+		t.Errorf("kit-marked write = %+v, want the kit refusal", report)
+	}
+	if got := readFileString(t, dir, "src/pages/fresh.astro"); got != "<h1>Fresh</h1>\n" {
+		t.Errorf("a refused write changed the file:\n%s", got)
+	}
+	// Without a staging upload the write refuses rather than emptying the file.
+	clearPageSourceStaging(t)
+	report = execPages(t, node, file, dir, map[string]any{"op": "write", "file": "src/content/pages/broken.json"})
+	if report.OK || report.Reason != "staging-missing" {
+		t.Errorf("no staging = %+v, want the staging-missing refusal", report)
 	}
 }

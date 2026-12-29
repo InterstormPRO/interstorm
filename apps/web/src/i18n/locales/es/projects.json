@@ -1888,7 +1888,7 @@
 					"remove": "Quitar",
 					"upload": "Subir un paquete",
 					"uploading": "Subiendo…",
-					"uploadHint": "Un .zip o archivos sueltos .woff2, .woff, .ttf y .otf de hasta 4 MB cada uno; la familia, el peso y el estilo se leen del nombre del archivo.",
+					"uploadHint": "Un .zip de hasta 32 MB o archivos sueltos .woff2, .woff, .ttf y .otf de hasta 4 MB cada uno; la familia, el peso y el estilo se leen del nombre del archivo.",
 					"searchTitle": "Tipografías libres",
 					"searchHint": "Busque en el catálogo libre e importe los pesos que necesite: los archivos latino y cirílico se guardan con el sitio.",
 					"searchPlaceholder": "Por ejemplo, Inter",
@@ -1900,6 +1900,7 @@
 					"noCyrillic": "Esta familia no tiene subconjunto cirílico.",
 					"errorInvalid": "Estos archivos no son tipografías o el nombre de la familia no es válido.",
 					"errorTooLarge": "Un archivo de tipografía supera 4 MB.",
+					"errorPackageTooLarge": "El paquete de tipografías supera 32 MB.",
 					"errorLimit": "El sitio alcanzó su límite de tipografías.",
 					"errorNotFound": "Esa familia ya no existe.",
 					"errorSearchFailed": "El catálogo no está disponible; inténtelo más tarde."

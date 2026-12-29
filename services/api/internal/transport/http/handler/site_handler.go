@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -479,7 +480,14 @@ func (h *SiteHandler) UploadSiteFonts(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, siteFontsBodyLimit)
 	var req dto.UploadSiteFontsRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		presenter.Error(w, r, err)
+		// A body past the ceiling must answer as a too-large package, not as an
+		// internal error; malformed JSON is the caller's mistake.
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			presenter.Error(w, r, fmt.Errorf("%w: the package is larger than %d MiB", sitedom.ErrSiteFontTooLarge, siteFontsBodyLimit>>20))
+			return
+		}
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
 		return
 	}
 	in := sitedom.UploadSiteFontsInput{}

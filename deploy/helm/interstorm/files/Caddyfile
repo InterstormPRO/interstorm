@@ -194,10 +194,19 @@
 	}
 
 	# Reject oversized request bodies at the gateway before they reach
-	# upstreams. Object storage uploads (handled below) are exempt.
-	@notStorage not path /storage/*
-	request_body @notStorage {
+	# upstreams. Object storage uploads (handled below) are exempt, and so is
+	# the font-package endpoint: it travels base64 inside JSON and the API
+	# accepts up to 32 MiB of font bytes per package (~43 MiB on the wire).
+	@siteFonts path_regexp ^/api/v1/projects/[^/]+/sites/[^/]+/branding/fonts$
+	@limitedBody {
+		not path /storage/*
+		not path_regexp ^/api/v1/projects/[^/]+/sites/[^/]+/branding/fonts$
+	}
+	request_body @limitedBody {
 		max_size 10MB
+	}
+	request_body @siteFonts {
+		max_size 64MB
 	}
 
 	# -- Object storage (RustFS) ------------------------------------------------

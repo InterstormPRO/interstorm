@@ -1888,7 +1888,7 @@
 					"remove": "Remove",
 					"upload": "Upload a package",
 					"uploading": "Uploading…",
-					"uploadHint": "A .zip or separate .woff2, .woff, .ttf and .otf files of up to 4 MB each — the family, weight and style are read from the file names.",
+					"uploadHint": "A .zip archive of up to 32 MB or separate .woff2, .woff, .ttf and .otf files of up to 4 MB each — the family, weight and style are read from the file names.",
 					"searchTitle": "Open fonts",
 					"searchHint": "Search the open-font catalog and import the weights you need: the latin and cyrillic files are stored with the site.",
 					"searchPlaceholder": "For example, Inter",
@@ -1900,6 +1900,7 @@
 					"noCyrillic": "This family has no cyrillic subset.",
 					"errorInvalid": "These files are not fonts, or a family name does not fit.",
 					"errorTooLarge": "A font file is larger than 4 MB.",
+					"errorPackageTooLarge": "The font package is larger than 32 MB.",
 					"errorLimit": "The site has reached its font limit.",
 					"errorNotFound": "This family is no longer there.",
 					"errorSearchFailed": "The catalog is unavailable — please try again later."

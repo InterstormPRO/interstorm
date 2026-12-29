@@ -1888,7 +1888,7 @@
 					"remove": "削除",
 					"upload": "パッケージをアップロード",
 					"uploading": "アップロード中…",
-					"uploadHint": ".zip、または .woff2 / .woff / .ttf / .otf ファイル個別（各4MB以下）。ファミリー名・太さ・スタイルはファイル名から読み取ります。",
+					"uploadHint": ".zip アーカイブ（32MB以下）、または .woff2 / .woff / .ttf / .otf ファイル個別（各4MB以下）。ファミリー名・太さ・スタイルはファイル名から読み取ります。",
 					"searchTitle": "オープンフォント",
 					"searchHint": "オープンカタログから検索して必要なウェイトを取り込めます。ラテン文字とキリル文字のファイルはサイトと一緒に保存されます。",
 					"searchPlaceholder": "例: Inter",
@@ -1900,6 +1900,7 @@
 					"noCyrillic": "このファミリーにはキリル文字のサブセットがありません。",
 					"errorInvalid": "フォントファイルでないか、ファミリー名が使用できません。",
 					"errorTooLarge": "フォントファイルが4MBを超えています。",
+					"errorPackageTooLarge": "フォントパッケージが32MBを超えています。",
 					"errorLimit": "サイトのフォント数の上限に達しました。",
 					"errorNotFound": "このファミリーは存在しません。",
 					"errorSearchFailed": "カタログを利用できません。後でお試しください。"

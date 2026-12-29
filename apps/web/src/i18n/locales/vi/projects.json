@@ -1888,7 +1888,7 @@
 					"remove": "Gỡ",
 					"upload": "Tải gói lên",
 					"uploading": "Đang tải…",
-					"uploadHint": "Một tệp .zip hoặc các tệp .woff2, .woff, .ttf, .otf riêng (mỗi tệp tối đa 4 MB) — họ phông, độ đậm và kiểu được đọc từ tên tệp.",
+					"uploadHint": "Một tệp .zip tối đa 32 MB hoặc các tệp .woff2, .woff, .ttf, .otf riêng (mỗi tệp tối đa 4 MB) — họ phông, độ đậm và kiểu được đọc từ tên tệp.",
 					"searchTitle": "Phông mở",
 					"searchHint": "Tìm trong danh mục mở và nhập các độ đậm bạn cần: tệp Latin và Cyrillic được lưu cùng trang.",
 					"searchPlaceholder": "Ví dụ: Inter",
@@ -1900,6 +1900,7 @@
 					"noCyrillic": "Họ phông này không có bảng Cyrillic.",
 					"errorInvalid": "Đây không phải tệp phông chữ hoặc tên họ phông không hợp lệ.",
 					"errorTooLarge": "Một tệp phông chữ lớn hơn 4 MB.",
+					"errorPackageTooLarge": "Gói phông chữ lớn hơn 32 MB.",
 					"errorLimit": "Trang đã đạt giới hạn phông chữ.",
 					"errorNotFound": "Họ phông này không còn nữa.",
 					"errorSearchFailed": "Danh mục không khả dụng — vui lòng thử lại sau."

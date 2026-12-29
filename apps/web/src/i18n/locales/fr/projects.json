@@ -1890,7 +1890,7 @@
 					"remove": "Retirer",
 					"upload": "Téléverser un paquet",
 					"uploading": "Téléversement…",
-					"uploadHint": "Une archive .zip ou des fichiers .woff2, .woff, .ttf et .otf de 4 Mo maximum chacun — la famille, la graisse et le style sont lus dans les noms de fichiers.",
+					"uploadHint": "Une archive .zip de 32 Mo maximum ou des fichiers .woff2, .woff, .ttf et .otf de 4 Mo maximum chacun — la famille, la graisse et le style sont lus dans les noms de fichiers.",
 					"searchTitle": "Polices libres",
 					"searchHint": "Cherchez dans le catalogue libre et importez les graisses voulues : les fichiers latin et cyrillique sont stockés avec le site.",
 					"searchPlaceholder": "Par exemple, Inter",
@@ -1902,6 +1902,7 @@
 					"noCyrillic": "Cette famille n'a pas de sous-ensemble cyrillique.",
 					"errorInvalid": "Ces fichiers ne sont pas des polices, ou le nom de la famille ne convient pas.",
 					"errorTooLarge": "Un fichier de police dépasse 4 Mo.",
+					"errorPackageTooLarge": "Le paquet de polices dépasse 32 Mo.",
 					"errorLimit": "Le site a atteint sa limite de polices.",
 					"errorNotFound": "Cette famille n'existe plus.",
 					"errorSearchFailed": "Le catalogue est indisponible — réessayez plus tard."

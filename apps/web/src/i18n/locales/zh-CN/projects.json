@@ -1888,7 +1888,7 @@
 					"remove": "移除",
 					"upload": "上传字体包",
 					"uploading": "上传中…",
-					"uploadHint": "可以是 .zip，也可以是单个 .woff2、.woff、.ttf、.otf 文件（每个不超过 4 MB）——字体族、字重和样式从文件名读取。",
+					"uploadHint": "可以是 .zip 压缩包（不超过 32 MB），也可以是单个 .woff2、.woff、.ttf、.otf 文件（每个不超过 4 MB）——字体族、字重和样式从文件名读取。",
 					"searchTitle": "开源字体",
 					"searchHint": "在开源目录中搜索并导入需要的字重：拉丁与西里尔字符文件会随站点一起保存。",
 					"searchPlaceholder": "例如 Inter",
@@ -1900,6 +1900,7 @@
 					"noCyrillic": "该字体族没有西里尔字符子集。",
 					"errorInvalid": "这些不是字体文件，或字体族名称不合适。",
 					"errorTooLarge": "某个字体文件超过 4 MB。",
+					"errorPackageTooLarge": "字体包超过 32 MB。",
 					"errorLimit": "站点已达到字体数量上限。",
 					"errorNotFound": "该字体族已不存在。",
 					"errorSearchFailed": "目录暂时不可用，请稍后再试。"

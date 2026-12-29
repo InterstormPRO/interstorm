@@ -1320,9 +1320,14 @@ export const EMPTY_SITE_BRANDING: SiteBranding = {
 // picker refuses a bigger file before any byte travels.
 export const SITE_FAVICON_MAX_BYTES = 512 * 1024;
 
-// The per-file ceiling the font service enforces (MaxSiteFontBytes); a zip
-// payload is checked against the same bar per entry.
+// The per-face ceiling the font service enforces (MaxSiteFontBytes). A .zip
+// archive is unpacked by the service and checked against this bar per entry,
+// so the archive itself is bounded by SITE_FONT_ARCHIVE_MAX_BYTES instead.
 export const SITE_FONT_MAX_BYTES = 4 * 1024 * 1024;
+
+// The ceiling for one uploaded package (MaxSiteFontsTotalBytes): the sum of a
+// .zip archive's unpacked font bytes or of the single files picked together.
+export const SITE_FONT_ARCHIVE_MAX_BYTES = 32 * 1024 * 1024;
 
 // Mirrors dto.SiteBrandingResponse: the set is always persisted; `applied`
 // says whether the workspace was configured by the same call, `reason` why

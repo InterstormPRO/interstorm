@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
+import { ApiErrorCode, getApiErrorCode, getHttpStatus } from "@/lib/api-error";
 import {
 	addGoogleFont,
 	clearSiteFavicon,
@@ -37,6 +37,7 @@ import {
 	fetchStdFontStacks,
 	proposeSiteBranding,
 	SITE_FAVICON_MAX_BYTES,
+	SITE_FONT_ARCHIVE_MAX_BYTES,
 	SITE_FONT_MAX_BYTES,
 	type Site,
 	type SiteBranding,
@@ -93,6 +94,12 @@ const FONT_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 
 // How many face files one upload call may carry — the dto's `max=32`.
 const FONT_UPLOAD_MAX_FILES = 32;
+
+// A .zip is unpacked by the service, so its own size is bounded by the
+// site-wide font budget, not by the single-face ceiling.
+function isFontArchive(name: string): boolean {
+	return name.toLowerCase().endsWith(".zip");
+}
 
 /** Reads a file as bare base64 — the same posture the image library takes. */
 function fileToBase64(file: File): Promise<string> {
@@ -190,9 +197,12 @@ export function SiteBrandingPanel({
 	);
 
 	// The favicon "take by link" input and the shared error line of the
-	// favicon/suggest/font actions (they are independent writes, one message).
+	// favicon/suggest actions (they are independent writes, one message).
 	const [faviconUrl, setFaviconUrl] = useState("");
 	const [actionError, setActionError] = useState<string | null>(null);
+	// Font errors live next to the typography controls — a failed package
+	// upload must speak where the user clicked, not up by the favicon.
+	const [fontError, setFontError] = useState<string | null>(null);
 
 	// The open-catalog search: the typed text, the debounced query the network
 	// sees, and the family whose weight picker is currently expanded.
@@ -467,6 +477,11 @@ export function SiteBrandingPanel({
 	// ── Fonts (package upload, open-catalog import, removal, three slots) ───
 
 	const fontErrorFor = (error: unknown): string => {
+		// A 413 means the request body never made it past the edge (or the
+		// API's own body cap) — the package is simply too big.
+		if (getHttpStatus(error) === 413) {
+			return t("sites.detail.branding.fonts.errorPackageTooLarge");
+		}
 		switch (getApiErrorCode(error)) {
 			case ApiErrorCode.SiteFontTooLarge:
 				return t("sites.detail.branding.fonts.errorTooLarge");
@@ -523,7 +538,19 @@ export function SiteBrandingPanel({
 			if (files.length === 0 || files.length > FONT_UPLOAD_MAX_FILES) {
 				throw new Error("too-many-files");
 			}
-			if (files.some((file) => file.size > SITE_FONT_MAX_BYTES)) {
+			// The 4 MB ceiling applies to a single font face; an archive is
+			// unpacked by the service and carries many faces at once, so it is
+			// bounded by the total package budget instead.
+			const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+			if (totalBytes > SITE_FONT_ARCHIVE_MAX_BYTES) {
+				throw new Error("package-too-large");
+			}
+			if (
+				files.some(
+					(file) =>
+						!isFontArchive(file.name) && file.size > SITE_FONT_MAX_BYTES,
+				)
+			) {
 				throw new Error("too-large");
 			}
 			const payload = await Promise.all(
@@ -534,18 +561,21 @@ export function SiteBrandingPanel({
 			);
 			await uploadSiteFonts(projectId, siteId, payload);
 		},
+		onMutate: () => setFontError(null),
 		onSuccess: () => {
-			setActionError(null);
+			setFontError(null);
 			if (fontInputRef.current) fontInputRef.current.value = "";
 			invalidateSite();
 		},
 		onError: (error) => {
-			setActionError(
+			setFontError(
 				error instanceof Error && error.message === "too-large"
 					? t("sites.detail.branding.fonts.errorTooLarge")
-					: error instanceof Error && error.message === "too-many-files"
-						? t("sites.detail.branding.fonts.errorLimit")
-						: fontErrorFor(error),
+					: error instanceof Error && error.message === "package-too-large"
+						? t("sites.detail.branding.fonts.errorPackageTooLarge")
+						: error instanceof Error && error.message === "too-many-files"
+							? t("sites.detail.branding.fonts.errorLimit")
+							: fontErrorFor(error),
 			);
 		},
 	});
@@ -558,23 +588,25 @@ export function SiteBrandingPanel({
 				weights: [...fontWeights].sort((a, b) => a - b),
 				include_italic: fontItalic,
 			}),
+		onMutate: () => setFontError(null),
 		onSuccess: () => {
-			setActionError(null);
+			setFontError(null);
 			setFontImport(null);
 			invalidateSite();
 		},
-		onError: (error) => setActionError(fontErrorFor(error)),
+		onError: (error) => setFontError(fontErrorFor(error)),
 	});
 
 	const deleteFontMutation = useMutation({
 		meta: { silent: true },
 		mutationFn: (familyId: string) =>
 			deleteSiteFont(projectId, siteId, familyId),
+		onMutate: () => setFontError(null),
 		onSuccess: () => {
-			setActionError(null);
+			setFontError(null);
 			invalidateSite();
 		},
-		onError: (error) => setActionError(fontErrorFor(error)),
+		onError: (error) => setFontError(fontErrorFor(error)),
 	});
 
 	const fontBusy =
@@ -920,9 +952,11 @@ export function SiteBrandingPanel({
 							accept=".zip,.woff2,.woff,.ttf,.otf"
 							className="hidden"
 							onChange={(event) => {
-								const files = event.target.files
-									? Array.from(event.target.files)
-									: [];
+								const input = event.target;
+								const files = input.files ? Array.from(input.files) : [];
+								// Clear the picker so the same file can be chosen
+								// again after a refusal.
+								input.value = "";
 								if (files.length > 0) uploadFontsMutation.mutate(files);
 							}}
 						/>
@@ -949,6 +983,8 @@ export function SiteBrandingPanel({
 						</p>
 					</div>
 				)}
+
+				{fontError && <p className="text-xs text-destructive">{fontError}</p>}
 
 				{/* Open fonts — the catalog search, the weight picker, the
 				    import. Nothing is fetched until a debounced query exists. */}

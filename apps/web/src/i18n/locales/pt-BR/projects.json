@@ -1888,7 +1888,7 @@
 					"remove": "Remover",
 					"upload": "Enviar pacote",
 					"uploading": "Enviando…",
-					"uploadHint": "Um .zip ou arquivos soltos .woff2, .woff, .ttf e .otf de até 4 MB cada — família, peso e estilo são lidos dos nomes de arquivo.",
+					"uploadHint": "Um .zip de até 32 MB ou arquivos soltos .woff2, .woff, .ttf e .otf de até 4 MB cada — família, peso e estilo são lidos dos nomes de arquivo.",
 					"searchTitle": "Fontes livres",
 					"searchHint": "Pesquise no catálogo livre e importe os pesos necessários: os arquivos latino e cirílico ficam guardados com o site.",
 					"searchPlaceholder": "Por exemplo, Inter",
@@ -1900,6 +1900,7 @@
 					"noCyrillic": "Esta família não tem subconjunto cirílico.",
 					"errorInvalid": "Estes arquivos não são fontes, ou o nome da família não serve.",
 					"errorTooLarge": "Um arquivo de fonte passa de 4 MB.",
+					"errorPackageTooLarge": "O pacote de fontes passa de 32 MB.",
 					"errorLimit": "O site atingiu o limite de fontes.",
 					"errorNotFound": "Esta família não existe mais.",
 					"errorSearchFailed": "O catálogo está indisponível — tente novamente mais tarde."

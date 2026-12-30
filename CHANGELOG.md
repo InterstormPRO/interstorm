@@ -23,6 +23,86 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [1.2.4] — 2026-12-30
+
+### Added
+
+**A site is a kind of project, and the studio switches with the project.**
+`projects.type` (`standard` | `site`) and `projects.sites_enabled` are columns on
+the row now, and the workspace-wide `sections.sites` toggle is gone: migration
+000155 turns the module on for the projects that already own sites and leaves it
+off everywhere else. Every sites route — the studio's sixty-odd endpoints and
+`/publish-targets` — answers 403 `SITE_MODULE_DISABLED` while the flag is off,
+checked after the IAM gate so a caller with no rights learns nothing new, and an
+agent working through MCP meets the same gate the browser does. Published pages are
+served by the hosting layer and a form's intake is a token-authenticated webhook, so
+switching the module off takes away the editor, not the live site. Only a super admin
+changes either setting: `PATCH /projects/{projectId}/access` sits on an action
+deliberately given no platform root, so only a `"*"` holder passes, and it surfaces as
+an Access block in the project settings beside a kind chooser in the create dialog.
+
+**A cross-project allow-list, held by that same person.** `project_cross_access`
+records which projects a project may send task work to, managed by
+`GET`/`POST`/`DELETE /projects/{projectId}/cross-access` and edited in the same Access
+block. It constrains a project of the site kind only — any other project keeps the
+reach it always had, which for an automation is none beyond its own board. The list is
+reach, never a licence: it opens a write into the receiving project and lets nothing
+there be read.
+
+**A form's leads can be filed in another project.** The destination picker lists the
+projects a super admin granted rather than every project the editor can browse, and
+stays on the site's own project by default. A write into a project that is not on the
+list is refused instead of quietly retargeted — 403 `CROSS_PROJECT_ACCESS_DENIED` for
+the missing grant, 403 `LEAD_ROUTING_TARGET_FORBIDDEN` when the caller is not a member
+of the receiver, 422 `LEAD_ASSIGNEE_INVALID` when the default assignee belongs to the
+site rather than to the receiving project.
+
+**Automations may write there too, within the same list.** `create_task` can name a
+destination project and `update_task`/`add_comment` can target a task in one while the
+grant stands. A node reaching outside is refused with 400
+`AUTOMATION_NODE_CROSS_PROJECT` when the graph is saved, and the worker judges the same
+write again when the node runs, so a grant withdrawn yesterday stops the walk today. A
+condition may never name a foreign task and `link` stays inside one project
+(`TASK_LINK_CROSS_PROJECT`), because reading is not what was granted.
+
+**An agent pinned to a site project can route a lead out of it.** The single-project
+pin (`INTERSTORM_PROJECT_ID`) refused every call naming another project, which left a
+site's own agent unable to file a lead where the allow-list said it should. The pin now
+releases exactly the projects `GET /api/v1/projects/:projectId/cross-access/targets`
+grants to the pinned one, and only when that project is a constrained one; past the list
+the refusal is word-for-word what it was. The granted set is read lazily on the first
+call that leaves the pinned project, a failed read refuses rather than guesses, and a
+refusal names the granted projects by name and id so the model corrects itself in one
+turn instead of probing. The `interstorm-sites` and `interstorm-automation` skills and
+the site tool descriptions carry the same rule.
+
+**A page can be deleted from the studio.** `DELETE
+/projects/{projectId}/sites/{siteId}/pages?file=…` removes the one file the page came
+from — a `pages` collection entry or a custom file under `src/pages` — and auto-commits
+the workspace the way a save does. The Code view offers it for the file it is showing
+and refuses the site's home page, so what is deleted is exactly the row the inventory
+showed. Nothing else is tidied: the header menu, the footer links, the page's picture
+folder and the live site outlive the file until the owner publishes again.
+
+### Fixed
+
+- **An agent no longer reads projects through its own memberships.** A project-less
+  chat ran every API call as the global agent, so a user who is not a member of a
+  project could still see it through the agent's memberships. Agent API-key calls are
+  now bound to the conversation named by `X-Interstorm-Conversation-Id` — it has to
+  exist, belong to the calling agent and not be deleted, or a project-data route answers
+  403 — and for a conversation without a project that conversation's account becomes the
+  effective principal for permission gates, activity origin and created-by attribution.
+- **A gateway-backed provider reaches the gateway.** An agent on a provider Goose
+  implements natively but pointed at the Interstorm gateway exported that native provider,
+  so Goose dialed `generativelanguage.googleapis.com` with a gateway key and the turn died
+  on "API key not valid". The runner keeps a native provider only when the host really is
+  that provider's own and otherwise runs the request through Goose's OpenAI client. A
+  project's sandbox environment is shared, and the first agent to attach used to freeze
+  its provider into the container for every later one: an attach with a different provider
+  now re-bakes an idle environment and refuses as busy while another conversation is
+  running, instead of marking a shared environment as errored under a live turn.
+
 ## [1.2.3] — 2026-12-29
 
 ### Added

@@ -23,7 +23,7 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
-## [1.2.5] — 2026-12-31
+## [1.2.6] — 2026-12-31
 
 ### Added
 

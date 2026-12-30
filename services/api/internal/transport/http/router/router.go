@@ -1008,6 +1008,13 @@ func New(deps Deps) http.Handler {
 				// super admin allows its leads and automation blocks to go. Registered
 				// before /{targetProjectId} so "targets" is never read as a project id.
 				r.With(require.ProjectOrWorkspace(iam.ActionProjectsRead)).Get("/cross-access/targets", deps.Project.ListCrossAccessTargets)
+				// The roster behind a grant: who may be named as an assignee and
+				// which task types/statuses exist in the target — what a
+				// destination in another project has to name. A site project
+				// holding the grant reads it under workflows:read; the grant
+				// itself is asked inside the handler (CanCrossProject), so a
+				// plain project cannot read somebody else's roster here.
+				r.With(require.Project(iam.ActionWorkflowsRead)).Get("/cross-access/targets/{targetProjectId}/roster", deps.Project.CrossAccessRoster)
 				r.With(require.Global(iam.ActionProjectsAccessWrite)).Delete("/cross-access/{targetProjectId}", deps.Project.RevokeCrossAccess)
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/jev-config", deps.Project.UpdateJevConfig)
 				r.With(require.Project(iam.ActionProjectsWrite)).Post("/jev-config/test", deps.Project.TestJevConfig)

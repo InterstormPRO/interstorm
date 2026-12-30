@@ -184,7 +184,8 @@ export async function handleToolCall(
 			name === "get_project" ||
 			name === "create_project" ||
 			name === "update_project" ||
-			name === "delete_project"
+			name === "delete_project" ||
+			name === "get_cross_access_roster"
 		) {
 			return handleProjectTool(name, args, clients.apiClient);
 		}
@@ -346,7 +347,9 @@ export async function handleToolCall(
 			name === "get_automation" ||
 			name === "create_automation" ||
 			name === "update_automation" ||
-			name === "delete_automation"
+			name === "delete_automation" ||
+			name === "list_plugin_node_types" ||
+			name === "list_docauto_forms"
 		) {
 			return handleAutomationTool(name, args, clients.automationClient);
 		}

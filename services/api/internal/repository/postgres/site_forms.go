@@ -23,26 +23,30 @@ import (
 // pointers so a form whose destination is not provisioned yet reads as nil
 // rather than as a zero uuid.
 type siteFormRecord struct {
-	ID              string           `db:"id"`
-	SiteID          string           `db:"site_id"`
-	Slug            string           `db:"slug"`
-	Name            string           `db:"name"`
-	Fields          json.RawMessage  `db:"fields"`
-	SubmitLabel     string           `db:"submit_label"`
-	SuccessText     string           `db:"success_text"`
-	DestinationKind string           `db:"destination_kind"`
-	LeadProjectID   *string          `db:"lead_project_id"`
-	LeadTags        *json.RawMessage `db:"lead_tags"`
-	LeadAssigneeID  *string          `db:"lead_assignee_id"`
-	AutomationID    *string          `db:"automation_id"`
-	NodeID          *string          `db:"node_id"`
-	SealedToken     *string          `db:"sealed_token"`
-	CreatedAt       time.Time        `db:"created_at"`
-	UpdatedAt       time.Time        `db:"updated_at"`
+	ID               string           `db:"id"`
+	SiteID           string           `db:"site_id"`
+	Slug             string           `db:"slug"`
+	Name             string           `db:"name"`
+	Fields           json.RawMessage  `db:"fields"`
+	SubmitLabel      string           `db:"submit_label"`
+	SuccessText      string           `db:"success_text"`
+	DestinationKind  string           `db:"destination_kind"`
+	LeadProjectID    *string          `db:"lead_project_id"`
+	LeadTags         *json.RawMessage `db:"lead_tags"`
+	LeadAssigneeID   *string          `db:"lead_assignee_id"`
+	LeadTaskTypeID   *string          `db:"lead_task_type_id"`
+	LeadDueDays      *int             `db:"lead_due_days"`
+	LeadNotifyEmails []string         `db:"lead_notify_emails"`
+	AutomationID     *string          `db:"automation_id"`
+	NodeID           *string          `db:"node_id"`
+	SealedToken      *string          `db:"sealed_token"`
+	CreatedAt        time.Time        `db:"created_at"`
+	UpdatedAt        time.Time        `db:"updated_at"`
 }
 
 const siteFormCols = `id, site_id, slug, name, fields, submit_label, success_text,
 	destination_kind, lead_project_id, lead_tags, lead_assignee_id,
+	lead_task_type_id, lead_due_days, lead_notify_emails,
 	automation_id, node_id, sealed_token, created_at, updated_at`
 
 // ListSiteForms returns one site's forms in creation order — the panel's list
@@ -110,10 +114,12 @@ func (r *SiteRepository) CreateSiteForm(ctx context.Context, form *sitedom.SiteF
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO site_forms (id, site_id, slug, name, fields, submit_label, success_text,
 		  destination_kind, lead_project_id, lead_tags, lead_assignee_id,
+		  lead_task_type_id, lead_due_days, lead_notify_emails,
 		  automation_id, node_id, sealed_token, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
 		rec.ID, rec.SiteID, rec.Slug, rec.Name, rec.Fields, rec.SubmitLabel, rec.SuccessText,
 		rec.DestinationKind, rec.LeadProjectID, rec.LeadTags, rec.LeadAssigneeID,
+		rec.LeadTaskTypeID, rec.LeadDueDays, leadEmailsArg(rec.LeadNotifyEmails),
 		rec.AutomationID, rec.NodeID, rec.SealedToken, rec.CreatedAt, rec.UpdatedAt,
 	)
 	if err != nil {
@@ -146,11 +152,13 @@ func (r *SiteRepository) SetSiteFormDestination(ctx context.Context, formID uuid
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE site_forms
 		SET destination_kind = $2, lead_project_id = $3, lead_tags = $4, lead_assignee_id = $5,
-		  automation_id = $6, node_id = $7, sealed_token = $8, updated_at = NOW()
+		  lead_task_type_id = $6, lead_due_days = $7, lead_notify_emails = $8,
+		  automation_id = $9, node_id = $10, sealed_token = $11, updated_at = NOW()
 		WHERE id = $1`,
 		formID.String(), dest.Kind, uuidPtrString(dest.LeadProjectID), leadTagsJSONPtr(dest.LeadTags),
-		uuidPtrString(dest.LeadAssigneeID), uuidPtrString(dest.AutomationID), uuidPtrString(dest.NodeID),
-		dest.SealedToken,
+		uuidPtrString(dest.LeadAssigneeID), uuidPtrString(dest.LeadTaskTypeID), dest.LeadDueDays,
+		leadEmailsArg(dest.LeadNotifyEmails),
+		uuidPtrString(dest.AutomationID), uuidPtrString(dest.NodeID), dest.SealedToken,
 	)
 	return err
 }
@@ -194,42 +202,67 @@ func siteFormFieldsFromJSON(raw json.RawMessage) []sitedom.SiteFormField {
 
 func siteFormFromRecord(rec siteFormRecord) *sitedom.SiteForm {
 	return &sitedom.SiteForm{
-		ID:              mustParseUUID(rec.ID),
-		SiteID:          mustParseUUID(rec.SiteID),
-		Slug:            rec.Slug,
-		Name:            rec.Name,
-		Fields:          siteFormFieldsFromJSON(rec.Fields),
-		SubmitLabel:     rec.SubmitLabel,
-		SuccessText:     rec.SuccessText,
-		DestinationKind: rec.DestinationKind,
-		LeadProjectID:   parseUUIDPtr(rec.LeadProjectID),
-		LeadTags:        leadTagsFromJSON(rec.LeadTags),
-		LeadAssigneeID:  parseUUIDPtr(rec.LeadAssigneeID),
-		AutomationID:    parseUUIDPtr(rec.AutomationID),
-		NodeID:          parseUUIDPtr(rec.NodeID),
-		SealedToken:     rec.SealedToken,
-		CreatedAt:       rec.CreatedAt,
-		UpdatedAt:       rec.UpdatedAt,
+		ID:               mustParseUUID(rec.ID),
+		SiteID:           mustParseUUID(rec.SiteID),
+		Slug:             rec.Slug,
+		Name:             rec.Name,
+		Fields:           siteFormFieldsFromJSON(rec.Fields),
+		SubmitLabel:      rec.SubmitLabel,
+		SuccessText:      rec.SuccessText,
+		DestinationKind:  rec.DestinationKind,
+		LeadProjectID:    parseUUIDPtr(rec.LeadProjectID),
+		LeadTags:         leadTagsFromJSON(rec.LeadTags),
+		LeadAssigneeID:   parseUUIDPtr(rec.LeadAssigneeID),
+		LeadTaskTypeID:   parseUUIDPtr(rec.LeadTaskTypeID),
+		LeadDueDays:      rec.LeadDueDays,
+		LeadNotifyEmails: leadEmailsOrNil(rec.LeadNotifyEmails),
+		AutomationID:     parseUUIDPtr(rec.AutomationID),
+		NodeID:           parseUUIDPtr(rec.NodeID),
+		SealedToken:      rec.SealedToken,
+		CreatedAt:        rec.CreatedAt,
+		UpdatedAt:        rec.UpdatedAt,
 	}
 }
 
 func siteFormToRecord(form *sitedom.SiteForm) siteFormRecord {
 	return siteFormRecord{
-		ID:              form.ID.String(),
-		SiteID:          form.SiteID.String(),
-		Slug:            form.Slug,
-		Name:            form.Name,
-		Fields:          siteFormFieldsJSON(form.Fields),
-		SubmitLabel:     form.SubmitLabel,
-		SuccessText:     form.SuccessText,
-		DestinationKind: form.DestinationKind,
-		LeadProjectID:   uuidPtrString(form.LeadProjectID),
-		LeadTags:        leadTagsJSONPtr(form.LeadTags),
-		LeadAssigneeID:  uuidPtrString(form.LeadAssigneeID),
-		AutomationID:    uuidPtrString(form.AutomationID),
-		NodeID:          uuidPtrString(form.NodeID),
-		SealedToken:     form.SealedToken,
-		CreatedAt:       form.CreatedAt,
-		UpdatedAt:       form.UpdatedAt,
+		ID:               form.ID.String(),
+		SiteID:           form.SiteID.String(),
+		Slug:             form.Slug,
+		Name:             form.Name,
+		Fields:           siteFormFieldsJSON(form.Fields),
+		SubmitLabel:      form.SubmitLabel,
+		SuccessText:      form.SuccessText,
+		DestinationKind:  form.DestinationKind,
+		LeadProjectID:    uuidPtrString(form.LeadProjectID),
+		LeadTags:         leadTagsJSONPtr(form.LeadTags),
+		LeadAssigneeID:   uuidPtrString(form.LeadAssigneeID),
+		LeadTaskTypeID:   uuidPtrString(form.LeadTaskTypeID),
+		LeadDueDays:      form.LeadDueDays,
+		LeadNotifyEmails: form.LeadNotifyEmails,
+		AutomationID:     uuidPtrString(form.AutomationID),
+		NodeID:           uuidPtrString(form.NodeID),
+		SealedToken:      form.SealedToken,
+		CreatedAt:        form.CreatedAt,
+		UpdatedAt:        form.UpdatedAt,
 	}
+}
+
+// leadEmailsArg turns the notification list into the text[] the driver
+// expects: an empty list is SQL NULL, not an empty array, so "no notification"
+// has one representation in the table.
+func leadEmailsArg(emails []string) []string {
+	if len(emails) == 0 {
+		return nil
+	}
+	return emails
+}
+
+// leadEmailsOrNil reads the text[] column back: NULL and an empty array both
+// mean "no notification list".
+func leadEmailsOrNil(emails []string) []string {
+	if len(emails) == 0 {
+		return nil
+	}
+	return emails
 }

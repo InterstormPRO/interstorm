@@ -404,13 +404,16 @@ func (s *Service) mintFormToken(ctx context.Context, site *sitedom.Site, form *s
 		return "", err
 	}
 	if err := s.repo.SetSiteFormDestination(ctx, form.ID, sitedom.SiteFormDestination{
-		Kind:           form.DestinationKind,
-		LeadProjectID:  form.LeadProjectID,
-		LeadTags:       form.LeadTags,
-		LeadAssigneeID: form.LeadAssigneeID,
-		AutomationID:   form.AutomationID,
-		NodeID:         form.NodeID,
-		SealedToken:    &sealed,
+		Kind:             form.DestinationKind,
+		LeadProjectID:    form.LeadProjectID,
+		LeadTags:         form.LeadTags,
+		LeadAssigneeID:   form.LeadAssigneeID,
+		LeadTaskTypeID:   form.LeadTaskTypeID,
+		LeadDueDays:      form.LeadDueDays,
+		LeadNotifyEmails: form.LeadNotifyEmails,
+		AutomationID:     form.AutomationID,
+		NodeID:           form.NodeID,
+		SealedToken:      &sealed,
 	}); err != nil {
 		return "", err
 	}
@@ -488,6 +491,50 @@ func (s *Service) setLeadTaskDestination(ctx context.Context, site *sitedom.Site
 			return nil, nil, err
 		}
 	}
+	// The task type must belong to the receiver: a type id from anywhere else
+	// would let the create_task node carry a type the project cannot render.
+	if in.TaskTypeID != nil {
+		if s.leadTaskTypes == nil {
+			return nil, nil, sitedom.ErrLeadIntakeUnavailable
+		}
+		types, err := s.leadTaskTypes.ListTaskTypes(ctx, target)
+		if err != nil {
+			return nil, nil, err
+		}
+		found := false
+		for _, t := range types {
+			if t != nil && t.ID == *in.TaskTypeID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, nil, sitedom.ErrLeadTaskTypeInvalid
+		}
+	}
+	if in.DueDays != nil && (*in.DueDays < 0 || *in.DueDays > sitedom.MaxLeadDueDays) {
+		return nil, nil, sitedom.ErrLeadDueDaysInvalid
+	}
+	// Notification e-mails are validated here rather than by the automation
+	// engine: a bad address would otherwise only surface as a failed run, long
+	// after the save the owner thought was accepted.
+	emails, err := normalizeLeadNotifyEmails(in.NotifyEmails)
+	if err != nil {
+		return nil, nil, err
+	}
+	// A notification writes through a mailbox of the receiver project (the
+	// worker refuses any other), so a receiver with none is refused at save
+	// time instead of silently sending nothing.
+	var mailboxID *uuid.UUID
+	if len(emails) > 0 {
+		mailboxID, err = s.resolveLeadMailbox(ctx, target)
+		if err != nil {
+			return nil, nil, err
+		}
+		if mailboxID == nil {
+			return nil, nil, sitedom.ErrLeadNotifyMailboxMissing
+		}
+	}
 	// Normalize: routing back into the site's own project stores nil - the
 	// default routing - rather than a redundant copy of the project id.
 	var storedProject *uuid.UUID
@@ -497,10 +544,14 @@ func (s *Service) setLeadTaskDestination(ctx context.Context, site *sitedom.Site
 
 	oldProject, oldAutomation := formLeadTarget(site, form), form.AutomationID
 	routing := leadRouting{
-		Target:   target,
-		Tags:     in.Tags,
-		Assignee: in.AssigneeID,
-		Label:    formDisplayName(form),
+		Target:       target,
+		Tags:         in.Tags,
+		Assignee:     in.AssigneeID,
+		Label:        formDisplayName(form),
+		TaskTypeID:   in.TaskTypeID,
+		DueDays:      in.DueDays,
+		NotifyEmails: emails,
+		MailboxID:    mailboxID,
 	}
 	res, err := s.provisionFormGraph(ctx, site, form, routing, storedProject)
 	if err != nil {
@@ -569,6 +620,9 @@ func (s *Service) setAutomationDestination(ctx context.Context, site *sitedom.Si
 	form.LeadProjectID = nil
 	form.LeadTags = nil
 	form.LeadAssigneeID = nil
+	form.LeadTaskTypeID = nil
+	form.LeadDueDays = nil
+	form.LeadNotifyEmails = nil
 	form.AutomationID = &graph.Automation.ID
 	form.NodeID = &nodeID
 	form.SealedToken = &sealed
@@ -624,13 +678,16 @@ func (s *Service) provisionFormGraph(ctx context.Context, site *sitedom.Site, fo
 	res, err := s.provisionGraph(ctx, site, r, func(ctx context.Context, automationID, nodeID uuid.UUID, token string) error {
 		sealed = token
 		return s.repo.SetSiteFormDestination(ctx, form.ID, sitedom.SiteFormDestination{
-			Kind:           sitedom.DestinationLeadTask,
-			LeadProjectID:  storedProject,
-			LeadTags:       r.Tags,
-			LeadAssigneeID: r.Assignee,
-			AutomationID:   &automationID,
-			NodeID:         &nodeID,
-			SealedToken:    &sealed,
+			Kind:             sitedom.DestinationLeadTask,
+			LeadProjectID:    storedProject,
+			LeadTags:         r.Tags,
+			LeadAssigneeID:   r.Assignee,
+			LeadTaskTypeID:   r.TaskTypeID,
+			LeadDueDays:      r.DueDays,
+			LeadNotifyEmails: r.NotifyEmails,
+			AutomationID:     &automationID,
+			NodeID:           &nodeID,
+			SealedToken:      &sealed,
 		})
 	})
 	if err != nil {
@@ -640,6 +697,9 @@ func (s *Service) provisionFormGraph(ctx context.Context, site *sitedom.Site, fo
 	form.LeadProjectID = storedProject
 	form.LeadTags = r.Tags
 	form.LeadAssigneeID = r.Assignee
+	form.LeadTaskTypeID = r.TaskTypeID
+	form.LeadDueDays = r.DueDays
+	form.LeadNotifyEmails = r.NotifyEmails
 	form.AutomationID = &res.AutomationID
 	form.NodeID = &res.NodeID
 	form.SealedToken = &sealed

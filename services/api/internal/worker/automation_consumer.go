@@ -785,7 +785,7 @@ func (c *AutomationConsumer) handleExternalTrigger(msg redis.XMessage) {
 		return // not acked — retried via processPending
 	}
 	// task_id is optional — absent means this node's TargetTaskID is unset,
-	// so it may only reach call_api actions downstream
+	// so it may only reach nodes NodeRunnableWithoutTask accepts downstream
 	// (validateTaskReachability enforces that at edge-creation time).
 	var task *taskdom.Task
 	if p.TaskID != "" {
@@ -815,7 +815,7 @@ func (c *AutomationConsumer) handleExternalTrigger(msg redis.XMessage) {
 // runs) and, when the event concerns a specific task, task_id to bind the
 // walk to. task_id is optional the same way api_trigger's is (see
 // automationExternalTriggerPayload above): absent means this run may only
-// reach a Call API or Trigger AI agent action downstream
+// reach nodes NodeRunnableWithoutTask accepts downstream
 // (validateTaskReachability enforces that at edge-creation time). Every
 // plugin trigger emitted so far (time_logging.entry_created,
 // github.pr_linked, github.branch_linked, github.pr_state_changed) includes
@@ -1948,20 +1948,24 @@ func (w *walker) walk(ctx context.Context, nodeID uuid.UUID) {
 	if node.Kind == automationdom.KindCondition && node.Type == automationdom.ConditionNodeType {
 		// The one built-in condition node type tolerates a Sprint-only walk
 		// (task nil, sprint set) — its sprint-scoped Fields evaluate against
-		// w.sprint/resolveSprint instead of a task. A plugin-contributed
+		// w.sprint/resolveSprint instead of a task — and a taskless walk when
+		// every branch leaf is event-/document-scoped (NodeRunnableWithoutTask,
+		// evaluated in evaluateLeaf without a task). A plugin-contributed
 		// condition type has no such concept (falls through to the else
 		// branch below, still strictly requiring a task) — it always calls
 		// into WASM with a task payload it would otherwise nil-dereference.
-		if w.task == nil && w.sprint == nil {
+		if w.task == nil && w.sprint == nil && !automationdom.NodeRunnableWithoutTask(node) {
 			w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, "automation: this node requires a task or sprint, but the trigger has neither configured")
 			return
 		}
-	} else if w.task == nil && automationdom.NodeRequiresTask(node.Kind, node.Type) {
+	} else if w.task == nil && !automationdom.NodeRunnableWithoutTask(node) {
 		// Defense in depth: validateTaskReachability (checked at
 		// edge-creation/node-update/activate time) should make this
-		// unreachable — a task-less trigger can only ever reach call_api
-		// actions. Fail the step instead of a nil-pointer panic if that
-		// invariant is ever violated.
+		// unreachable — a task-less trigger can only ever reach nodes
+		// NodeRunnableWithoutTask accepts (call_api, trigger_ai_agent, mail
+		// blocks, wait/sprint blocks, a create_task that needs no parent or a
+		// notify addressed by member_ids). Fail the step instead of a
+		// nil-pointer panic if that invariant is ever violated.
 		w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, "automation: this node requires a task, but the trigger has no target task configured")
 		return
 	}
@@ -2088,11 +2092,11 @@ func (w *walker) resolveJevAnswer(ctx context.Context, node *automationdom.Node)
 }
 
 // jevConditionState builds the Jev `state` for a condition node — always
-// task-based: NodeRequiresTask(KindCondition, ...) is unconditionally true,
-// so w.walk already refuses to reach here with a nil task (see w.walk's own
-// task/sprint guard). description reuses extractBlockNoteText/truncate from
-// worker.TaskAutofillConsumer's file — same package, same "plain text for
-// Jev" need.
+// task-based: NodeRunnableWithoutTask only accepts the built-in condition
+// node type in a taskless walk, so a jev_condition with no task is refused by
+// w.walk's own task guard before reaching here. description reuses
+// extractBlockNoteText/truncate from worker.TaskAutofillConsumer's file —
+// same package, same "plain text for Jev" need.
 func (w *walker) jevConditionState() map[string]any {
 	return map[string]any{
 		"title":         w.task.Title,
@@ -2193,11 +2197,11 @@ func (w *walker) evaluateLeaf(ctx context.Context, leaf *automationdom.Condition
 		return leaf.Evaluate(w.task, nil), nil
 	}
 	if w.task == nil {
-		// Defense in depth: a condition always requires a task or sprint
-		// (see walk's guard); a Target only makes sense relative to a task,
-		// so a Sprint-triggered walk (task nil) reaching a Targeted task
-		// leaf is a config mismatch, not something validateTaskReachability
-		// catches today (it doesn't know about Sprint triggers at all).
+		// Defense in depth: a task-field leaf with a Target only makes sense
+		// relative to a task, so a Sprint-triggered or taskless walk reaching
+		// one is a config mismatch — NodeRunnableWithoutTask keeps taskless
+		// walks to event-/document-scoped leaves, and validateTaskReachability
+		// never walks a Sprint trigger at all.
 		return false, fmt.Errorf("condition: target %q requires a task to resolve relative to, but the walk has none", leaf.Target.Kind)
 	}
 	tasks, err := w.consumer.resolveTargetTasks(ctx, w.projectID, w.task, leaf.Target)
@@ -3184,9 +3188,10 @@ func (c *AutomationConsumer) runAction(ctx context.Context, projectID uuid.UUID,
 		return applied, taskDetail, nil
 	}
 	if task == nil {
-		// Defense in depth: every non-call_api, non-task-less-trigger_ai_agent
-		// action requires a task (NodeRequiresTask), so
-		// validateTaskReachability should make this unreachable.
+		// Defense in depth: a non-self Target needs a task to resolve relative
+		// to, so NodeRunnableWithoutTask refuses create_task/notify carrying
+		// one in a taskless walk and validateTaskReachability should make
+		// this unreachable.
 		return false, nil, fmt.Errorf("%s: target %q requires a task to resolve relative to, but the walk has none", actionType, cfg.Target.Kind)
 	}
 
@@ -3689,6 +3694,14 @@ func driveFileNames(files []drivedom.AttachedFile) []string {
 // is the only thing that lets that happen (see mayWriteAcross), and a foreign
 // destination also drops the parent: a task cannot be a child across projects, so
 // the new one lands at the destination's top level.
+//
+// A taskless walk (parent and walkTask both nil — an api_trigger with no
+// target_task_id) always creates the task at the destination's top level, in
+// cfg.ProjectID or the automation's own project. materializeFields already
+// treats a task/parent dynamic source with no task as "field unset", the
+// repeat guard searches the destination by exact title (createdTaskExists),
+// and the automation.applied activity has no task to attach to, so only the
+// task.created entry and the run's own step are written.
 func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid.UUID, walkTask, parent *taskdom.Task, cfg *automationdom.TaskCreate, automationName string, vars map[string]string) (bool, error) {
 	if cfg == nil {
 		return false, fmt.Errorf("create_task: missing create config")

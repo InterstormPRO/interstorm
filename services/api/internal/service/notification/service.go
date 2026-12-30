@@ -295,11 +295,15 @@ func (s *Svc) NotifyAutomation(ctx context.Context, in notificationdom.NotifyAut
 		return nil
 	}
 	taskID := in.TaskID
+	var taskIDPtr *uuid.UUID
+	if taskID != uuid.Nil {
+		taskIDPtr = &taskID
+	}
 	n := &notificationdom.Notification{
 		ID:                 uuid.New(),
 		RecipientAccountID: member.AccountID,
 		Type:               notificationdom.NotificationTypeAutomation,
-		TaskID:             &taskID,
+		TaskID:             taskIDPtr,
 		ProjectID:          in.ProjectID,
 		Message:            in.Message,
 		CreatedAt:          time.Now(),

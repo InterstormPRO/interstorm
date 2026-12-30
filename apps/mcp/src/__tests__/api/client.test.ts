@@ -929,6 +929,9 @@ describe("InterstormAPIClient – site forms", () => {
 			projectId: "p2",
 			tags: ["sales"],
 			assigneeId: "u1",
+			taskTypeId: "tt1",
+			dueDays: 0,
+			notifyEmails: ["sales@example.com"],
 		});
 		const [url, options] = (fetch as any).mock.calls[0] as [
 			string,
@@ -943,6 +946,9 @@ describe("InterstormAPIClient – site forms", () => {
 			project_id: "p2",
 			tags: ["sales"],
 			assignee_id: "u1",
+			task_type_id: "tt1",
+			due_days: 0,
+			notify_emails: ["sales@example.com"],
 		});
 	});
 

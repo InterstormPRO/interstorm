@@ -636,6 +636,9 @@ type SiteFormDestinationRequest struct {
 	ProjectID    *uuid.UUID `json:"project_id"`
 	Tags         []string   `json:"tags"`
 	AssigneeID   *uuid.UUID `json:"assignee_id"`
+	TaskTypeID   *uuid.UUID `json:"task_type_id"`
+	DueDays      *int       `json:"due_days"`
+	NotifyEmails []string   `json:"notify_emails"`
 	AutomationID *uuid.UUID `json:"automation_id"`
 	NodeID       *uuid.UUID `json:"node_id"`
 }
@@ -647,6 +650,9 @@ func (req SiteFormDestinationRequest) ToDomain() sitedom.SiteFormDestinationInpu
 		ProjectID:    req.ProjectID,
 		Tags:         req.Tags,
 		AssigneeID:   req.AssigneeID,
+		TaskTypeID:   req.TaskTypeID,
+		DueDays:      req.DueDays,
+		NotifyEmails: req.NotifyEmails,
 		AutomationID: req.AutomationID,
 		NodeID:       req.NodeID,
 	}
@@ -677,10 +683,14 @@ type SiteFormResponse struct {
 	SuccessText     string                  `json:"success_text"`
 	DestinationKind string                  `json:"destination_kind"`
 	// Lead routing (lead_task only): the project the task lands in — null is
-	// the site's own — plus the extra tags and the default assignee.
-	LeadProjectID  *uuid.UUID `json:"lead_project_id"`
-	LeadTags       []string   `json:"lead_tags"`
-	LeadAssigneeID *uuid.UUID `json:"lead_assignee_id"`
+	// the site's own — plus the extra tags, the default assignee, the task
+	// type, the due offset and the e-mail notification recipients.
+	LeadProjectID    *uuid.UUID `json:"lead_project_id"`
+	LeadTags         []string   `json:"lead_tags"`
+	LeadAssigneeID   *uuid.UUID `json:"lead_assignee_id"`
+	LeadTaskTypeID   *uuid.UUID `json:"lead_task_type_id"`
+	LeadDueDays      *int       `json:"lead_due_days"`
+	LeadNotifyEmails []string   `json:"lead_notify_emails"`
 	// The intake pointers, for either kind.
 	AutomationID *uuid.UUID `json:"automation_id"`
 	NodeID       *uuid.UUID `json:"node_id"`
@@ -699,19 +709,22 @@ type SiteFormResponse struct {
 // SiteFormFromEntity maps one form read to its response view.
 func SiteFormFromEntity(read *sitedom.SiteFormRead) SiteFormResponse {
 	resp := SiteFormResponse{
-		DestinationKind: read.Form.DestinationKind,
-		LeadProjectID:   read.Form.LeadProjectID,
-		LeadTags:        read.Form.LeadTags,
-		LeadAssigneeID:  read.Form.LeadAssigneeID,
-		AutomationID:    read.Form.AutomationID,
-		NodeID:          read.Form.NodeID,
-		HasToken:        read.HasToken,
-		Token:           read.Token,
-		WebhookPath:     read.WebhookPath,
-		InboxTaskID:     read.InboxTaskID,
-		TargetProjectID: read.TargetProjectID,
-		CreatedAt:       read.Form.CreatedAt,
-		UpdatedAt:       read.Form.UpdatedAt,
+		DestinationKind:  read.Form.DestinationKind,
+		LeadProjectID:    read.Form.LeadProjectID,
+		LeadTags:         read.Form.LeadTags,
+		LeadAssigneeID:   read.Form.LeadAssigneeID,
+		LeadTaskTypeID:   read.Form.LeadTaskTypeID,
+		LeadDueDays:      read.Form.LeadDueDays,
+		LeadNotifyEmails: read.Form.LeadNotifyEmails,
+		AutomationID:     read.Form.AutomationID,
+		NodeID:           read.Form.NodeID,
+		HasToken:         read.HasToken,
+		Token:            read.Token,
+		WebhookPath:      read.WebhookPath,
+		InboxTaskID:      read.InboxTaskID,
+		TargetProjectID:  read.TargetProjectID,
+		CreatedAt:        read.Form.CreatedAt,
+		UpdatedAt:        read.Form.UpdatedAt,
 	}
 	f := read.Form
 	resp.ID = f.ID

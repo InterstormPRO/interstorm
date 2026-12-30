@@ -320,33 +320,40 @@ var ValidBuiltinActionTypes = map[ActionType]bool{
 }
 
 // NodeRequiresTask reports whether a node needs a task in context to
-// execute: true for every condition node (built-in or plugin — both
-// evaluate task fields, though a condition using one of the sprint-scoped
-// Fields tolerates a nil task too — see the worker's walk()) and every
-// built-in action except call_api, trigger_ai_agent, wait, update_sprint,
-// and complete_sprint. call_api operates on static config with no task
-// involved; trigger_ai_agent starts an agent conversation either way, task
-// bound (see the worker's applyTriggerAIAgentOnTask and
-// agentsvc.TriggerTaskAssigned) or, with no task, as a standalone message
-// (see applyDirectAgentMessage and agentsvc.TriggerDirectMessage) — so it
-// works either way, and neither path touches the task's assignee. wait just
-// pauses the walk for a duration, no task touched either. update_sprint/
-// complete_sprint resolve their own sprint from context (see
-// ActionUpdateSprint's doc comment) rather than strictly requiring a task —
-// they can run from a Sprint-triggered walk with no task at all. A
+// execute, judged from its kind and type alone. It is the coarse form kept
+// for callers that have no node/config at hand (and for tests); the
+// authoritative, config-aware check is NodeRunnableWithoutTask.
+//
+// true for every condition node (built-in or plugin — a built-in condition
+// may still be runnable without a task when every branch leaf is
+// event-/document-scoped, which only NodeRunnableWithoutTask can see) and
+// every built-in action except call_api, trigger_ai_agent, wait,
+// update_sprint, complete_sprint, mail_send and mail_wait_reply. call_api
+// operates on static config with no task involved;
+// trigger_ai_agent starts an agent conversation either way, task bound (see
+// the worker's applyTriggerAIAgentOnTask and agentsvc.TriggerTaskAssigned)
+// or, with no task, as a standalone message (see applyDirectAgentMessage and
+// agentsvc.TriggerDirectMessage) — so it works either way, and neither path
+// touches the task's assignee. wait just pauses the walk for a duration, no
+// task touched either. update_sprint/complete_sprint resolve their own sprint
+// from context (see ActionUpdateSprint's doc comment) rather than strictly
+// requiring a task — they can run from a Sprint-triggered walk with no task
+// at all. create_task and notify are config-dependent and conservatively
+// require a task here; NodeRunnableWithoutTask knows when they don't. A
 // plugin-contributed action is conservatively treated as requiring a task,
 // since there's no manifest flag today declaring otherwise.
 //
-// This is the single source of truth for two enforcement points that must
-// agree: the service layer rejects an edge/node-update that would let a
-// trigger with no target task (see TriggerConfig.TargetTaskID) reach a node
-// this returns true for, and the worker's graph walk defensively refuses to
-// visit such a node with a nil task rather than panic. Neither enforcement
-// point currently walks from a Sprint trigger at all (validateTaskReachability
-// only ever starts its BFS from predecessor_done/cron/api_trigger), so this
-// function's KindCondition case staying unconditionally true doesn't block a
-// legitimate Sprint-trigger → sprint-field-condition edge at creation time —
-// only the worker's own runtime check needs the extra nil-task tolerance.
+// This (together with NodeRunnableWithoutTask) is the single source of truth
+// for two enforcement points that must agree: the service layer rejects an
+// edge/node-update that would let a trigger with no target task (see
+// TriggerConfig.TargetTaskID) reach a node it cannot run without one, and the
+// worker's graph walk defensively refuses to visit such a node with a nil
+// task rather than panic. Neither enforcement point currently walks from a
+// Sprint trigger at all (validateTaskReachability only ever starts its BFS
+// from predecessor_done/cron/api_trigger), so this function's KindCondition
+// case staying unconditionally true doesn't block a legitimate Sprint-trigger
+// → sprint-field-condition edge at creation time — only the worker's own
+// runtime check needs the extra nil-task tolerance.
 func NodeRequiresTask(kind Kind, nodeType string) bool {
 	switch kind {
 	case KindCondition:
@@ -361,6 +368,115 @@ func NodeRequiresTask(kind Kind, nodeType string) bool {
 	default:
 		return false
 	}
+}
+
+// NodeRunnableWithoutTask reports whether node can execute in a walk with no
+// task bound — a run started by a trigger whose TriggerConfig.TargetTaskID is
+// nil (predecessor_done, cron, api_trigger, or a taskless plugin trigger).
+// It is the config-aware counterpart of NodeRequiresTask: a node that passes
+// has no task to dereference, while one that fails needs the walk anchored to
+// a task.
+//
+//   - The built-in condition is taskless only when at least one branch is
+//     declared and every branch's leaf is event-scoped (FieldEvent) or
+//     document-scoped (IsDocautoField) — the two field groups evaluateLeaf
+//     already resolves without a task. A task-, sprint-, target- or
+//     child_count leaf, a Jev condition and a plugin condition still need a
+//     task.
+//   - call_api, trigger_ai_agent, wait, update_sprint, complete_sprint,
+//     mail_send and mail_wait_reply need no task.
+//   - create_task is taskless when it does not retarget itself (Target) and
+//     neither links to nor reads dynamic values from a task/parent that does
+//     not exist in a taskless walk. A cross-project destination
+//     (cfg.Create.ProjectID, or the automation's own project when unset)
+//     still files the new task at the top level.
+//   - notify is taskless only when its recipients are all explicit
+//     MemberIDs; role recipients (assignees/reporter/parent_assignees) and a
+//     retarget are read off a task and need one.
+//   - Every other action (update_task, add_comment, link_task, the docauto
+//     blocks, drive_folder_files and plugin actions) needs a task.
+//
+// The service layer's validateTaskReachability and the worker's walker.walk
+// guard both use this function so save-time and run-time agree.
+func NodeRunnableWithoutTask(node *Node) bool {
+	if node == nil {
+		return true
+	}
+	switch node.Kind {
+	case KindCondition:
+		if node.Type != ConditionNodeType {
+			return false
+		}
+		return conditionIsTaskless(node.Config)
+	case KindAction:
+		return actionRunnableWithoutTask(ActionType(node.Type), node.Config)
+	default:
+		return true
+	}
+}
+
+// conditionIsTaskless reports whether a built-in condition's config declares
+// branches whose leaves all evaluate without a task (event_field or a
+// docauto_* field). No branches at all is not considered taskless: an empty
+// condition still has to be evaluated in a walk, and the reachability check
+// has always treated a config-less condition as needing its trigger anchored.
+func conditionIsTaskless(raw json.RawMessage) bool {
+	var cfg ConditionConfig
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &cfg); err != nil {
+			return false
+		}
+	}
+	if len(cfg.Branches) == 0 {
+		return false
+	}
+	for _, b := range cfg.Branches {
+		if b.Tree == nil {
+			continue
+		}
+		if !IsEventField(b.Tree.Field) && !IsDocautoField(b.Tree.Field) {
+			return false
+		}
+	}
+	return true
+}
+
+// actionRunnableWithoutTask is NodeRunnableWithoutTask's action half.
+func actionRunnableWithoutTask(t ActionType, raw json.RawMessage) bool {
+	switch t {
+	case ActionCallAPI, ActionTriggerAIAgent, ActionWait, ActionUpdateSprint, ActionCompleteSprint, ActionWaitMailReply, ActionSendMail:
+		return true
+	case ActionCreateTask, ActionNotify:
+	default:
+		return false
+	}
+	var cfg ActionConfig
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &cfg); err != nil {
+			return false
+		}
+	}
+	if cfg.Target != nil && cfg.Target.Kind != "" && cfg.Target.Kind != TaskTargetSelf {
+		return false
+	}
+	if t == ActionCreateTask {
+		if cfg.Create == nil {
+			return true
+		}
+		if cfg.Create.Link != "" {
+			return false
+		}
+		for _, dv := range cfg.Create.Dynamic {
+			if dv.Source == DynamicSourceTask || dv.Source == DynamicSourceParent {
+				return false
+			}
+		}
+		return true
+	}
+	if cfg.Notify == nil {
+		return true
+	}
+	return len(cfg.Notify.Recipients) == 0
 }
 
 // Automation is the aggregate root: a named automation graph within a project.
@@ -599,11 +715,14 @@ type TriggerConfig struct {
 	// POST), so — like TriggerPredecessorDone — they normally need an
 	// explicit fixed task for the graph to run against.
 	//
-	// Optional: left nil, the trigger fires with no task at all. Since
-	// every condition and every action except call_api needs a task to
-	// evaluate/execute (see NodeRequiresTask), a trigger with no
-	// TargetTaskID may only connect to call_api actions downstream —
-	// enforced at edge-creation/node-update/activate time, not just here.
+	// Optional: left nil, the trigger fires with no task at all. Only nodes
+	// NodeRunnableWithoutTask accepts can run in that walk: call_api,
+	// trigger_ai_agent, wait, update_sprint, complete_sprint, mail_send,
+	// mail_wait_reply, create_task (without a link or task/parent dynamic
+	// source), notify (explicit member_ids only), and a built-in condition
+	// whose every leaf is event- or document-scoped. Anything else needs the
+	// trigger anchored — enforced at edge-creation/node-update/activate time,
+	// not just here.
 	TargetTaskID *uuid.UUID `json:"target_task_id,omitempty"`
 	// CronExpression configures TriggerCron in its legacy form: a standard
 	// 5-field cron expression (minute hour day-of-month month day-of-week),

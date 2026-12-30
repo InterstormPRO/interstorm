@@ -37,17 +37,18 @@ function makeClient(overrides: Record<string, any> = {}) {
 // ---------------------------------------------------------------------------
 
 describe("getProjectTools", () => {
-	it("returns exactly 5 tools", () => {
-		expect(getProjectTools()).toHaveLength(5);
+	it("returns exactly 6 tools", () => {
+		expect(getProjectTools()).toHaveLength(6);
 	});
 
-	it("includes list_projects, get_project, create_project, update_project, delete_project", () => {
+	it("includes list_projects, get_project, create_project, update_project, delete_project, get_cross_access_roster", () => {
 		const names = getProjectTools().map((t) => t.name);
 		expect(names).toContain("list_projects");
 		expect(names).toContain("get_project");
 		expect(names).toContain("create_project");
 		expect(names).toContain("update_project");
 		expect(names).toContain("delete_project");
+		expect(names).toContain("get_cross_access_roster");
 	});
 });
 
@@ -190,6 +191,100 @@ describe("handleProjectTool – delete_project", () => {
 			makeClient(),
 		);
 		expect(result.content[0].text).toContain("deleted successfully");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// handleProjectTool – get_cross_access_roster
+// ---------------------------------------------------------------------------
+
+describe("handleProjectTool – get_cross_access_roster", () => {
+	const roster = {
+		project_id: "t1",
+		name: "Marketing",
+		members: [
+			{
+				member_id: "m1",
+				principal_id: "acc-1",
+				member_type: "human",
+				name: "Алексей",
+				username: "aleksey",
+			},
+			{
+				member_id: "m2",
+				principal_id: "acc-2",
+				member_type: "agent",
+				name: "Site bot",
+			},
+		],
+		task_types: [
+			{ id: "tt1", name: "Epic", is_system: true, is_default: false },
+			{ id: "tt2", name: "Task", is_system: false, is_default: true },
+		],
+		statuses: [
+			{
+				id: "s1",
+				name: "Новая",
+				category: "new",
+				is_default: true,
+			},
+		],
+	};
+
+	it("calls client.getCrossAccessRoster with both ids and formats members, task types and statuses", async () => {
+		const client = makeClient({
+			getCrossAccessRoster: vi.fn().mockResolvedValue(roster),
+		});
+		const result = await handleProjectTool(
+			"get_cross_access_roster",
+			{ projectId: "p1", targetProjectId: "t1" },
+			client,
+		);
+
+		expect(client.getCrossAccessRoster).toHaveBeenCalledWith("p1", "t1");
+		const text = result.content[0].text;
+		expect(text).toContain(`Roster of project "Marketing" (t1):`);
+		// Members carry the principal id (the assignee id) and never an email.
+		expect(text).toContain("Алексей (@aleksey) [human] principal_id=acc-1 member_id=m1");
+		expect(text).toContain("Site bot [agent] principal_id=acc-2 member_id=m2");
+		// Task types and statuses expose their ids and marks.
+		expect(text).toContain("Epic (system) id=tt1");
+		expect(text).toContain("Task (default) id=tt2");
+		expect(text).toContain("Новая [new] (default) id=s1");
+		expect(text).toContain("principal_id as an assignee id");
+	});
+
+	it("prints empty sections when the target has no members, types or statuses", async () => {
+		const client = makeClient({
+			getCrossAccessRoster: vi.fn().mockResolvedValue({
+				project_id: "t1",
+				name: "Empty",
+				members: [],
+				task_types: [],
+				statuses: [],
+			}),
+		});
+		const result = await handleProjectTool(
+			"get_cross_access_roster",
+			{ projectId: "p1", targetProjectId: "t1" },
+			client,
+		);
+
+		const text = result.content[0].text;
+		expect(text).toContain("Members (0):");
+		expect(text).toContain("Task types (0):");
+		expect(text).toContain("Statuses (0):");
+		expect(text.match(/- \(none\)/g)).toHaveLength(3);
+	});
+
+	it("throws ZodError when targetProjectId is missing", async () => {
+		await expect(
+			handleProjectTool(
+				"get_cross_access_roster",
+				{ projectId: "p1" },
+				makeClient({ getCrossAccessRoster: vi.fn() }),
+			),
+		).rejects.toThrow();
 	});
 });
 

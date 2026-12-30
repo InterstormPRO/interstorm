@@ -23,6 +23,11 @@ const DeleteProjectSchema = z.object({
 	projectId: z.string(),
 });
 
+const GetCrossAccessRosterSchema = z.object({
+	projectId: z.string(),
+	targetProjectId: z.string(),
+});
+
 /**
  * Returns all project-related MCP tools.
  * @returns Array of project tools
@@ -111,6 +116,27 @@ export function getProjectTools(): Tool[] {
 				required: ["projectId"],
 			},
 		},
+		{
+			name: "get_cross_access_roster",
+			description:
+				"The roster behind a cross-project grant: members (principal_id + display name, never email), task types and statuses of a target project that the acting project's allow-list names. Use it when a destination in another project has to name things — e.g. set_site_form_destination with leadProjectId, or a create_task/update_task automation block with project_id: pass assignee_id = the member's principal_id, task_type_id = a task type id (the built-in system type is \"Epic\"), status_id = a status id. Only a site project holding the grant can read it; any other caller gets CROSS_PROJECT_ACCESS_DENIED. The roster is read-only and discloses no email addresses — notifyEmails are passed explicitly as addresses you already have.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The acting project (the one the grant belongs to, typically the site project). Must be the pinned project or one on its cross-project allow-list.",
+					},
+					targetProjectId: {
+						type: "string",
+						description:
+							"The target project to describe — one named by the acting project's cross-access allow-list (see GET /projects/{projectId}/cross-access/targets / set_site_form_destination's leadProjectId).",
+					},
+				},
+				required: ["projectId", "targetProjectId"],
+			},
+		},
 	];
 }
 
@@ -191,6 +217,59 @@ export async function handleProjectTool(
 					{
 						type: "text",
 						text: `Project ${projectId} deleted successfully`,
+					},
+				],
+			};
+		}
+
+		case "get_cross_access_roster": {
+			const { projectId, targetProjectId } =
+				GetCrossAccessRosterSchema.parse(args);
+			const roster = await client.getCrossAccessRoster(
+				projectId,
+				targetProjectId,
+			);
+			const lines: string[] = [];
+			lines.push(`Roster of project "${roster.name}" (${roster.project_id}):`);
+			lines.push("");
+			lines.push(`Members (${roster.members.length}):`);
+			for (const m of roster.members) {
+				lines.push(
+					`- ${m.name}${m.username ? ` (@${m.username})` : ""} [${m.member_type}] principal_id=${m.principal_id} member_id=${m.member_id}`,
+				);
+			}
+			if (roster.members.length === 0) lines.push("- (none)");
+			lines.push("");
+			lines.push(`Task types (${roster.task_types.length}):`);
+			for (const t of roster.task_types) {
+				const marks = [
+					t.is_system ? "system" : "",
+					t.is_default ? "default" : "",
+				]
+					.filter(Boolean)
+					.join(", ");
+				lines.push(
+					`- ${t.name}${marks ? ` (${marks})` : ""} id=${t.id}`,
+				);
+			}
+			if (roster.task_types.length === 0) lines.push("- (none)");
+			lines.push("");
+			lines.push(`Statuses (${roster.statuses.length}):`);
+			for (const s of roster.statuses) {
+				lines.push(
+					`- ${s.name} [${s.category}]${s.is_default ? " (default)" : ""} id=${s.id}`,
+				);
+			}
+			if (roster.statuses.length === 0) lines.push("- (none)");
+			lines.push("");
+			lines.push(
+				"Use principal_id as an assignee id, task type id as task_type_id, status id as status_id.",
+			);
+			return {
+				content: [
+					{
+						type: "text",
+						text: lines.join("\n"),
 					},
 				],
 			};

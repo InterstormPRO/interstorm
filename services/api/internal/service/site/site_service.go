@@ -167,6 +167,14 @@ type Service struct {
 	// migration 000155): it decides whether a site project may route its leads — and
 	// so provision an automation and tasks — inside another project at all.
 	leadsCross leadCrossGate
+	// leadTaskTypes validates a lead task's type against the target project
+	// (WithLeadTaskTypes, migration 000156). Optional — nil refuses a named
+	// type with ErrLeadIntakeUnavailable.
+	leadTaskTypes leadTaskTypes
+	// leadMailboxes picks the sendable mailbox a lead notification writes
+	// through (WithLeadMailboxes, migration 000156). Optional — nil refuses a
+	// notification list with ErrLeadNotifyMailboxMissing.
+	leadMailboxes leadMailboxes
 
 	// The Interstorm hosting's deployment half (WithInterstormHosting, slice F variant A):
 	// the base domain subdomains are minted under, the shared volume published

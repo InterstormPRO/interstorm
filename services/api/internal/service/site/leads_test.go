@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
@@ -193,6 +194,44 @@ func (f *fakeLeadCross) EnsureCrossProject(_ context.Context, projectID, targetP
 		return projectdom.ErrCrossProjectNotAllowed
 	}
 	return nil
+}
+
+// fakeLeadTaskTypes implements leadTaskTypes over an explicit catalog per
+// project, so a test can say which types a receiver owns.
+type fakeLeadTaskTypes struct {
+	byProject map[uuid.UUID][]*taskdom.TaskType
+	err       error
+}
+
+func (f *fakeLeadTaskTypes) ListTaskTypes(_ context.Context, projectID uuid.UUID) ([]*taskdom.TaskType, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.byProject[projectID], nil
+}
+
+// fakeLeadMailboxes implements leadMailboxes over an explicit list. Like the
+// real service it answers with the project's own mailboxes plus the
+// workspace-wide ones, leaving the caller's project filter to decide.
+type fakeLeadMailboxes struct {
+	boxes []*maildom.Mailbox
+	err   error
+}
+
+func (f *fakeLeadMailboxes) ListMailboxes(_ context.Context, projectID uuid.UUID) ([]*maildom.Mailbox, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	var out []*maildom.Mailbox
+	for _, box := range f.boxes {
+		if box == nil {
+			continue
+		}
+		if box.ProjectID == nil || *box.ProjectID == projectID {
+			out = append(out, box)
+		}
+	}
+	return out, nil
 }
 
 // firstSiteID returns the single site's ID from the fake repo — every test
@@ -500,6 +539,36 @@ func TestLeadIntake_NotifiesResolvedMembers(t *testing.T) {
 	}
 	if cfg.Notify.Message == "" || !strings.Contains(cfg.Notify.Message, "Marketing site") {
 		t.Errorf("notify message = %q, want it to mention the site", cfg.Notify.Message)
+	}
+}
+
+func TestLeadIntake_RefusesNotifyWithoutProjectMailbox(t *testing.T) {
+	svc, repo, auto, tasks, _ := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	// A stored routing that asks for e-mail, and a mailbox catalog holding only
+	// a workspace-wide box and another project's: neither is the target's own,
+	// so lazy provisioning must refuse before creating anything.
+	otherProject := uuid.New()
+	svc.WithLeadMailboxes(&fakeLeadMailboxes{boxes: []*maildom.Mailbox{
+		{ID: uuid.New(), Email: "shared@example.com", AllowSend: true, Status: maildom.MailboxActive},
+		{ID: uuid.New(), ProjectID: &otherProject, Email: "other@example.com", AllowSend: true, Status: maildom.MailboxActive},
+	}})
+	_, form, err := svc.mainForm(context.Background(), projectID, siteID)
+	if err != nil {
+		t.Fatalf("mainForm: %v", err)
+	}
+	form.LeadNotifyEmails = []string{"sales@example.com"}
+
+	if _, err := svc.LeadIntake(context.Background(), projectID, siteID); !errors.Is(err, sitedom.ErrLeadNotifyMailboxMissing) {
+		t.Fatalf("LeadIntake err = %v, want ErrLeadNotifyMailboxMissing", err)
+	}
+	if len(auto.createdAutos) != 0 || len(auto.nodes) != 0 || len(tasks.created) != 0 {
+		t.Errorf("a refused provisioning still created resources: autos=%d nodes=%d tasks=%d",
+			len(auto.createdAutos), len(auto.nodes), len(tasks.created))
+	}
+	if form.AutomationID != nil || form.NodeID != nil {
+		t.Errorf("the refused provisioning wrote pointers on the form: %+v", form)
 	}
 }
 

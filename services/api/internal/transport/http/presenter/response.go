@@ -855,6 +855,14 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusForbidden, apierr.CodeCrossProjectAccessDenied
 	case errors.Is(err, sitedom.ErrLeadAssigneeInvalid):
 		return http.StatusUnprocessableEntity, apierr.CodeLeadAssigneeInvalid
+	case errors.Is(err, sitedom.ErrLeadTaskTypeInvalid):
+		return http.StatusUnprocessableEntity, apierr.CodeLeadTaskTypeInvalid
+	case errors.Is(err, sitedom.ErrLeadDueDaysInvalid):
+		return http.StatusUnprocessableEntity, apierr.CodeLeadDueDaysInvalid
+	case errors.Is(err, sitedom.ErrLeadNotifyEmailsInvalid):
+		return http.StatusUnprocessableEntity, apierr.CodeLeadNotifyEmailsInvalid
+	case errors.Is(err, sitedom.ErrLeadNotifyMailboxMissing):
+		return http.StatusUnprocessableEntity, apierr.CodeLeadNotifyMailboxMissing
 	case errors.Is(err, sitedom.ErrContentCollectionNotFound):
 		return http.StatusNotFound, apierr.CodeContentCollectionNotFound
 	case errors.Is(err, sitedom.ErrContentPathInvalid):

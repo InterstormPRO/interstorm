@@ -840,6 +840,7 @@ type fakeAccessSvc struct {
 	grantCross         func(ctx context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error)
 	revokeCross        func(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error
 	crossAccessTargets func(ctx context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error)
+	canCross           func(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error)
 }
 
 func (f *fakeAccessSvc) UpdateAccess(ctx context.Context, projectID uuid.UUID, in projectdom.UpdateAccessInput) (*projectdom.Project, error) {
@@ -877,6 +878,13 @@ func (f *fakeAccessSvc) CrossAccessTargets(ctx context.Context, projectID uuid.U
 	return &projectdom.CrossAccessView{}, nil
 }
 
+func (f *fakeAccessSvc) CanCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error) {
+	if f.canCross != nil {
+		return f.canCross(ctx, projectID, targetProjectID, op)
+	}
+	return false, nil
+}
+
 // newAccessRouter mounts the access routes exactly as the project router does, so a
 // path or parameter rename breaks the test the same way it breaks the API.
 func newAccessRouter(svc projectAccessFixture) chi.Router {
@@ -898,6 +906,7 @@ type projectAccessFixture = interface {
 	GrantCrossAccess(ctx context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error)
 	RevokeCrossAccess(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error
 	CrossAccessTargets(ctx context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error)
+	CanCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error)
 }
 
 func TestUpdateAccess_ForwardsEachHalf(t *testing.T) {
@@ -1209,6 +1218,244 @@ func TestListCrossAccessTargets_UnavailableWhenServiceNotWired(t *testing.T) {
 	w := do(t, r, http.MethodGet, "/projects/"+uuid.NewString()+"/cross-access/targets", nil)
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", w.Code)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Cross-access roster: the target project's schema behind a grant
+// ---------------------------------------------------------------------------
+
+// fakeRosterSvc stands in for the narrow projectRosterLister the handler takes
+// via WithProjectRosterService (the task service in production).
+type fakeRosterSvc struct {
+	taskTypes    func(ctx context.Context, projectID uuid.UUID) ([]*taskdom.TaskType, error)
+	taskStatuses func(ctx context.Context, projectID uuid.UUID) ([]*taskdom.TaskStatus, error)
+}
+
+func (f *fakeRosterSvc) ListTaskTypes(ctx context.Context, projectID uuid.UUID) ([]*taskdom.TaskType, error) {
+	if f.taskTypes != nil {
+		return f.taskTypes(ctx, projectID)
+	}
+	return nil, nil
+}
+
+func (f *fakeRosterSvc) ListTaskStatuses(ctx context.Context, projectID uuid.UUID) ([]*taskdom.TaskStatus, error) {
+	if f.taskStatuses != nil {
+		return f.taskStatuses(ctx, projectID)
+	}
+	return nil, nil
+}
+
+// newRosterRouter mounts the roster route exactly as the project router does.
+func newRosterRouter(projectSvc projectdom.Service, access projectAccessFixture, roster *fakeRosterSvc) chi.Router {
+	r := chi.NewRouter()
+	r.Use(adminClaimsMiddleware())
+	h := handler.NewProjectHandler(projectSvc, adminAuthorizer(),
+		handler.WithProjectAccessService(access),
+		handler.WithProjectRosterService(roster))
+	r.Get("/projects/{projectId}/cross-access/targets/{targetProjectId}/roster", h.CrossAccessRoster)
+	return r
+}
+
+func TestCrossAccessRoster_NamesMembersTypesAndStatuses(t *testing.T) {
+	site, target := uuid.New(), uuid.New()
+	humanAcc, agentAcc, fallbackAcc := uuid.New(), uuid.New(), uuid.New()
+	memberHuman, memberAgent, memberFallback := uuid.New(), uuid.New(), uuid.New()
+	epicID, taskTypeID, statusID := uuid.New(), uuid.New(), uuid.New()
+
+	var gotOp string
+	var accessCalled bool
+	access := &fakeAccessSvc{
+		canCross: func(_ context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error) {
+			accessCalled = true
+			if projectID != site || targetProjectID != target {
+				t.Errorf("canCross(%s, %s), want (%s, %s)", projectID, targetProjectID, site, target)
+			}
+			gotOp = op
+			return true, nil
+		},
+	}
+	var membersAskedFor, typesAskedFor, statusesAskedFor uuid.UUID
+	projectSvc := &mockProjectSvc{
+		getByID: func(_ context.Context, id uuid.UUID) (*projectdom.Project, error) {
+			if id != target {
+				t.Errorf("GetByID(%s), want the target %s", id, target)
+			}
+			return &projectdom.Project{ID: target, Name: "Продвижение и продажи"}, nil
+		},
+		listAllMembers: func(_ context.Context, projectID uuid.UUID) ([]*projectdom.ProjectMember, error) {
+			membersAskedFor = projectID
+			return []*projectdom.ProjectMember{
+				{ID: memberHuman, ProjectID: target, AccountID: humanAcc, UserID: humanAcc, MemberType: "human", FullName: "Алексей", Username: "aleksey"},
+				{ID: memberAgent, ProjectID: target, AccountID: agentAcc, MemberType: "agent", AgentName: "Site bot", AgentHandle: "site-bot"},
+				// A human member without a full name falls back to the login.
+				{ID: memberFallback, ProjectID: target, AccountID: fallbackAcc, MemberType: "human", Username: "onlylogin"},
+			}, nil
+		},
+	}
+	roster := &fakeRosterSvc{
+		taskTypes: func(_ context.Context, projectID uuid.UUID) ([]*taskdom.TaskType, error) {
+			typesAskedFor = projectID
+			return []*taskdom.TaskType{
+				{ID: epicID, ProjectID: target, Name: "Epic", IsSystem: true, IsDefault: false},
+				{ID: taskTypeID, ProjectID: target, Name: "Task", IsSystem: false, IsDefault: true},
+			}, nil
+		},
+		taskStatuses: func(_ context.Context, projectID uuid.UUID) ([]*taskdom.TaskStatus, error) {
+			statusesAskedFor = projectID
+			return []*taskdom.TaskStatus{
+				{ID: statusID, ProjectID: target, Name: "Новая", Category: taskdom.StatusCategoryTodo, IsDefault: true},
+			}, nil
+		},
+	}
+
+	w := do(t, newRosterRouter(projectSvc, access, roster), http.MethodGet,
+		fmt.Sprintf("/projects/%s/cross-access/targets/%s/roster", site, target), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if !accessCalled || gotOp != projectdom.CrossOpTasks {
+		t.Fatalf("grant gate asked with op %q (called=%v), want %q", gotOp, accessCalled, projectdom.CrossOpTasks)
+	}
+	if membersAskedFor != target || typesAskedFor != target || statusesAskedFor != target {
+		t.Fatalf("roster read from members=%s types=%s statuses=%s, want target %s",
+			membersAskedFor, typesAskedFor, statusesAskedFor, target)
+	}
+
+	// No email addresses travel on the roster: the grant lets work be sent to
+	// the target, and the roster widens that only to what a destination names.
+	if strings.Contains(strings.ToLower(w.Body.String()), "email") {
+		t.Fatalf("roster response must not carry email fields: %s", w.Body.String())
+	}
+
+	var envelope struct {
+		Data struct {
+			ProjectID string           `json:"project_id"`
+			Name      string           `json:"name"`
+			Members   []map[string]any `json:"members"`
+			TaskTypes []map[string]any `json:"task_types"`
+			Statuses  []map[string]any `json:"statuses"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	data := envelope.Data
+	if data.ProjectID != target.String() || data.Name != "Продвижение и продажи" {
+		t.Fatalf("project = %q %q, want the target id and name", data.ProjectID, data.Name)
+	}
+	if len(data.Members) != 3 {
+		t.Fatalf("members = %v, want all three", data.Members)
+	}
+	human := data.Members[0]
+	if human["member_id"] != memberHuman.String() || human["principal_id"] != humanAcc.String() ||
+		human["member_type"] != "human" || human["name"] != "Алексей" || human["username"] != "aleksey" {
+		t.Fatalf("human member = %v", human)
+	}
+	agent := data.Members[1]
+	if agent["principal_id"] != agentAcc.String() || agent["member_type"] != "agent" ||
+		agent["name"] != "Site bot" || agent["username"] != "site-bot" {
+		t.Fatalf("agent member = %v, want agent name and handle", agent)
+	}
+	fallback := data.Members[2]
+	if fallback["name"] != "onlylogin" {
+		t.Fatalf("human without a full name = %v, want the login as display name", fallback)
+	}
+	if len(data.TaskTypes) != 2 {
+		t.Fatalf("task_types = %v, want two", data.TaskTypes)
+	}
+	epic := data.TaskTypes[0]
+	if epic["id"] != epicID.String() || epic["name"] != "Epic" || epic["is_system"] != true || epic["is_default"] != false {
+		t.Fatalf("task type = %v, want the Epic system type", epic)
+	}
+	if len(data.Statuses) != 1 {
+		t.Fatalf("statuses = %v, want one", data.Statuses)
+	}
+	status := data.Statuses[0]
+	if status["id"] != statusID.String() || status["name"] != "Новая" ||
+		status["category"] != string(taskdom.StatusCategoryTodo) || status["is_default"] != true {
+		t.Fatalf("status = %v, want the workflow status with its category", status)
+	}
+}
+
+// Without a grant in the allow-list the roster is refused before any target
+// data is read: the grant is what lets a site project see the target at all.
+func TestCrossAccessRoster_RefusedWithoutGrant(t *testing.T) {
+	site, target := uuid.New(), uuid.New()
+	readTarget := false
+	access := &fakeAccessSvc{
+		canCross: func(_ context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error) {
+			if projectID != site || targetProjectID != target || op != projectdom.CrossOpTasks {
+				t.Errorf("canCross(%s, %s, %q), want (%s, %s, %q)", projectID, targetProjectID, op, site, target, projectdom.CrossOpTasks)
+			}
+			return false, nil
+		},
+	}
+	projectSvc := &mockProjectSvc{
+		getByID: func(context.Context, uuid.UUID) (*projectdom.Project, error) {
+			readTarget = true
+			return &projectdom.Project{ID: target, Name: "Target"}, nil
+		},
+	}
+
+	w := do(t, newRosterRouter(projectSvc, access, &fakeRosterSvc{}), http.MethodGet,
+		fmt.Sprintf("/projects/%s/cross-access/targets/%s/roster", site, target), nil)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "CROSS_PROJECT_ACCESS_DENIED" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+	if readTarget {
+		t.Fatalf("target data was read despite the refusal: %s", w.Body.String())
+	}
+}
+
+func TestCrossAccessRoster_BadTargetID(t *testing.T) {
+	r := newRosterRouter(&mockProjectSvc{}, &fakeAccessSvc{}, &fakeRosterSvc{})
+
+	w := do(t, r, http.MethodGet, "/projects/"+uuid.NewString()+"/cross-access/targets/not-a-uuid/roster", nil)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestCrossAccessRoster_UnavailableWhenRosterServiceNotWired(t *testing.T) {
+	r := chi.NewRouter()
+	r.Use(adminClaimsMiddleware())
+	h := handler.NewProjectHandler(&mockProjectSvc{}, adminAuthorizer(),
+		handler.WithProjectAccessService(&fakeAccessSvc{}))
+	r.Get("/projects/{projectId}/cross-access/targets/{targetProjectId}/roster", h.CrossAccessRoster)
+
+	w := do(t, r, http.MethodGet,
+		fmt.Sprintf("/projects/%s/cross-access/targets/%s/roster", uuid.New(), uuid.New()), nil)
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", w.Code)
+	}
+}
+
+// An error from the task schema read is surfaced rather than answered with a
+// half-filled roster (members without types/statuses would mislead a writer).
+func TestCrossAccessRoster_SchemaErrorSurfaces(t *testing.T) {
+	site, target := uuid.New(), uuid.New()
+	access := &fakeAccessSvc{
+		canCross: func(context.Context, uuid.UUID, uuid.UUID, string) (bool, error) { return true, nil },
+	}
+	projectSvc := &mockProjectSvc{
+		getByID: func(context.Context, uuid.UUID) (*projectdom.Project, error) {
+			return &projectdom.Project{ID: target, Name: "Target"}, nil
+		},
+	}
+	roster := &fakeRosterSvc{
+		taskTypes: func(context.Context, uuid.UUID) ([]*taskdom.TaskType, error) {
+			return nil, errors.New("boom")
+		},
+	}
+
+	w := do(t, newRosterRouter(projectSvc, access, roster), http.MethodGet,
+		fmt.Sprintf("/projects/%s/cross-access/targets/%s/roster", site, target), nil)
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", w.Code, w.Body.String())
 	}
 }
 

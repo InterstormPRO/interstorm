@@ -854,6 +854,23 @@ describe("formatSiteForm", () => {
 		expect(text).toContain("tagged sales");
 	});
 
+	it("shows the task type, arrival-relative due date and e-mail recipients", () => {
+		const today = formatSiteForm({
+			...baseForm,
+			lead_task_type_id: "tt1",
+			lead_due_days: 0,
+			lead_notify_emails: ["sales@example.com", "owner@example.com"],
+		});
+		expect(today).toContain("type tt1");
+		expect(today).toContain("due on arrival day");
+		expect(today).toContain(
+			"e-mail to sales@example.com, owner@example.com",
+		);
+
+		const later = formatSiteForm({ ...baseForm, lead_due_days: 3 });
+		expect(later).toContain("due in 3 day(s)");
+	});
+
 	it("names the automation and its node for an automation destination", () => {
 		const text = formatSiteForm({
 			...baseForm,

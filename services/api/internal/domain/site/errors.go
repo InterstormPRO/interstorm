@@ -95,6 +95,18 @@ var (
 	// ErrLeadAssigneeInvalid rejects a default assignee who is not a member
 	// of the routing's target project — the task could never be assigned.
 	ErrLeadAssigneeInvalid = errors.New("lead assignee is not a member of the target project")
+	// ErrLeadTaskTypeInvalid rejects a lead task's type that is not a task type
+	// of the routing's target project.
+	ErrLeadTaskTypeInvalid = errors.New("lead task type is not part of the target project")
+	// ErrLeadDueDaysInvalid rejects a due offset outside 0..365 days.
+	ErrLeadDueDaysInvalid = errors.New("lead due days must be between 0 and 365")
+	// ErrLeadNotifyEmailsInvalid rejects a notification list that is empty of
+	// valid addresses, too long or carries an address that is not one.
+	ErrLeadNotifyEmailsInvalid = errors.New("lead notification emails must be up to 10 valid addresses")
+	// ErrLeadNotifyMailboxMissing rejects a notification list for a target
+	// project that holds no mailbox allowed to send: connect one in that
+	// project's mail settings or remove the recipients.
+	ErrLeadNotifyMailboxMissing = errors.New("lead notification needs a sendable mailbox in the target project: connect one in that project's mail settings or remove the notification emails")
 )
 
 // Content errors (slice B — the CMS editor over the Astro content

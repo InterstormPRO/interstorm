@@ -1855,6 +1855,12 @@ export interface SiteForm {
 	lead_project_id: string | null;
 	lead_tags: string[];
 	lead_assignee_id: string | null;
+	// lead_task 2.0 (migration 000156): the task type in the receiving project
+	// (null keeps its default), the due date in days after arrival (0 is today,
+	// null leaves it unset) and explicit e-mail recipients notified per lead.
+	lead_task_type_id: string | null;
+	lead_due_days: number | null;
+	lead_notify_emails: string[];
 	// The intake pointers, for either kind; null until a destination is set.
 	automation_id: string | null;
 	node_id: string | null;
@@ -1887,6 +1893,9 @@ export interface SiteFormDestinationInput {
 	project_id?: string | null;
 	tags?: string[];
 	assignee_id?: string | null;
+	task_type_id?: string | null;
+	due_days?: number | null;
+	notify_emails?: string[];
 	automation_id?: string | null;
 	node_id?: string | null;
 }
@@ -1906,6 +1915,8 @@ export const SITE_FORM_MAX_FORMS = 10;
 export const SITE_FORM_MAX_FIELDS = 12;
 export const SITE_FORM_MAX_OPTIONS = 20;
 export const SITE_FORM_MAX_TAGS = 20;
+export const SITE_FORM_MAX_NOTIFY_EMAILS = 10;
+export const SITE_FORM_MAX_DUE_DAYS = 365;
 export const SITE_FORM_NAME_MAX_LENGTH = 100;
 export const SITE_FORM_SLUG_MAX_LENGTH = 40;
 export const SITE_FORM_LABEL_MAX_LENGTH = 120;

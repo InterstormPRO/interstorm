@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/mail"
+	"strings"
 
 	"github.com/google/uuid"
 
 	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
@@ -116,6 +119,21 @@ type leadCrossGate interface {
 	EnsureCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error
 }
 
+// leadTaskTypes is the slice of the task service a lead task's type is
+// validated against (migration 000156): a type named on the routing has to
+// exist in the target project, or the created task would carry a type from
+// somebody else's scheme. The full taskdom.Service satisfies it structurally.
+type leadTaskTypes interface {
+	ListTaskTypes(ctx context.Context, projectID uuid.UUID) ([]*taskdom.TaskType, error)
+}
+
+// leadMailboxes is the slice of the mail service a lead notification's mailbox
+// is picked through (migration 000156): the sendable mailbox the target
+// project owns. The full maildom.Service satisfies it structurally.
+type leadMailboxes interface {
+	ListMailboxes(ctx context.Context, projectID uuid.UUID) ([]*maildom.Mailbox, error)
+}
+
 // WithLeads wires the lead intake's collaborators — the automation engine
 // that owns the webhook node, the task service the inbox task is created
 // through and the project member repository the routing resolves through.
@@ -143,6 +161,25 @@ func (s *Service) WithCrossProjectGate(gate leadCrossGate) *Service {
 	return s
 }
 
+// WithLeadTaskTypes wires the task catalog a lead task's type is validated
+// against (migration 000156). Optional: without it a destination that names a
+// task type fails with ErrLeadIntakeUnavailable, while a destination without
+// one provisions exactly as before.
+func (s *Service) WithLeadTaskTypes(types leadTaskTypes) *Service {
+	s.leadTaskTypes = types
+	return s
+}
+
+// WithLeadMailboxes wires the mail service a lead notification picks its
+// sending mailbox through (migration 000156). Optional: without it a
+// destination that asks for an e-mail notification fails with
+// ErrLeadNotifyMailboxMissing rather than provisioning a graph whose mail_send
+// node could never send.
+func (s *Service) WithLeadMailboxes(mailboxes leadMailboxes) *Service {
+	s.leadMailboxes = mailboxes
+	return s
+}
+
 // leadRouting is where one graph sends its leads: the project the task lands
 // in, the extra tags the task carries and the default assignee. The legacy
 // site-level intake reads all three off the site row; a named form reads them
@@ -160,6 +197,18 @@ type leadRouting struct {
 	// intake, the form's display name for a named one, so two forms of one
 	// site stay distinguishable in the automation list.
 	Label string
+	// TaskTypeID is the task type of the created task in the target project;
+	// nil keeps the project's default type (migration 000156).
+	TaskTypeID *uuid.UUID
+	// DueDays is the created task's due date relative to arrival: 0 is today,
+	// N is N days after the submission; nil leaves the due date unset.
+	DueDays *int
+	// NotifyEmails are the explicit e-mail recipients of the lead
+	// notification. Non-empty adds a mail_send node after the in-app notify.
+	NotifyEmails []string
+	// MailboxID is the sendable mailbox the notification goes out through; nil
+	// lets provisioning pick the target project's own.
+	MailboxID *uuid.UUID
 }
 
 // leadRoutingForForm is the routing a named form carries: its own target when
@@ -170,11 +219,103 @@ func leadRoutingForForm(site *sitedom.Site, form *sitedom.SiteForm) leadRouting 
 		target = *form.LeadProjectID
 	}
 	return leadRouting{
-		Target:   target,
-		Tags:     form.LeadTags,
-		Assignee: form.LeadAssigneeID,
-		Label:    formDisplayName(form),
+		Target:       target,
+		Tags:         form.LeadTags,
+		Assignee:     form.LeadAssigneeID,
+		Label:        formDisplayName(form),
+		TaskTypeID:   form.LeadTaskTypeID,
+		DueDays:      form.LeadDueDays,
+		NotifyEmails: form.LeadNotifyEmails,
 	}
+}
+
+// normalizeLeadNotifyEmails trims, de-duplicates and validates the lead
+// notification's explicit recipient list. Blanks are dropped; an entry that is
+// not a deliverable address (the mail service's own rule: a bare path with a
+// dotted domain, nothing longer than RFC 5321 allows) or a list over the cap
+// refuses the whole write, because a half-delivered notification list is worse
+// than a clear refusal. An empty result means "no e-mail notification".
+func normalizeLeadNotifyEmails(in []string) ([]string, error) {
+	if len(in) == 0 {
+		return nil, nil
+	}
+	out := make([]string, 0, len(in))
+	seen := map[string]bool{}
+	for _, raw := range in {
+		addr := strings.TrimSpace(raw)
+		if addr == "" {
+			continue
+		}
+		if len(addr) > sitedom.MaxLeadNotifyEmailLength {
+			return nil, sitedom.ErrLeadNotifyEmailsInvalid
+		}
+		parsed, err := mail.ParseAddress(addr)
+		if err != nil || parsed.Address != addr || !strings.Contains(parsed.Address, "@") {
+			return nil, sitedom.ErrLeadNotifyEmailsInvalid
+		}
+		if _, after, found := strings.Cut(parsed.Address, "@"); !found || !strings.Contains(after, ".") {
+			return nil, sitedom.ErrLeadNotifyEmailsInvalid
+		}
+		key := strings.ToLower(addr)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, addr)
+	}
+	if len(out) > sitedom.MaxLeadNotifyEmails {
+		return nil, sitedom.ErrLeadNotifyEmailsInvalid
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
+}
+
+// resolveLeadMailbox picks the mailbox a lead notification writes through: the
+// first sendable mailbox the target project itself owns, by address — the
+// worker's mail_send refuses a workspace-wide mailbox or one of another
+// project, so neither is a candidate. Nil when the project has none; the
+// caller decides whether that is a refusal (destination write) or an error
+// (provisioning).
+func (s *Service) resolveLeadMailbox(ctx context.Context, target uuid.UUID) (*uuid.UUID, error) {
+	if s.leadMailboxes == nil {
+		return nil, nil
+	}
+	boxes, err := s.leadMailboxes.ListMailboxes(ctx, target)
+	if err != nil {
+		return nil, err
+	}
+	var picked *maildom.Mailbox
+	for _, box := range boxes {
+		if box == nil || box.ProjectID == nil || *box.ProjectID != target || !box.Sendable() {
+			continue
+		}
+		if picked == nil ||
+			strings.ToLower(box.Email) < strings.ToLower(picked.Email) ||
+			(strings.ToLower(box.Email) == strings.ToLower(picked.Email) && box.ID.String() < picked.ID.String()) {
+			picked = box
+		}
+	}
+	if picked == nil {
+		return nil, nil
+	}
+	id := picked.ID
+	return &id, nil
+}
+
+// leadMailSubject and leadMailText are the fixed notification template the
+// provisioned graph carries: the site is baked in at provisioning, the
+// submission's own fields stay {{event.*}} templates rendered at run time.
+func leadMailSubject(site *sitedom.Site) string {
+	return fmt.Sprintf("New lead from the %s site — {{event.name}}", site.Name)
+}
+
+func leadMailText(site *sitedom.Site) string {
+	return fmt.Sprintf(
+		"A new submission arrived through the %s site's form.\n\nName: {{event.name}}\nEmail: {{event.email}}\nMessage: {{event.message}}",
+		site.Name,
+	)
 }
 
 // leadTagsOrEmpty keeps the intake's tag list a JSON array even when the
@@ -349,6 +490,24 @@ func (s *Service) provisionGraph(ctx context.Context, site *sitedom.Site, r lead
 	}
 	target := r.Target
 
+	// The notification's mailbox is resolved before anything is created: a
+	// routing that asks for e-mail but has no sendable mailbox in the target
+	// must not leave a half-provisioned graph behind.
+	var mailboxID *uuid.UUID
+	if len(r.NotifyEmails) > 0 {
+		mailboxID = r.MailboxID
+		if mailboxID == nil {
+			resolved, err := s.resolveLeadMailbox(ctx, target)
+			if err != nil {
+				return nil, err
+			}
+			mailboxID = resolved
+		}
+		if mailboxID == nil {
+			return nil, sitedom.ErrLeadNotifyMailboxMissing
+		}
+	}
+
 	// 1. The inbox task every lead becomes a child of. The api_trigger's
 	// fixed target task is what lets the walk reach a create_task block at
 	// all — a taskless trigger may only reach call_api and friends
@@ -459,15 +618,23 @@ func (s *Service) provisionGraph(ctx context.Context, site *sitedom.Site, r lead
 
 	// 4. The lead task itself: routed tags and, when the routing names an
 	// assignee who is a member of the target, that member as the task's
-	// assignee (project_members ids — applyCreateTask never re-resolves).
+	// assignee (project_members ids — applyCreateTask never re-resolves). The
+	// task type and the due offset (0 is today, computed from the arrival) are
+	// the routing's own fields (migration 000156).
 	assigneeMemberIDs := s.resolveLeadAssigneeMember(ctx, target, r.Assignee)
-	actionCfg, err := json.Marshal(automationdom.ActionConfig{
-		Create: &automationdom.TaskCreate{
-			Title:       leadTaskTitle,
-			Tags:        leadTaskTags(r.Tags),
-			AssigneeIDs: assigneeMemberIDs,
-		},
-	})
+	create := &automationdom.TaskCreate{
+		Title:       leadTaskTitle,
+		Tags:        leadTaskTags(r.Tags),
+		AssigneeIDs: assigneeMemberIDs,
+		TaskTypeID:  r.TaskTypeID,
+	}
+	if r.DueDays != nil {
+		offset := *r.DueDays
+		create.Dynamic = map[string]automationdom.DynamicValue{
+			"due_date": {Source: automationdom.DynamicSourceNow, OffsetDays: &offset},
+		}
+	}
+	actionCfg, err := json.Marshal(automationdom.ActionConfig{Create: create})
 	if err != nil {
 		return nil, err
 	}
@@ -514,6 +681,7 @@ func (s *Service) provisionGraph(ctx context.Context, site *sitedom.Site, r lead
 	// notify them by membership id. The message is static text: template
 	// placeholders over the run's vars would render at run time, but the
 	// site name is already baked in at provisioning.
+	lastNodeID := action.ID
 	notifyMemberIDs := s.resolveLeadNotifyMembersFor(ctx, target, r.Assignee, site.CreatedBy)
 	if len(notifyMemberIDs) > 0 {
 		notifyCfg, err := json.Marshal(automationdom.ActionConfig{
@@ -534,8 +702,41 @@ func (s *Service) provisionGraph(ctx context.Context, site *sitedom.Site, r lead
 			return nil, err
 		}
 		if _, err := s.leadsAutomations.AddEdge(ctx, target, auto.ID, automationdom.AddEdgeInput{
-			SourceNodeID: action.ID,
+			SourceNodeID: lastNodeID,
 			TargetNodeID: notify.ID,
+		}); err != nil {
+			return nil, err
+		}
+		lastNodeID = notify.ID
+	}
+
+	// 5b. The e-mail notification (migration 000156): an explicit recipient
+	// list turns into a mail_send node behind the task, writing through the
+	// target project's sendable mailbox. It is a plain send with its own
+	// outbox, retries and per-run idempotency — nothing new on the worker.
+	if len(r.NotifyEmails) > 0 && mailboxID != nil {
+		mailCfg, err := json.Marshal(automationdom.ActionConfig{
+			Mail: &automationdom.MailAction{
+				MailboxID: mailboxID,
+				To:        r.NotifyEmails,
+				Subject:   leadMailSubject(site),
+				Text:      leadMailText(site),
+			},
+		})
+		if err != nil {
+			return nil, err
+		}
+		mailNode, err := s.leadsAutomations.AddNode(ctx, target, auto.ID, automationdom.AddNodeInput{
+			Kind:   automationdom.KindAction,
+			Type:   string(automationdom.ActionSendMail),
+			Config: mailCfg,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if _, err := s.leadsAutomations.AddEdge(ctx, target, auto.ID, automationdom.AddEdgeInput{
+			SourceNodeID: lastNodeID,
+			TargetNodeID: mailNode.ID,
 		}); err != nil {
 			return nil, err
 		}

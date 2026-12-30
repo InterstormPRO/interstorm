@@ -92,6 +92,48 @@ type CrossAccessTargetsResponse struct {
 	Targets     []CrossAccessTargetResponse `json:"targets"`
 }
 
+// CrossAccessRosterResponse is GET /projects/:projectId/cross-access/targets/
+// :targetProjectId/roster: the answer a writing surface needs to name things
+// inside a project its cross-project allow-list already names — who can be
+// assigned a task there, which task types and statuses exist. No email
+// addresses: a grant lets work be sent there, and the roster widens that only
+// to what a destination has to name.
+type CrossAccessRosterResponse struct {
+	ProjectID uuid.UUID                   `json:"project_id"`
+	Name      string                      `json:"name"`
+	Members   []CrossAccessRosterMember   `json:"members"`
+	TaskTypes []CrossAccessRosterTaskType `json:"task_types"`
+	Statuses  []CrossAccessRosterStatus   `json:"statuses"`
+}
+
+// CrossAccessRosterMember is one member of the target project: PrincipalID is
+// the account id (user, agent or service account) a destination's assignee
+// field takes; MemberID is the membership record id that notify recipients and
+// member-scoped references name.
+type CrossAccessRosterMember struct {
+	MemberID    uuid.UUID `json:"member_id"`
+	PrincipalID uuid.UUID `json:"principal_id"`
+	MemberType  string    `json:"member_type"`
+	Name        string    `json:"name"`
+	Username    string    `json:"username,omitempty"`
+}
+
+// CrossAccessRosterTaskType is one task type of the target project.
+type CrossAccessRosterTaskType struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	IsSystem  bool      `json:"is_system"`
+	IsDefault bool      `json:"is_default"`
+}
+
+// CrossAccessRosterStatus is one workflow status of the target project.
+type CrossAccessRosterStatus struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	Category  string    `json:"category"`
+	IsDefault bool      `json:"is_default"`
+}
+
 // ProjectResponse is the public representation of a project.
 type ProjectResponse struct {
 	ID           uuid.UUID      `json:"id"`

@@ -95,6 +95,9 @@ function makeForm(overrides: Partial<SiteForm> = {}): SiteForm {
 		lead_project_id: null,
 		lead_tags: [],
 		lead_assignee_id: null,
+		lead_task_type_id: null,
+		lead_due_days: null,
+		lead_notify_emails: [],
 		automation_id: null,
 		node_id: null,
 		has_token: true,
@@ -115,6 +118,7 @@ type CrossView = {
 let form: SiteForm = makeForm();
 let runs: SiteFormRunsPage = { items: [], page_size: 10 };
 let cross: CrossView = { constrained: false, targets: [] };
+let taskTypes: { id: string; project_id: string; name: string }[] = [];
 
 function env<T>(payload: T) {
 	return { data: { data: payload } };
@@ -157,6 +161,7 @@ beforeEach(() => {
 	form = makeForm();
 	runs = { items: [], page_size: 10 };
 	cross = { constrained: false, targets: [] };
+	taskTypes = [];
 	h.get.mockReset();
 	h.post.mockReset();
 	h.put.mockReset();
@@ -169,6 +174,7 @@ beforeEach(() => {
 		if (url.endsWith("/cross-access/targets")) return env(cross);
 		if (url === "/projects") return env({ items: DIRECTORY });
 		if (url.endsWith("/members")) return env(MEMBERS);
+		if (url.endsWith("/task-types")) return env({ items: taskTypes });
 		return env({ items: [] });
 	});
 	h.put.mockImplementation(async () => env(form));
@@ -255,7 +261,7 @@ describe("SiteLeadsPanel receiver project", () => {
 			constrained: true,
 			targets: [{ project_id: "p9", name: "CRM", op: "tasks" }],
 		};
-		form = makeForm({ lead_assignee_id: "u1" });
+		form = makeForm({ lead_assignee_id: "u1", lead_task_type_id: "tt1" });
 		renderPanel();
 
 		await pickReceiver("CRM");
@@ -275,7 +281,73 @@ describe("SiteLeadsPanel receiver project", () => {
 			expect(savedDestination()).toMatchObject({
 				project_id: "p9",
 				assignee_id: null,
+				task_type_id: null,
 			}),
+		);
+	});
+
+	it("carries the task type, arrival-relative due date and e-mail list into the save", async () => {
+		taskTypes = [{ id: "tt1", project_id: PROJECT, name: "Epic" }];
+		renderPanel();
+
+		const typeTrigger = await screen.findByRole("combobox", {
+			name: "Task type",
+		});
+		await userEvent.click(typeTrigger);
+		const listbox = await screen.findByRole("listbox");
+		await userEvent.click(
+			within(listbox).getByRole("option", { name: "Epic" }),
+		);
+
+		await userEvent.type(
+			screen.getByPlaceholderText("0 — today; leave empty for no due date"),
+			"0",
+		);
+		await userEvent.type(
+			screen.getByPlaceholderText(
+				"Comma-separated addresses, e.g. sales@example.com",
+			),
+			"sales@example.com, owner@example.com",
+		);
+		await userEvent.click(
+			screen.getByRole("button", { name: "Save destination" }),
+		);
+		await waitFor(() =>
+			expect(savedDestination()).toMatchObject({
+				kind: "lead_task",
+				task_type_id: "tt1",
+				due_days: 0,
+				notify_emails: ["sales@example.com", "owner@example.com"],
+			}),
+		);
+	});
+
+	it("explains the missing mailbox and clears the hint once the list changes", async () => {
+		h.put.mockRejectedValue({
+			response: {
+				data: {
+					success: false,
+					error_code: "LEAD_NOTIFY_MAILBOX_MISSING",
+					error: "receiving project has no sendable mailbox",
+				},
+			},
+		});
+		renderPanel();
+
+		const emails = await screen.findByPlaceholderText(
+			"Comma-separated addresses, e.g. sales@example.com",
+		);
+		await userEvent.type(emails, "sales@example.com");
+		await userEvent.click(
+			screen.getByRole("button", { name: "Save destination" }),
+		);
+		expect(
+			await screen.findByText(/has no sendable mailbox/i),
+		).toBeInTheDocument();
+
+		await userEvent.clear(emails);
+		await waitFor(() =>
+			expect(screen.queryByText(/has no sendable mailbox/i)).toBeNull(),
 		);
 	});
 });

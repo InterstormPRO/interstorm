@@ -18,7 +18,9 @@ import (
 	"github.com/google/uuid"
 
 	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // newForm is one form's payload: the shortest set the validator accepts.
@@ -522,6 +524,256 @@ func TestSetFormDestinationLeadTaskRefusesAnUnknownAssignee(t *testing.T) {
 	}
 }
 
+func TestSetFormDestinationLeadTaskCarriesTaskTypeDueAndEmail(t *testing.T) {
+	svc, repo, auto, _, members := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	target := uuid.New()
+	actor := uuid.New()
+	members.addMember(target, actor)
+	formID := createForm(t, svc, projectID, siteID, "callback")
+
+	taskType := &taskdom.TaskType{ID: uuid.New(), ProjectID: target, Name: "Epic"}
+	svc.WithLeadTaskTypes(&fakeLeadTaskTypes{byProject: map[uuid.UUID][]*taskdom.TaskType{
+		target: {taskType},
+	}})
+	// The catalog mirrors the mail service: the target's own sendable boxes, a
+	// read-only one and a frozen one, a workspace-wide box and another
+	// project's. Only the first group is a candidate, and "Alpha" wins over
+	// "zeta" regardless of order because the pick is by address.
+	alpha := &maildom.Mailbox{ID: uuid.New(), ProjectID: &target, Email: "Alpha@target.ru", AllowSend: true, Status: maildom.MailboxActive}
+	zeta := &maildom.Mailbox{ID: uuid.New(), ProjectID: &target, Email: "zeta@target.ru", AllowSend: true, Status: maildom.MailboxActive}
+	otherProject := uuid.New()
+	svc.WithLeadMailboxes(&fakeLeadMailboxes{boxes: []*maildom.Mailbox{
+		zeta,
+		{ID: uuid.New(), ProjectID: &target, Email: "aaa@target.ru", AllowSend: false, Status: maildom.MailboxActive},
+		{ID: uuid.New(), ProjectID: &target, Email: "frozen@target.ru", AllowSend: true, Status: maildom.MailboxFrozen},
+		{ID: uuid.New(), Email: "000@shared.ru", AllowSend: true, Status: maildom.MailboxActive},
+		{ID: uuid.New(), ProjectID: &otherProject, Email: "000@other.ru", AllowSend: true, Status: maildom.MailboxActive},
+		alpha,
+	}})
+
+	due := 0
+	read, _, err := svc.SetFormDestination(context.Background(), projectID, siteID, actor, formID, sitedom.SiteFormDestinationInput{
+		Kind:         sitedom.DestinationLeadTask,
+		ProjectID:    &target,
+		TaskTypeID:   &taskType.ID,
+		DueDays:      &due,
+		NotifyEmails: []string{" sales@example.com ", "SALES@example.com", "owner@example.com"},
+	})
+	if err != nil {
+		t.Fatalf("SetFormDestination: %v", err)
+	}
+	if read.Form.LeadTaskTypeID == nil || *read.Form.LeadTaskTypeID != taskType.ID {
+		t.Errorf("stored task type = %v, want %s", read.Form.LeadTaskTypeID, taskType.ID)
+	}
+	if read.Form.LeadDueDays == nil || *read.Form.LeadDueDays != 0 {
+		t.Errorf("stored due days = %v, want 0", read.Form.LeadDueDays)
+	}
+	wantEmails := []string{"sales@example.com", "owner@example.com"}
+	if len(read.Form.LeadNotifyEmails) != len(wantEmails) {
+		t.Fatalf("stored notify emails = %v, want %v", read.Form.LeadNotifyEmails, wantEmails)
+	}
+	for i, want := range wantEmails {
+		if read.Form.LeadNotifyEmails[i] != want {
+			t.Errorf("stored notify emails = %v, want %v", read.Form.LeadNotifyEmails, wantEmails)
+		}
+	}
+	// The routing is baked into the graph: five nodes (no in-app notify — nobody
+	// resolves), the create_task carries the type and the arrival-relative due
+	// date, and the mail_send writes through the picked mailbox.
+	if len(auto.nodes) != 5 {
+		t.Fatalf("nodes added = %d, want 5 (with the mail_send node)", len(auto.nodes))
+	}
+	var action automationdom.ActionConfig
+	if err := unmarshalNode(t, auto.nodes[3], &action); err != nil {
+		t.Fatalf("action config: %v", err)
+	}
+	if action.Create == nil || action.Create.TaskTypeID == nil || *action.Create.TaskTypeID != taskType.ID {
+		t.Errorf("task type = %+v, want %s", action.Create, taskType.ID)
+	}
+	dueValue, ok := action.Create.Dynamic["due_date"]
+	if !ok || dueValue.Source != automationdom.DynamicSourceNow || dueValue.OffsetDays == nil || *dueValue.OffsetDays != 0 {
+		t.Errorf("dynamic due_date = %+v, want now+0", dueValue)
+	}
+	mailNode := auto.nodes[4]
+	if mailNode.Kind != automationdom.KindAction || automationdom.ActionType(mailNode.Type) != automationdom.ActionSendMail {
+		t.Fatalf("fifth node = %s/%s, want action/mail_send", mailNode.Kind, mailNode.Type)
+	}
+	var mailCfg automationdom.ActionConfig
+	if err := unmarshalNode(t, mailNode, &mailCfg); err != nil {
+		t.Fatalf("mail config: %v", err)
+	}
+	if mailCfg.Mail == nil || mailCfg.Mail.MailboxID == nil || *mailCfg.Mail.MailboxID != alpha.ID {
+		t.Errorf("mail mailbox = %+v, want %s", mailCfg.Mail, alpha.ID)
+	}
+	if len(mailCfg.Mail.To) != 2 || mailCfg.Mail.To[0] != "sales@example.com" || mailCfg.Mail.To[1] != "owner@example.com" {
+		t.Errorf("mail recipients = %v, want the normalized list", mailCfg.Mail.To)
+	}
+	if !strings.Contains(mailCfg.Mail.Subject, "Marketing site") || !strings.Contains(mailCfg.Mail.Subject, "{{event.name}}") {
+		t.Errorf("mail subject = %q, want the site name and the submission template", mailCfg.Mail.Subject)
+	}
+	if !strings.Contains(mailCfg.Mail.Text, "{{event.email}}") || !strings.Contains(mailCfg.Mail.Text, "{{event.message}}") {
+		t.Errorf("mail text = %q, want the submission templates", mailCfg.Mail.Text)
+	}
+	if len(auto.edges) != 5 || auto.edges[4].SourceNodeID != auto.nodes[3].ID || auto.edges[4].TargetNodeID != mailNode.ID {
+		t.Errorf("edges = %+v, want the mail node chained after create_task", auto.edges)
+	}
+}
+
+func TestSetFormDestinationLeadTaskChainsMailAfterNotify(t *testing.T) {
+	svc, repo, auto, _, members := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	assignee := uuid.New()
+	members.addMember(projectID, assignee)
+	formID := createForm(t, svc, projectID, siteID, "callback")
+	box := &maildom.Mailbox{ID: uuid.New(), ProjectID: &projectID, Email: "noreply@example.com", AllowSend: true, Status: maildom.MailboxActive}
+	svc.WithLeadMailboxes(&fakeLeadMailboxes{boxes: []*maildom.Mailbox{box}})
+
+	if _, _, err := svc.SetFormDestination(context.Background(), projectID, siteID, uuid.New(), formID, sitedom.SiteFormDestinationInput{
+		Kind:         sitedom.DestinationLeadTask,
+		AssigneeID:   &assignee,
+		NotifyEmails: []string{"sales@example.com"},
+	}); err != nil {
+		t.Fatalf("SetFormDestination: %v", err)
+	}
+	// The in-app notify stays where it was, and the e-mail node follows it
+	// rather than branching off create_task.
+	if len(auto.nodes) != 6 {
+		t.Fatalf("nodes added = %d, want 6 (create_task, notify, mail_send)", len(auto.nodes))
+	}
+	notify, mailNode := auto.nodes[4], auto.nodes[5]
+	if automationdom.ActionType(notify.Type) != automationdom.ActionNotify {
+		t.Fatalf("fifth node = %s, want action/notify", notify.Type)
+	}
+	if automationdom.ActionType(mailNode.Type) != automationdom.ActionSendMail {
+		t.Fatalf("sixth node = %s, want action/mail_send", mailNode.Type)
+	}
+	if len(auto.edges) != 6 {
+		t.Fatalf("edges = %d, want 6", len(auto.edges))
+	}
+	if last := auto.edges[5]; last.SourceNodeID != notify.ID || last.TargetNodeID != mailNode.ID {
+		t.Errorf("last edge = %s → %s, want notify → mail_send", last.SourceNodeID, last.TargetNodeID)
+	}
+}
+
+func TestSetFormDestinationLeadTaskRefusesABadTaskType(t *testing.T) {
+	svc, repo, _, _, _ := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	formID := createForm(t, svc, projectID, siteID, "callback")
+	foreignType := uuid.New()
+	svc.WithLeadTaskTypes(&fakeLeadTaskTypes{byProject: map[uuid.UUID][]*taskdom.TaskType{
+		projectID: {{ID: uuid.New(), ProjectID: projectID}},
+	}})
+
+	_, _, err := svc.SetFormDestination(context.Background(), projectID, siteID, uuid.New(), formID, sitedom.SiteFormDestinationInput{
+		Kind:       sitedom.DestinationLeadTask,
+		TaskTypeID: &foreignType,
+	})
+	if !errors.Is(err, sitedom.ErrLeadTaskTypeInvalid) {
+		t.Fatalf("err = %v, want ErrLeadTaskTypeInvalid", err)
+	}
+	if got := repo.forms[formID]; got.LeadTaskTypeID != nil {
+		t.Errorf("the refusal still wrote a task type: %+v", got)
+	}
+
+	// With no catalog wired a named type cannot be checked, so the write is
+	// refused as unavailable rather than trusting an unverified id.
+	svc2, repo2, _, _, _ := newLeadsService(t)
+	site2 := firstSiteID(repo2)
+	project2 := repo2.sites[site2].ProjectID
+	form2 := createForm(t, svc2, project2, site2, "callback")
+	_, _, err = svc2.SetFormDestination(context.Background(), project2, site2, uuid.New(), form2, sitedom.SiteFormDestinationInput{
+		Kind:       sitedom.DestinationLeadTask,
+		TaskTypeID: &foreignType,
+	})
+	if !errors.Is(err, sitedom.ErrLeadIntakeUnavailable) {
+		t.Fatalf("unwired err = %v, want ErrLeadIntakeUnavailable", err)
+	}
+}
+
+func TestSetFormDestinationLeadTaskRefusesBadDueDays(t *testing.T) {
+	svc, repo, _, _, _ := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	formID := createForm(t, svc, projectID, siteID, "callback")
+
+	for _, days := range []int{-1, sitedom.MaxLeadDueDays + 1} {
+		bad := days
+		_, _, err := svc.SetFormDestination(context.Background(), projectID, siteID, uuid.New(), formID, sitedom.SiteFormDestinationInput{
+			Kind:    sitedom.DestinationLeadTask,
+			DueDays: &bad,
+		})
+		if !errors.Is(err, sitedom.ErrLeadDueDaysInvalid) {
+			t.Fatalf("due days %d: err = %v, want ErrLeadDueDaysInvalid", days, err)
+		}
+	}
+	if got := repo.forms[formID]; got.LeadDueDays != nil {
+		t.Errorf("the refusal still wrote due days: %+v", got)
+	}
+}
+
+func TestSetFormDestinationLeadTaskRefusesBadNotifyEmails(t *testing.T) {
+	svc, repo, _, _, _ := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	formID := createForm(t, svc, projectID, siteID, "callback")
+	box := &maildom.Mailbox{ID: uuid.New(), ProjectID: &projectID, Email: "noreply@example.com", AllowSend: true, Status: maildom.MailboxActive}
+	svc.WithLeadMailboxes(&fakeLeadMailboxes{boxes: []*maildom.Mailbox{box}})
+
+	tooMany := make([]string, 0, sitedom.MaxLeadNotifyEmails+1)
+	for i := 0; i <= sitedom.MaxLeadNotifyEmails; i++ {
+		tooMany = append(tooMany, "user"+string(rune('a'+i))+"@example.com")
+	}
+	cases := [][]string{
+		{"not-an-email"},
+		{"a@b"},
+		{"Name <sales@example.com>"},
+		tooMany,
+	}
+	for _, emails := range cases {
+		_, _, err := svc.SetFormDestination(context.Background(), projectID, siteID, uuid.New(), formID, sitedom.SiteFormDestinationInput{
+			Kind:         sitedom.DestinationLeadTask,
+			NotifyEmails: emails,
+		})
+		if !errors.Is(err, sitedom.ErrLeadNotifyEmailsInvalid) {
+			t.Fatalf("emails %v: err = %v, want ErrLeadNotifyEmailsInvalid", emails, err)
+		}
+	}
+	if got := repo.forms[formID]; got.LeadNotifyEmails != nil {
+		t.Errorf("the refusal still wrote notify emails: %+v", got)
+	}
+}
+
+func TestSetFormDestinationLeadTaskRefusesNotifyWithoutMailbox(t *testing.T) {
+	svc, repo, _, _, _ := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	formID := createForm(t, svc, projectID, siteID, "callback")
+	otherProject := uuid.New()
+	// Workspace-wide, another project's, read-only and frozen: none is a
+	// sendable mailbox of this project.
+	svc.WithLeadMailboxes(&fakeLeadMailboxes{boxes: []*maildom.Mailbox{
+		{ID: uuid.New(), Email: "shared@example.com", AllowSend: true, Status: maildom.MailboxActive},
+		{ID: uuid.New(), ProjectID: &otherProject, Email: "other@example.com", AllowSend: true, Status: maildom.MailboxActive},
+		{ID: uuid.New(), ProjectID: &projectID, Email: "ro@example.com", AllowSend: false, Status: maildom.MailboxActive},
+		{ID: uuid.New(), ProjectID: &projectID, Email: "frozen@example.com", AllowSend: true, Status: maildom.MailboxFrozen},
+	}})
+
+	_, _, err := svc.SetFormDestination(context.Background(), projectID, siteID, uuid.New(), formID, sitedom.SiteFormDestinationInput{
+		Kind:         sitedom.DestinationLeadTask,
+		NotifyEmails: []string{"sales@example.com"},
+	})
+	if !errors.Is(err, sitedom.ErrLeadNotifyMailboxMissing) {
+		t.Fatalf("err = %v, want ErrLeadNotifyMailboxMissing", err)
+	}
+	if got := repo.forms[formID]; got.LeadNotifyEmails != nil || got.AutomationID != nil || got.NodeID != nil {
+		t.Errorf("the refusal still wrote the form: %+v", got)
+	}
+}
+
 // -------------------------------------------------------------------------
 // An automation destination
 // -------------------------------------------------------------------------
@@ -587,6 +839,39 @@ func TestSetFormDestinationAutomationActivatesAndAddsAWebhookNode(t *testing.T) 
 	// The lead routing is gone: the form no longer posts into a Paca board.
 	if read.Form.LeadProjectID != nil || read.Form.LeadTags != nil || read.Form.LeadAssigneeID != nil {
 		t.Errorf("lead routing survived: %+v", read.Form)
+	}
+}
+
+func TestSetFormDestinationAutomationClearsLeadTaskFields(t *testing.T) {
+	svc, repo, auto, _, _ := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	formID := createForm(t, svc, projectID, siteID, "callback")
+
+	// A row that once carried the lead_task 2.0 routing (migration 000156).
+	form := repo.forms[formID]
+	typeID := uuid.New()
+	due := 3
+	form.LeadTaskTypeID = &typeID
+	form.LeadDueDays = &due
+	form.LeadNotifyEmails = []string{"sales@example.com"}
+
+	autoID := uuid.New()
+	crm := &automationdom.Automation{ID: autoID, ProjectID: projectID, Name: "CRM sync", Status: automationdom.StatusActive}
+	auto.Graph = automationGraph(crm)
+
+	read, _, err := svc.SetFormDestination(context.Background(), projectID, siteID, uuid.New(), formID, sitedom.SiteFormDestinationInput{
+		Kind:         sitedom.DestinationAutomation,
+		AutomationID: &autoID,
+	})
+	if err != nil {
+		t.Fatalf("SetFormDestination: %v", err)
+	}
+	if read.Form.LeadTaskTypeID != nil || read.Form.LeadDueDays != nil || read.Form.LeadNotifyEmails != nil {
+		t.Errorf("lead_task 2.0 routing survived an automation destination: %+v", read.Form)
+	}
+	if stored := repo.forms[formID]; stored.LeadTaskTypeID != nil || stored.LeadDueDays != nil || stored.LeadNotifyEmails != nil {
+		t.Errorf("lead_task 2.0 routing survived in the row: %+v", stored)
 	}
 }
 

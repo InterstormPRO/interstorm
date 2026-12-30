@@ -36,11 +36,13 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import { notifyError } from "@/lib/notify";
 import {
 	listProjectMembers,
 	projectCrossAccessTargetsQueryOptions,
 	projectsQueryOptions,
+	taskTypesQueryOptions,
 } from "@/lib/project-api";
 import {
 	createSiteForm,
@@ -49,8 +51,10 @@ import {
 	isValidSiteFormSlug,
 	regenerateSiteFormToken,
 	SITE_FORM_FIELD_TYPES,
+	SITE_FORM_MAX_DUE_DAYS,
 	SITE_FORM_MAX_FIELDS,
 	SITE_FORM_MAX_FORMS,
+	SITE_FORM_MAX_NOTIFY_EMAILS,
 	SITE_FORM_NAME_MAX_LENGTH,
 	SITE_FORM_SLUG_MAX_LENGTH,
 	type SiteForm,
@@ -886,6 +890,18 @@ function FormDestination({
 	const [project, setProject] = useState(form.lead_project_id ?? "");
 	const [tags, setTags] = useState((form.lead_tags ?? []).join(", "));
 	const [assignee, setAssignee] = useState(form.lead_assignee_id ?? "");
+	// lead_task 2.0 (migration 000156): task type, arrival-relative due offset
+	// and the e-mail notification list, all baked into the provisioned graph.
+	const [taskTypeId, setTaskTypeId] = useState(form.lead_task_type_id ?? "");
+	const [dueDays, setDueDays] = useState(
+		form.lead_due_days != null ? String(form.lead_due_days) : "",
+	);
+	const [notifyEmails, setNotifyEmails] = useState(
+		(form.lead_notify_emails ?? []).join(", "),
+	);
+	// The receiver has no sendable mailbox: the server refused the save with
+	// LEAD_NOTIFY_MAILBOX_MISSING and the hint explains what to fix.
+	const [mailboxMissing, setMailboxMissing] = useState(false);
 	const [automationId, setAutomationId] = useState(form.automation_id ?? "");
 	const [nodeId, setNodeId] = useState(form.node_id ?? "");
 
@@ -936,6 +952,13 @@ function FormDestination({
 		queryFn: () => listProjectMembers(targetProjectId, { pageSize: 100 }),
 		enabled: kind === "lead_task",
 	});
+	// The task type is validated against the receiver's own catalog, so the
+	// select follows the routing target the same way the assignee roster does.
+	const taskTypesQuery = useQuery({
+		...taskTypesQueryOptions(targetProjectId),
+		enabled: kind === "lead_task",
+	});
+	const taskTypes = taskTypesQuery.data ?? [];
 
 	const automations = destinationsQuery.data ?? [];
 	const chosenAutomation = automations.find(
@@ -950,6 +973,10 @@ function FormDestination({
 				input.project_id = project.length > 0 ? project : null;
 				input.tags = splitList(tags);
 				input.assignee_id = assignee.length > 0 ? assignee : null;
+				input.task_type_id = taskTypeId.length > 0 ? taskTypeId : null;
+				const parsedDue = Number.parseInt(dueDays.trim(), 10);
+				input.due_days = Number.isFinite(parsedDue) ? parsedDue : null;
+				input.notify_emails = splitList(notifyEmails);
 			} else {
 				input.automation_id =
 					automationId.length > 0 && automationId !== OWN_PROJECT
@@ -961,12 +988,18 @@ function FormDestination({
 			return setSiteFormDestination(projectId, siteId, form.id, input);
 		},
 		onSuccess: (fresh) => {
+			setMailboxMissing(false);
 			onSaved();
 			// Switching kind or automation mints a credential the live page may
 			// still be using; surface it the way regeneration does.
 			if (fresh.token) onToken(fresh.token);
 		},
-		onError: (error) => notifyError(error),
+		onError: (error) => {
+			setMailboxMissing(
+				getApiErrorCode(error) === ApiErrorCode.LeadNotifyMailboxMissing,
+			);
+			notifyError(error);
+		},
 	});
 
 	return (
@@ -1026,9 +1059,12 @@ function FormDestination({
 							disabled={!canWrite}
 							onValueChange={(value) => {
 								const next = !value || value === OWN_PROJECT ? "" : value;
-								// The assignee must belong to the receiver, so a changed
-								// receiver invalidates the picked member.
-								if (next !== project) setAssignee("");
+								// The assignee and the task type must belong to the
+								// receiver, so a changed receiver invalidates both.
+								if (next !== project) {
+									setAssignee("");
+									setTaskTypeId("");
+								}
 								setProject(next);
 							}}
 						>
@@ -1106,6 +1142,92 @@ function FormDestination({
 					</div>
 				)}
 			</div>
+
+			{kind === "lead_task" && (
+				<div className="space-y-3">
+					<div className="grid gap-3 sm:grid-cols-2">
+						<div className="space-y-1.5">
+							<Label className="text-xs text-muted-foreground">
+								{t("sites.detail.leads.dest.taskType")}
+							</Label>
+							<Select
+								value={taskTypeId || OWN_PROJECT}
+								disabled={!canWrite}
+								onValueChange={(value) =>
+									setTaskTypeId(!value || value === OWN_PROJECT ? "" : value)
+								}
+							>
+								<SelectTrigger
+									className="h-8 text-xs"
+									aria-label={t("sites.detail.leads.dest.taskType")}
+								>
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value={OWN_PROJECT}>
+										{t("sites.detail.leads.dest.taskTypeDefault")}
+									</SelectItem>
+									{taskTypeId.length > 0 &&
+										!taskTypes.some(
+											(taskType) => taskType.id === taskTypeId,
+										) && (
+											<SelectItem value={taskTypeId}>{taskTypeId}</SelectItem>
+										)}
+									{taskTypes.map((taskType) => (
+										<SelectItem key={taskType.id} value={taskType.id}>
+											{taskType.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+						<div className="space-y-1.5">
+							<Label className="text-xs text-muted-foreground">
+								{t("sites.detail.leads.dest.dueDays")}
+							</Label>
+							<Input
+								type="number"
+								min={0}
+								max={SITE_FORM_MAX_DUE_DAYS}
+								step={1}
+								className="h-8 text-xs"
+								value={dueDays}
+								disabled={!canWrite}
+								placeholder={t("sites.detail.leads.dest.dueDaysHint")}
+								onChange={(event) => setDueDays(event.target.value)}
+							/>
+							<p className="text-xs text-muted-foreground">
+								{t("sites.detail.leads.dest.dueDaysHint")}
+							</p>
+						</div>
+					</div>
+					<div className="space-y-1.5">
+						<Label className="text-xs text-muted-foreground">
+							{t("sites.detail.leads.dest.notifyEmails")}
+						</Label>
+						<Input
+							className="h-8 text-xs"
+							value={notifyEmails}
+							disabled={!canWrite}
+							placeholder={t("sites.detail.leads.dest.notifyEmailsHint")}
+							onChange={(event) => {
+								setNotifyEmails(event.target.value);
+								if (mailboxMissing) setMailboxMissing(false);
+							}}
+						/>
+						<p className="text-xs text-muted-foreground">
+							{t("sites.detail.leads.dest.notifyEmailsHelp", {
+								max: SITE_FORM_MAX_NOTIFY_EMAILS,
+							})}
+						</p>
+						{mailboxMissing && (
+							<p className="text-xs text-amber-500">
+								{t("sites.detail.leads.dest.notifyMailboxMissing")}
+							</p>
+						)}
+					</div>
+				</div>
+			)}
 
 			{kind === "lead_task" ? (
 				<div className="grid gap-3 sm:grid-cols-2">

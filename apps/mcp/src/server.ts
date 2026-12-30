@@ -61,11 +61,22 @@ export type PinVerdict = { ok: true } | { ok: false; message: string };
 export function createProjectPinGuard(
 	pinnedProjectId: string,
 	fetchTargets: (projectId: string) => Promise<CrossAccessTargets>,
-): { check: (projectId: unknown) => Promise<PinVerdict> } {
+): {
+	check: (projectId: unknown) => Promise<PinVerdict>;
+	checkTarget: (targetProjectId: unknown) => Promise<PinVerdict>;
+} {
 	const refusal = (got: unknown, mentionsAllowList: boolean) =>
 		`Error: projectId must be ${pinnedProjectId} in single-project agent mode${
 			mentionsAllowList ? ", or a project on its cross-project allow-list" : ""
 		}. Got ${got}`;
+
+	const targetRefusal = (got: unknown) =>
+		`Error: targetProjectId must be a project on ${pinnedProjectId}'s cross-project allow-list. Got ${got}`;
+
+	const allowListText = (view: CrossAccessTargets) =>
+		view.targets.length > 0
+			? view.targets.map((t) => `"${t.name}" (${t.project_id})`).join(", ")
+			: "none — the allow-list for this project is empty";
 
 	let pending: Promise<CrossAccessTargets> | null = null;
 	const targets = (): Promise<CrossAccessTargets> => {
@@ -99,13 +110,37 @@ export function createProjectPinGuard(
 				return { ok: false, message: refusal(projectId, false) };
 			if (view.targets.some((t) => t.project_id === projectId))
 				return { ok: true };
-			const named =
-				view.targets.length > 0
-					? view.targets.map((t) => `"${t.name}" (${t.project_id})`).join(", ")
-					: "none — the allow-list for this project is empty";
 			return {
 				ok: false,
-				message: `${refusal(projectId, true)}\nAllow-list: ${named}`,
+				message: `${refusal(projectId, true)}\nAllow-list: ${allowListText(view)}`,
+			};
+		},
+
+		// A targetProjectId names the foreign project a roster is read from. It
+		// is never the pinned project itself and never anything but a granted
+		// target: the pin releases exactly the allow-list, same as above.
+		async checkTarget(targetProjectId: unknown): Promise<PinVerdict> {
+			if (typeof targetProjectId !== "string") {
+				return { ok: false, message: targetRefusal(targetProjectId) };
+			}
+			let view: CrossAccessTargets;
+			try {
+				view = await targets();
+			} catch {
+				return { ok: false, message: targetRefusal(targetProjectId) };
+			}
+			if (!view.constrained) {
+				return {
+					ok: false,
+					message: `${targetRefusal(targetProjectId)}\nThe pinned project is not a site project, so it holds no cross-project allow-list.`,
+				};
+			}
+			if (view.targets.some((t) => t.project_id === targetProjectId)) {
+				return { ok: true };
+			}
+			return {
+				ok: false,
+				message: `${targetRefusal(targetProjectId)}\nAllow-list: ${allowListText(view)}`,
 			};
 		},
 	};
@@ -216,19 +251,26 @@ export async function createServer(config: InterstormConfig): Promise<Server> {
 		const { name, arguments: args } = request.params;
 
 		// Validate projectId in single-project mode: the pinned project, or one
-		// of the projects its cross-project allow-list names (sites only).
-		if (pin && args && typeof args === "object" && "projectId" in args) {
-			const verdict = await pin.check(args.projectId);
-			if (!verdict.ok) {
-				return {
-					content: [
-						{
-							type: "text",
-							text: verdict.message,
-						},
-					],
-					isError: true,
-				};
+		// of the projects its cross-project allow-list names (sites only). A
+		// call that names a targetProjectId (the foreign side of a grant) gets
+		// the same gate on that id — the allow-list and nothing else.
+		if (pin && args && typeof args === "object") {
+			const pinRefusal = (message: string) => ({
+				content: [
+					{
+						type: "text" as const,
+						text: message,
+					},
+				],
+				isError: true,
+			});
+			if ("projectId" in args) {
+				const verdict = await pin.check(args.projectId);
+				if (!verdict.ok) return pinRefusal(verdict.message);
+			}
+			if ("targetProjectId" in args) {
+				const verdict = await pin.checkTarget(args.targetProjectId);
+				if (!verdict.ok) return pinRefusal(verdict.message);
 			}
 		}
 

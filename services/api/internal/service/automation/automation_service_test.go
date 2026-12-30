@@ -618,6 +618,106 @@ func TestValidateTaskReachability_EmptyGraph_NoError(t *testing.T) {
 	}
 }
 
+// A task-less api_trigger can branch on the event it carried, create a
+// top-level task in another project (with a due date relative to now) and
+// notify explicit members — all without a task anchor.
+func TestValidateTaskReachability_TaskLessTriggerToEventConditionCreateTaskAndNotify_Allowed(t *testing.T) {
+	trigger := taskLessTriggerNode(t, automationdom.TriggerAPITrigger)
+	condCfg, _ := json.Marshal(automationdom.ConditionConfig{Branches: []automationdom.ConditionBranch{
+		{Handle: "lead", Tree: &automationdom.ConditionLeaf{Field: automationdom.FieldEvent, FieldKey: "kind", Operator: automationdom.OpEquals, Value: "lead"}},
+	}})
+	condition := newNode(automationdom.KindCondition, automationdom.ConditionNodeType, string(condCfg))
+	dest := uuid.New()
+	createCfg, _ := json.Marshal(automationdom.ActionConfig{Create: &automationdom.TaskCreate{
+		Title:     "{{event.name}}",
+		ProjectID: &dest,
+		Dynamic:   map[string]automationdom.DynamicValue{"due_date": {Source: automationdom.DynamicSourceNow}},
+	}})
+	create := newNode(automationdom.KindAction, string(automationdom.ActionCreateTask), string(createCfg))
+	notifyCfg, _ := json.Marshal(automationdom.ActionConfig{Notify: &automationdom.NotifyAction{
+		MemberIDs: []uuid.UUID{uuid.New()},
+		Message:   "new lead",
+	}})
+	notify := newNode(automationdom.KindAction, string(automationdom.ActionNotify), string(notifyCfg))
+	nodes := []*automationdom.Node{trigger, condition, create, notify}
+	edges := []*automationdom.Edge{
+		newEdge(trigger.ID, condition.ID),
+		newEdge(condition.ID, create.ID),
+		newEdge(create.ID, notify.ID),
+	}
+	if err := (&Service{}).validateTaskReachability(nodes, edges); err != nil {
+		t.Fatalf("expected a task-less graph over event condition, create_task and member notify to be valid, got %v", err)
+	}
+}
+
+func TestValidateTaskReachability_TaskLessTriggerToDocautoCondition_Allowed(t *testing.T) {
+	trigger := taskLessTriggerNode(t, automationdom.TriggerCron)
+	condCfg, _ := json.Marshal(automationdom.ConditionConfig{Branches: []automationdom.ConditionBranch{
+		{Handle: "ok", Tree: &automationdom.ConditionLeaf{Field: automationdom.FieldDocautoStatus, Operator: automationdom.OpEquals, Value: "ready"}},
+	}})
+	condition := newNode(automationdom.KindCondition, automationdom.ConditionNodeType, string(condCfg))
+	nodes := []*automationdom.Node{trigger, condition}
+	edges := []*automationdom.Edge{newEdge(trigger.ID, condition.ID)}
+	if err := (&Service{}).validateTaskReachability(nodes, edges); err != nil {
+		t.Fatalf("expected a task-less trigger reaching a document-only condition to be valid, got %v", err)
+	}
+}
+
+func TestValidateTaskReachability_TaskLessTriggerToTaskFieldCondition_Rejected(t *testing.T) {
+	trigger := taskLessTriggerNode(t, automationdom.TriggerAPITrigger)
+	condCfg, _ := json.Marshal(automationdom.ConditionConfig{Branches: []automationdom.ConditionBranch{
+		{Handle: "match", Tree: &automationdom.ConditionLeaf{Field: automationdom.FieldStatus, Operator: automationdom.OpEquals, Value: uuid.New().String()}},
+	}})
+	condition := newNode(automationdom.KindCondition, automationdom.ConditionNodeType, string(condCfg))
+	nodes := []*automationdom.Node{trigger, condition}
+	edges := []*automationdom.Edge{newEdge(trigger.ID, condition.ID)}
+	if err := (&Service{}).validateTaskReachability(nodes, edges); err == nil {
+		t.Fatal("expected a task-less trigger reaching a condition on a task field to be rejected")
+	}
+}
+
+func TestValidateTaskReachability_TaskLessTriggerToNotifyRoles_Rejected(t *testing.T) {
+	trigger := taskLessTriggerNode(t, automationdom.TriggerAPITrigger)
+	cfg, _ := json.Marshal(automationdom.ActionConfig{Notify: &automationdom.NotifyAction{
+		Recipients: []string{automationdom.RecipientAssignees},
+		Message:    "done",
+	}})
+	notify := newNode(automationdom.KindAction, string(automationdom.ActionNotify), string(cfg))
+	nodes := []*automationdom.Node{trigger, notify}
+	edges := []*automationdom.Edge{newEdge(trigger.ID, notify.ID)}
+	if err := (&Service{}).validateTaskReachability(nodes, edges); err == nil {
+		t.Fatal("expected a task-less trigger reaching notify with role recipients to be rejected")
+	}
+}
+
+func TestValidateTaskReachability_TaskLessTriggerToCreateTaskWithLink_Rejected(t *testing.T) {
+	trigger := taskLessTriggerNode(t, automationdom.TriggerAPITrigger)
+	cfg, _ := json.Marshal(automationdom.ActionConfig{Create: &automationdom.TaskCreate{
+		Title: "lead",
+		Link:  "blocks",
+	}})
+	create := newNode(automationdom.KindAction, string(automationdom.ActionCreateTask), string(cfg))
+	nodes := []*automationdom.Node{trigger, create}
+	edges := []*automationdom.Edge{newEdge(trigger.ID, create.ID)}
+	if err := (&Service{}).validateTaskReachability(nodes, edges); err == nil {
+		t.Fatal("expected a task-less trigger reaching create_task with a link to be rejected")
+	}
+}
+
+func TestValidateTaskReachability_TaskLessTriggerToCreateTaskCopyingTask_Rejected(t *testing.T) {
+	trigger := taskLessTriggerNode(t, automationdom.TriggerAPITrigger)
+	cfg, _ := json.Marshal(automationdom.ActionConfig{Create: &automationdom.TaskCreate{
+		Title:   "lead",
+		Dynamic: map[string]automationdom.DynamicValue{"assignee_ids": {Source: automationdom.DynamicSourceTask}},
+	}})
+	create := newNode(automationdom.KindAction, string(automationdom.ActionCreateTask), string(cfg))
+	nodes := []*automationdom.Node{trigger, create}
+	edges := []*automationdom.Edge{newEdge(trigger.ID, create.ID)}
+	if err := (&Service{}).validateTaskReachability(nodes, edges); err == nil {
+		t.Fatal("expected a task-less trigger reaching create_task copying from the task to be rejected")
+	}
+}
+
 // --- validateTaskTarget ------------------------------------------------------
 
 type fakeTaskLookup struct {

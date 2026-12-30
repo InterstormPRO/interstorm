@@ -97,6 +97,12 @@ func (c *AutomationConsumer) applyAddComment(ctx context.Context, projectID uuid
 // cfg.MemberIDs. Recipients are de-duplicated; agents and service accounts
 // have no inbox and are skipped by the notifier. It reports applied when at
 // least one recipient was notified.
+//
+// A taskless walk (a trigger with no target_task_id reaching a notify node
+// addressed by member_ids only — see NodeRunnableWithoutTask) has no task to
+// read role recipients off: such a node is rejected at save time, and a role
+// recipient reaching here with a nil task is refused rather than dereferencing
+// task. The notification then carries no task id.
 func (c *AutomationConsumer) applyNotify(ctx context.Context, projectID uuid.UUID, task *taskdom.Task, cfg *automationdom.NotifyAction, vars map[string]string) (bool, error) {
 	if cfg == nil {
 		return false, fmt.Errorf("notify: missing notify config")
@@ -117,6 +123,9 @@ func (c *AutomationConsumer) applyNotify(ctx context.Context, projectID uuid.UUI
 		}
 	}
 	for _, role := range cfg.Recipients {
+		if task == nil {
+			return false, fmt.Errorf("notify: recipient %q is resolved from a task, but the walk has none", role)
+		}
 		switch role {
 		case automationdom.RecipientAssignees:
 			add(task.AssigneeIDs...)
@@ -140,6 +149,10 @@ func (c *AutomationConsumer) applyNotify(ctx context.Context, projectID uuid.UUI
 	if len(recipients) == 0 {
 		return false, nil
 	}
+	var taskID uuid.UUID
+	if task != nil {
+		taskID = task.ID
+	}
 	// One failing recipient must not stop the rest from being notified.
 	var errs []error
 	notified := 0
@@ -147,7 +160,7 @@ func (c *AutomationConsumer) applyNotify(ctx context.Context, projectID uuid.UUI
 		if err := c.notifier.NotifyAutomation(ctx, notificationdom.NotifyAutomationInput{
 			RecipientMemberID: id,
 			ProjectID:         projectID,
-			TaskID:            task.ID,
+			TaskID:            taskID,
 			Message:           message,
 		}); err != nil {
 			errs = append(errs, err)

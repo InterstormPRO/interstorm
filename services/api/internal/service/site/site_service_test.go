@@ -276,6 +276,9 @@ func (f *fakeSiteRepo) SetSiteFormDestination(_ context.Context, formID uuid.UUI
 	form.LeadProjectID = dest.LeadProjectID
 	form.LeadTags = dest.LeadTags
 	form.LeadAssigneeID = dest.LeadAssigneeID
+	form.LeadTaskTypeID = dest.LeadTaskTypeID
+	form.LeadDueDays = dest.LeadDueDays
+	form.LeadNotifyEmails = dest.LeadNotifyEmails
 	form.AutomationID = dest.AutomationID
 	form.NodeID = dest.NodeID
 	form.SealedToken = dest.SealedToken

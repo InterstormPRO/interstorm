@@ -14,6 +14,7 @@ import type { InterstormConfig } from "../../types/index.js";
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
 const TARGET = "22222222-2222-4222-8222-222222222222";
+const OTHER = "77777777-7777-4777-8777-777777777777";
 
 function makeClient(overrides: Partial<InterstormConfig> = {}) {
 	return new InterstormAPIClient({
@@ -116,5 +117,133 @@ describe("getCrossAccessTargets", () => {
 		} as unknown as Response);
 
 		await expect(makeClient().getCrossAccessTargets(PROJECT)).rejects.toThrow();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// getCrossAccessRoster
+// ---------------------------------------------------------------------------
+//
+// The read surface behind a grant: the target project's members (principal id
+// and display name, never email), task types and statuses. Like the targets
+// list it reads defensively — a malformed body degrades to empty lists rather
+// than crashing the tool call — and a refusal (403 CROSS_PROJECT_ACCESS_DENIED)
+// surfaces as an error.
+
+describe("getCrossAccessRoster", () => {
+	it("GETs the roster route with the conversation header and maps the body", async () => {
+		const MEMBER = "33333333-3333-4333-8333-333333333333";
+		fetchMock.mockResolvedValueOnce(
+			okBody({
+				project_id: TARGET,
+				name: "Marketing",
+				members: [
+					{
+						member_id: "44444444-4444-4444-8444-444444444444",
+						principal_id: MEMBER,
+						member_type: "human",
+						name: "Алексей",
+						username: "aleksey",
+					},
+				],
+				task_types: [
+					{
+						id: "55555555-5555-4555-8555-555555555555",
+						name: "Epic",
+						is_system: true,
+						is_default: false,
+					},
+				],
+				statuses: [
+					{
+						id: "66666666-6666-4666-8666-666666666666",
+						name: "Новая",
+						category: "todo",
+						is_default: true,
+					},
+				],
+			}),
+		);
+
+		const roster = await makeClient({
+			conversationId: "conv-1",
+		}).getCrossAccessRoster(PROJECT, TARGET);
+
+		expect(roster).toEqual({
+			project_id: TARGET,
+			name: "Marketing",
+			members: [
+				{
+					member_id: "44444444-4444-4444-8444-444444444444",
+					principal_id: MEMBER,
+					member_type: "human",
+					name: "Алексей",
+					username: "aleksey",
+				},
+			],
+			task_types: [
+				{
+					id: "55555555-5555-4555-8555-555555555555",
+					name: "Epic",
+					is_system: true,
+					is_default: false,
+				},
+			],
+			statuses: [
+				{
+					id: "66666666-6666-4666-8666-666666666666",
+					name: "Новая",
+					category: "todo",
+					is_default: true,
+				},
+			],
+		});
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe(
+			`http://api.test/api/v1/projects/${PROJECT}/cross-access/targets/${TARGET}/roster`,
+		);
+		expect(init.method).toBe("GET");
+		expect(init.headers[CONVERSATION_ID_HEADER]).toBe("conv-1");
+	});
+
+	it("degrades a malformed body to empty lists, falling back to the requested target", async () => {
+		fetchMock.mockResolvedValueOnce(okBody(null));
+
+		await expect(
+			makeClient().getCrossAccessRoster(PROJECT, TARGET),
+		).resolves.toEqual({
+			project_id: TARGET,
+			name: "",
+			members: [],
+			task_types: [],
+			statuses: [],
+		});
+
+		fetchMock.mockResolvedValueOnce(
+			okBody({ project_id: TARGET, members: null, task_types: null }),
+		);
+		await expect(
+			makeClient().getCrossAccessRoster(PROJECT, TARGET),
+		).resolves.toMatchObject({
+			members: [],
+			task_types: [],
+			statuses: [],
+		});
+	});
+
+	it("surfaces a CROSS_PROJECT_ACCESS_DENIED refusal as an error", async () => {
+		fetchMock.mockResolvedValueOnce({
+			ok: false,
+			status: 403,
+			statusText: "Forbidden",
+			text: async () =>
+				JSON.stringify({
+					error: { code: "CROSS_PROJECT_ACCESS_DENIED", message: "denied" },
+				}),
+		} as unknown as Response);
+
+		await expect(
+			makeClient().getCrossAccessRoster(PROJECT, OTHER),
+		).rejects.toThrow();
 	});
 });

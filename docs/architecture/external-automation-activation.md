@@ -24,9 +24,20 @@ integration all exercise one path instead of two that drift. Adding a second
 twice.
 
 Neither door takes a task from the payload. `target_task_id` stays on the node,
-or stays absent (and then only the taskless blocks are reachable downstream, the
-rule `validateTaskReachability` already enforced). Resolving a task from a field
-— `tasks.number` is project-scoped and `FindTaskByNumber` exists — is a real
+or stays absent: a task-less run, in which the downstream nodes are limited to
+those that can run without a task — `NodeRunnableWithoutTask` in
+`domain/automation` decides that node by node from its config, and
+`validateTaskReachability` enforces the same rule when the graph is saved.
+Without a task the caller's fields still arrive as `{{event.*}}`, so a
+condition over `event_field` (or a `docauto_*` field) can branch, `create_task`
+can file a new top-level task in `create.project_id` (or the graph's own
+project) as long as it sets no target, link or dynamic value copied from a
+task, `notify` takes explicit `member_ids` only, and `call_api`,
+`trigger_ai_agent`, `wait`, the sprint actions and the mail actions work as
+before. Everything else (`update_task`, `add_comment`, `link_task`,
+task-field conditions, role-addressed notify, `jev_condition`, document
+actions) needs a task to stand on. Resolving a task from a field —
+`tasks.number` is project-scoped and `FindTaskByNumber` exists — is a real
 possibility and a separate decision.
 
 ## The field contract

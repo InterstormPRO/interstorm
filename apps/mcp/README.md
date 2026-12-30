@@ -256,7 +256,7 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 
 ## Available Tools
 
-The server registers **160 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
+The server registers **163 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
 catalog. The sections below cover the task, document and git families, and the same
 file also lists the data connectors (SQL, 1C), knowledge bases, memory, conversation
 attachments, document mirrors, annotations, image generation, ask-the-user, the mail

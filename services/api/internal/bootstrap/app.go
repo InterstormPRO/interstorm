@@ -1101,6 +1101,11 @@ func New(cfg *config.Config) (*App, error) {
 		// caller's membership: the cached service answers from the project's kind and
 		// the grant table, and refuses when either is missing.
 		WithCrossProjectGate(projectService).
+		// lead_task 2.0 (migration 000156): the task type is validated against
+		// the receiver's catalog, and a notification route writes through the
+		// receiver's sendable mailbox.
+		WithLeadTaskTypes(taskService).
+		WithLeadMailboxes(mailService).
 		// Interstorm hosting (slice F, variant A): 'interstorm'-hosted sites publish
 		// into the shared hosting volume and the gateway Caddy picks them
 		// up through its admin API. Empty BaseDomain keeps the feature off.
@@ -1207,6 +1212,11 @@ func New(cfg *config.Config) (*App, error) {
 			// wrapper, because the sites gate answers from the cached project entity
 			// — UpdateAccess drops that entry (see WithProjectAccessService).
 			handler.WithProjectAccessService(projectService),
+			// The cross-access roster reads the task schema (types/statuses) of a
+			// granted foreign project: the target is never the project the caller
+			// derives rights in, so this rides the task service directly rather
+			// than that project's IAM.
+			handler.WithProjectRosterService(taskService),
 		),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskListScoper(authorizer),

@@ -1299,7 +1299,7 @@ func (s *Service) validateTriggerConfig(ctx context.Context, projectID uuid.UUID
 			return fmt.Errorf("%w: predecessor_done requires at least one watched task", automationdom.ErrNodeConfigInvalid)
 		}
 		// TargetTaskID is optional — left nil, this trigger may only
-		// connect to call_api actions downstream (validateTaskReachability
+		// connect to taskless-runnable nodes downstream (validateTaskReachability
 		// enforces that at edge-creation/node-update/activate time).
 		for _, taskID := range cfg.WatchedTaskIDs {
 			task, err := s.taskRepo.FindTaskByID(ctx, taskID)
@@ -2347,9 +2347,15 @@ func retargetsAction(cfg *automationdom.ActionConfig) bool {
 // (predecessor_done, cron, or api_trigger whose TriggerConfig.TargetTaskID
 // is nil — the only triggers not derived from a task-activity event, so the
 // only ones that can lack a task at all) never reaches a node that needs
-// one downstream. automationdom.NodeRequiresTask is the single source of
-// truth for which nodes those are; the worker's graph walk enforces the
-// same rule defensively at runtime in case this invariant is ever violated.
+// one downstream. automationdom.NodeRunnableWithoutTask is the single source
+// of truth for which nodes can run without one: besides the actions that
+// never touch a task (call_api, trigger_ai_agent, wait, sprint actions, mail
+// blocks), it reads node.Config to let a built-in condition whose leaves are
+// all event-/document-scoped, a create_task without a link or task/parent
+// dynamic source, and a notify addressed only by member_ids through — while
+// rejecting a notify with role recipients or a create_task that would need
+// a task to link/copy from. The worker's graph walk enforces the same rule
+// defensively at runtime in case this invariant is ever violated.
 //
 // Checked as a whole-graph pass (not just "does this one new edge cause a
 // problem") so it catches the transitive case too: a task-less trigger
@@ -2394,7 +2400,7 @@ func (s *Service) validateTaskReachability(nodes []*automationdom.Node, edges []
 			if !ok {
 				continue
 			}
-			if automationdom.NodeRequiresTask(target.Kind, target.Type) {
+			if !automationdom.NodeRunnableWithoutTask(target) {
 				return automationdom.ErrEdgeRequiresTargetTask
 			}
 			queue = append(queue, outgoing[id]...)

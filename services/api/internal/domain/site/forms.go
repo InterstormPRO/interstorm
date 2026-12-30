@@ -58,6 +58,14 @@ const (
 	MaxSiteFormOptions = 20
 	// MaxSiteFormTags caps the routing's extra tag list.
 	MaxSiteFormTags = 20
+	// MaxLeadNotifyEmails caps the lead notification's explicit e-mail list.
+	MaxLeadNotifyEmails = 10
+	// MaxLeadDueDays caps how far ahead of the arrival a lead task's due date
+	// may be set; 0 is "today".
+	MaxLeadDueDays = 365
+	// MaxLeadNotifyEmailLength is the RFC 5321 ceiling of a mailbox path, the
+	// same bound the mail service enforces for a recipient.
+	MaxLeadNotifyEmailLength = 254
 	// MaxSiteFormNameLength and MaxSiteFormLabelLength are the text ceilings.
 	MaxSiteFormNameLength  = 100
 	MaxSiteFormSlugLength  = 40
@@ -125,6 +133,15 @@ type SiteForm struct {
 	LeadProjectID  *uuid.UUID
 	LeadTags       []string
 	LeadAssigneeID *uuid.UUID
+	// LeadTaskTypeID is the task type of the created task in the target
+	// project; nil keeps the project's default type.
+	LeadTaskTypeID *uuid.UUID
+	// LeadDueDays is the due date relative to arrival: 0 is today, N is N days
+	// after the submission; nil leaves the due date unset.
+	LeadDueDays *int
+	// LeadNotifyEmails are the explicit e-mail recipients of the lead
+	// notification; non-empty adds a mail_send node to the provisioned graph.
+	LeadNotifyEmails []string
 	// The form's intake pointers, for either kind: the automation owning the
 	// webhook node and the node itself, plus the sealed token that authorises a
 	// post. Both stay nil until the destination is provisioned.
@@ -198,6 +215,9 @@ type SiteFormDestinationInput struct {
 	ProjectID    *uuid.UUID
 	Tags         []string
 	AssigneeID   *uuid.UUID
+	TaskTypeID   *uuid.UUID
+	DueDays      *int
+	NotifyEmails []string
 	AutomationID *uuid.UUID
 	// NodeID names an existing webhook node of the chosen automation; nil lets
 	// the service create one.
@@ -208,13 +228,16 @@ type SiteFormDestinationInput struct {
 // routing and the intake pointers. The service fills it after provisioning, so
 // a form's row and its automation never disagree.
 type SiteFormDestination struct {
-	Kind           string
-	LeadProjectID  *uuid.UUID
-	LeadTags       []string
-	LeadAssigneeID *uuid.UUID
-	AutomationID   *uuid.UUID
-	NodeID         *uuid.UUID
-	SealedToken    *string
+	Kind             string
+	LeadProjectID    *uuid.UUID
+	LeadTags         []string
+	LeadAssigneeID   *uuid.UUID
+	LeadTaskTypeID   *uuid.UUID
+	LeadDueDays      *int
+	LeadNotifyEmails []string
+	AutomationID     *uuid.UUID
+	NodeID           *uuid.UUID
+	SealedToken      *string
 }
 
 // Validate checks the create payload. The slug is the page's anchor and the

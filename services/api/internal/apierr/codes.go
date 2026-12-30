@@ -797,6 +797,14 @@ const (
 	CodeLeadRoutingTargetForbidden Code = "LEAD_ROUTING_TARGET_FORBIDDEN"
 	// CodeLeadAssigneeInvalid indicates the lead routing's default assignee is not a member of the routing's target project.
 	CodeLeadAssigneeInvalid Code = "LEAD_ASSIGNEE_INVALID"
+	// CodeLeadTaskTypeInvalid indicates the lead routing's task type is not a task type of the target project.
+	CodeLeadTaskTypeInvalid Code = "LEAD_TASK_TYPE_INVALID"
+	// CodeLeadDueDaysInvalid indicates the lead routing's due offset is outside 0..365 days.
+	CodeLeadDueDaysInvalid Code = "LEAD_DUE_DAYS_INVALID"
+	// CodeLeadNotifyEmailsInvalid indicates the lead notification recipient list is malformed or too long.
+	CodeLeadNotifyEmailsInvalid Code = "LEAD_NOTIFY_EMAILS_INVALID"
+	// CodeLeadNotifyMailboxMissing indicates the lead notification was asked for but the target project has no mailbox allowed to send.
+	CodeLeadNotifyMailboxMissing Code = "LEAD_NOTIFY_MAILBOX_MISSING"
 	// CodeContentCollectionNotFound indicates the site has no content collection with this name (the schema dump is the source of truth).
 	CodeContentCollectionNotFound Code = "CONTENT_COLLECTION_NOT_FOUND"
 	// CodeContentPathInvalid indicates the content entry path is empty, absolute, traverses out of the collection or carries an unknown extension.

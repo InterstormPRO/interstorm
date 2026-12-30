@@ -535,6 +535,15 @@ export const ApiErrorCode = {
 	// The lead routing's default assignee is not a member of the routing's
 	// target project (slice H) — 422.
 	LeadAssigneeInvalid: "LEAD_ASSIGNEE_INVALID",
+	// The lead task's type is not one the receiving project owns (000156) — 422.
+	LeadTaskTypeInvalid: "LEAD_TASK_TYPE_INVALID",
+	// The lead task's due offset is outside 0..365 days (000156) — 422.
+	LeadDueDaysInvalid: "LEAD_DUE_DAYS_INVALID",
+	// The lead notification list is not up to 10 valid addresses (000156) — 422.
+	LeadNotifyEmailsInvalid: "LEAD_NOTIFY_EMAILS_INVALID",
+	// A lead notification needs a sendable mailbox in the receiving project
+	// (000156) — 422.
+	LeadNotifyMailboxMissing: "LEAD_NOTIFY_MAILBOX_MISSING",
 
 	// Named forms (migration 000152) — see components/projects/sites/
 	// site-leads-panel.tsx and site-api.ts.

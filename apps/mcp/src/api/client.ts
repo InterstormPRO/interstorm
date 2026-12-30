@@ -5,6 +5,10 @@ import type {
 	CreateSiteInput,
 	CreateSprintInput,
 	CreateTaskInput,
+	CrossAccessRoster,
+	CrossAccessRosterMember,
+	CrossAccessRosterStatus,
+	CrossAccessRosterTaskType,
 	CrossAccessTarget,
 	CrossAccessTargets,
 	Document,
@@ -179,7 +183,9 @@ export class InterstormAPIClient {
 	 *  the allow-list binds it at all (only a site project is constrained).
 	 *  Readable with plain projects:read — it is the list a writing surface
 	 *  offers as choices, not the super-admin's edit view. */
-	async getCrossAccessTargets(projectId: string): Promise<CrossAccessTargets> {
+	async getCrossAccessTargets(
+		projectId: string,
+	): Promise<CrossAccessTargets> {
 		const response = await this.get(
 			`/api/v1/projects/${projectId}/cross-access/targets`,
 		);
@@ -192,6 +198,57 @@ export class InterstormAPIClient {
 				project_id: String(t.project_id),
 				name: t.name ?? "",
 				op: t.op ?? "",
+			})),
+		};
+	}
+
+	/** The roster behind a cross-project grant: the members (principal id and
+	 *  display name — never email), task types and statuses of the target
+	 *  project. Only a site project holding the grant may read it; every other
+	 *  caller gets a 403 from the API. */
+	async getCrossAccessRoster(
+		projectId: string,
+		targetProjectId: string,
+	): Promise<CrossAccessRoster> {
+		const response = await this.get(
+			`/api/v1/projects/${projectId}/cross-access/targets/${targetProjectId}/roster`,
+		);
+		const members: CrossAccessRosterMember[] = Array.isArray(
+			response?.members,
+		)
+			? response.members
+			: [];
+		const taskTypes: CrossAccessRosterTaskType[] = Array.isArray(
+			response?.task_types,
+		)
+			? response.task_types
+			: [];
+		const statuses: CrossAccessRosterStatus[] = Array.isArray(
+			response?.statuses,
+		)
+			? response.statuses
+			: [];
+		return {
+			project_id: String(response?.project_id ?? targetProjectId),
+			name: response?.name ?? "",
+			members: members.map((m) => ({
+				member_id: String(m.member_id),
+				principal_id: String(m.principal_id),
+				member_type: m.member_type ?? "",
+				name: m.name ?? "",
+				...(m.username ? { username: m.username } : {}),
+			})),
+			task_types: taskTypes.map((t) => ({
+				id: String(t.id),
+				name: t.name ?? "",
+				is_system: t.is_system === true,
+				is_default: t.is_default === true,
+			})),
+			statuses: statuses.map((s) => ({
+				id: String(s.id),
+				name: s.name ?? "",
+				category: s.category ?? "",
+				is_default: s.is_default === true,
 			})),
 		};
 	}
@@ -407,6 +464,9 @@ export class InterstormAPIClient {
 			projectId?: string | null;
 			tags?: string[];
 			assigneeId?: string | null;
+			taskTypeId?: string | null;
+			dueDays?: number | null;
+			notifyEmails?: string[];
 			automationId?: string | null;
 			nodeId?: string | null;
 		},
@@ -416,6 +476,9 @@ export class InterstormAPIClient {
 			body.project_id = input.projectId ?? null;
 			body.tags = input.tags ?? null;
 			body.assignee_id = input.assigneeId ?? null;
+			body.task_type_id = input.taskTypeId ?? null;
+			body.due_days = input.dueDays ?? null;
+			body.notify_emails = input.notifyEmails ?? [];
 		} else {
 			body.automation_id = input.automationId ?? null;
 			body.node_id = input.nodeId ?? null;

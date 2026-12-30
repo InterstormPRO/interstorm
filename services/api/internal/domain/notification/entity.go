@@ -170,8 +170,11 @@ type NotifyAutomationInput struct {
 	// RecipientMemberID is the project_members.id of the person to notify.
 	RecipientMemberID uuid.UUID
 	ProjectID         uuid.UUID
-	TaskID            uuid.UUID
-	Message           string
+	// TaskID is the task the notification refers to; uuid.Nil for a notify
+	// node reached from a trigger with no target task, whose notification
+	// carries no task.
+	TaskID  uuid.UUID
+	Message string
 }
 
 // NotifyAssignedInput carries data for an assignment notification.

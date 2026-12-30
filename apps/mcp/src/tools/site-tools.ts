@@ -145,6 +145,9 @@ const SetSiteFormDestinationSchema = z.object({
 	leadProjectId: z.string().nullable().optional(),
 	tags: z.array(z.string()).max(20).optional(),
 	assigneeId: z.string().nullable().optional(),
+	taskTypeId: z.string().nullable().optional(),
+	dueDays: z.number().int().min(0).max(365).nullable().optional(),
+	notifyEmails: z.array(z.string()).max(10).optional(),
 	automationId: z.string().nullable().optional(),
 	nodeId: z.string().nullable().optional(),
 });
@@ -215,7 +218,11 @@ export function getSiteTools(): Tool[] {
 				"when it can be read here. Narrow with search (name or slug) or " +
 				"statuses when the project holds many sites; duplicate_site, " +
 				"commit_site and the content tools need a site in status " +
-				"'ready'.",
+				"'ready'. Every site tool needs the caller to hold sites:read " +
+				"(403 FORBIDDEN otherwise) and answers 403 SITE_MODULE_DISABLED " +
+				"while the project's sites module is switched off — only a super " +
+				"admin turns it on and published sites keep working; a 403 is not " +
+				"a missing site, so don't retry with another ID.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -593,7 +600,10 @@ export function getSiteTools(): Tool[] {
 				"slug that is not here has nothing behind it. The site's 'main' " +
 				"form is the primary one the legacy /leads routes serve, and every " +
 				"site has at least one. Read it before writing a page with a form " +
-				"and before create_site_form, which refuses a slug already taken.",
+				"and before create_site_form, which refuses a slug already taken. " +
+				"Needs the caller to hold sites:read; a project whose sites " +
+				"module is switched off answers 403 SITE_MODULE_DISABLED (only a " +
+				"super admin turns it on).",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -739,7 +749,21 @@ export function getSiteTools(): Tool[] {
 				"when kind is 'automation': an automationId has to be one of these, " +
 				"the automation has to belong to the site's own project, and a node " +
 				"named here must be one of its webhook nodes. Only the automations " +
-				"the project has are offered; the list is empty when it has none.",
+				"the project has are offered; the list is empty when it has none. " +
+				"Each entry carries the automation's id, name, lifecycle status " +
+				"(a draft exists but never fires until activated) and its existing " +
+				"api_trigger (webhook) trigger nodes, if any — " +
+				"set_site_form_destination creates a webhook node itself when the " +
+				"form needs one, so a node named here is a preference, not a " +
+				"prerequisite. This read never creates or changes anything. The " +
+				"list covers the site's own project only: an automation in another " +
+				"project cannot be a form destination — for a lead that must land " +
+				"in another project use kind 'lead_task' with leadProjectId. When " +
+				"the list is empty the project has no automations yet, so point " +
+				"the form at kind 'lead_task' (which provisions its own intake " +
+				"graph) or build an automation first. Needs the caller to hold " +
+				"sites:read; a project whose sites module is switched off answers " +
+				"403 SITE_MODULE_DISABLED.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -763,8 +787,17 @@ export function getSiteTools(): Tool[] {
 				"destination collects nothing. kind 'lead_task' turns a submission " +
 				"into a task in Interstorm PRO behind the provisioned anti-spam " +
 				"graph, routed by leadProjectId (null is the site's own project), " +
-				"tags and assigneeId; the intake automation and its inbox task are " +
-				"created for the form. A site may file leads in another project only " +
+				"tags, assigneeId, taskTypeId, dueDays (0 is today, up to 365 days " +
+				"after arrival) and notifyEmails (explicit e-mail recipients); the " +
+				"intake automation and its inbox task are " +
+				"created for the form, with the type, the arrival-relative due date " +
+				"and, when notifyEmails is non-empty, a mail_send node writing through " +
+				"a sendable mailbox of the receiving project baked into the " +
+				"provisioned graph — a receiver with no sendable mailbox refuses the " +
+				"write with LEAD_NOTIFY_MAILBOX_MISSING. A type the receiver does " +
+				"not own answers LEAD_TASK_TYPE_INVALID, dueDays outside 0..365 " +
+				"LEAD_DUE_DAYS_INVALID, and a bad or over-10 address list " +
+				"LEAD_NOTIFY_EMAILS_INVALID. A site may file leads in another project only " +
 				"while that project sits on the site's cross-project allow-list, which " +
 				"only a super admin edits (the project's Access settings); past it the " +
 				"write answers CROSS_PROJECT_ACCESS_DENIED, and the receiver's own " +
@@ -823,6 +856,32 @@ export function getSiteTools(): Tool[] {
 						description:
 							"lead_task only: the member the task is assigned to by default, " +
 							"taken from the receiving project's members.",
+					},
+					taskTypeId: {
+						type: "string",
+						description:
+							"lead_task only: the task type in the receiving project (null is " +
+							"that project's default type). A type the receiver does not own " +
+							"is refused with LEAD_TASK_TYPE_INVALID.",
+					},
+					dueDays: {
+						type: "number",
+						description:
+							"lead_task only: due date in whole days after the submission " +
+							"arrives — 0 is today, at most 365. Null leaves the due date " +
+							"unset. Out of range answers LEAD_DUE_DAYS_INVALID.",
+					},
+					notifyEmails: {
+						type: "array",
+						items: { type: "string" },
+						description:
+							"lead_task only: e-mail addresses notified on every submission, " +
+							"at most 10 valid addresses. A non-empty list adds a mail_send " +
+							"node to the provisioned graph, writing through a sendable " +
+							"mailbox of the receiving project. A bad address answers " +
+							"LEAD_NOTIFY_EMAILS_INVALID; a receiver without a sendable " +
+							"mailbox answers LEAD_NOTIFY_MAILBOX_MISSING — connect one in " +
+							"that project's Mail settings or drop the list.",
 					},
 					automationId: {
 						type: "string",
@@ -1418,6 +1477,9 @@ function siteFormDestinationInput(input: {
 	leadProjectId?: string | null;
 	tags?: string[];
 	assigneeId?: string | null;
+	taskTypeId?: string | null;
+	dueDays?: number | null;
+	notifyEmails?: string[];
 	automationId?: string | null;
 	nodeId?: string | null;
 }) {
@@ -1428,6 +1490,9 @@ function siteFormDestinationInput(input: {
 					projectId: input.leadProjectId ?? null,
 					tags: input.tags ?? [],
 					assigneeId: input.assigneeId ?? null,
+					taskTypeId: input.taskTypeId ?? null,
+					dueDays: input.dueDays ?? null,
+					notifyEmails: input.notifyEmails ?? [],
 				}
 			: {
 					automationId: input.automationId ?? null,

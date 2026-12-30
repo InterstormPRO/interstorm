@@ -262,9 +262,40 @@ describe("getSiteTools", () => {
 		expect(tool.description).toContain("cross-project allow-list");
 		expect(tool.description).toContain("CROSS_PROJECT_ACCESS_DENIED");
 		expect(tool.description).toContain("LEAD_ASSIGNEE_INVALID");
+		expect(tool.description).toContain("LEAD_TASK_TYPE_INVALID");
+		expect(tool.description).toContain("LEAD_DUE_DAYS_INVALID");
+		expect(tool.description).toContain("LEAD_NOTIFY_EMAILS_INVALID");
+		expect(tool.description).toContain("LEAD_NOTIFY_MAILBOX_MISSING");
 		expect(
 			(tool.inputSchema as any).properties.leadProjectId.description,
 		).toContain("allow-list");
+		expect(
+			(tool.inputSchema as any).properties.taskTypeId.description,
+		).toContain("LEAD_TASK_TYPE_INVALID");
+		expect((tool.inputSchema as any).properties.dueDays.description).toContain(
+			"LEAD_DUE_DAYS_INVALID",
+		);
+		expect(
+			(tool.inputSchema as any).properties.notifyEmails.description,
+		).toContain("LEAD_NOTIFY_MAILBOX_MISSING");
+	});
+
+	it("tells the model what a form's destination list holds and when it is empty", () => {
+		const tool = siteTool("list_site_form_destinations");
+		expect(tool.description).toContain("api_trigger");
+		expect(tool.description).toContain("webhook");
+		expect(tool.description).toContain("lead_task");
+		expect(tool.description).toContain("never creates or changes anything");
+		expect(tool.description).toContain("sites:read");
+		expect(tool.description).toContain("SITE_MODULE_DISABLED");
+	});
+
+	it("names the module gate on the site reads an agent starts from", () => {
+		for (const name of ["list_sites", "list_site_forms"]) {
+			const description = siteTool(name).description;
+			expect(description).toContain("sites:read");
+			expect(description).toContain("SITE_MODULE_DISABLED");
+		}
 	});
 
 	it("exposes generate_site_image with a required prompt", () => {
@@ -1124,9 +1155,43 @@ describe("handleSiteTool – named forms", () => {
 				projectId: "p2",
 				tags: ["sales"],
 				assigneeId: null,
+				taskTypeId: null,
+				dueDays: null,
+				notifyEmails: [],
 			},
 		);
 		expect(result.content[0].text).toContain("Destination set");
+	});
+
+	it("carries the task type, arrival-relative due date and e-mail list", async () => {
+		const client = makeClient();
+		await handleSiteTool(
+			"set_site_form_destination",
+			{
+				projectId: "p1",
+				siteId: "s1",
+				formId: "f1",
+				kind: "lead_task",
+				taskTypeId: "tt1",
+				dueDays: 0,
+				notifyEmails: ["sales@example.com"],
+			},
+			client,
+		);
+		expect(client.setSiteFormDestination).toHaveBeenCalledWith(
+			"p1",
+			"s1",
+			"f1",
+			{
+				kind: "lead_task",
+				projectId: null,
+				tags: [],
+				assigneeId: null,
+				taskTypeId: "tt1",
+				dueDays: 0,
+				notifyEmails: ["sales@example.com"],
+			},
+		);
 	});
 
 	it("points an automation destination at an existing webhook node", async () => {

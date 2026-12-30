@@ -519,7 +519,7 @@ export function formatSiteForm(form: SiteForm): string {
 				? `automation ${form.automation_id}${form.node_id ? ` (webhook node ${form.node_id})` : " (no webhook node yet)"}`
 				: "no automation chosen yet"
 			: form.destination_kind === "lead_task"
-				? `lead task${form.lead_project_id ? ` in project ${form.lead_project_id}` : " in the site's own project"}${form.lead_tags?.length ? `, tagged ${form.lead_tags.join(", ")}` : ""}${form.lead_assignee_id ? `, assigned to ${form.lead_assignee_id}` : ""}`
+				? `lead task${form.lead_project_id ? ` in project ${form.lead_project_id}` : " in the site's own project"}${form.lead_tags?.length ? `, tagged ${form.lead_tags.join(", ")}` : ""}${form.lead_assignee_id ? `, assigned to ${form.lead_assignee_id}` : ""}${form.lead_task_type_id ? `, type ${form.lead_task_type_id}` : ""}${form.lead_due_days != null ? (form.lead_due_days === 0 ? ", due on arrival day" : `, due in ${form.lead_due_days} day(s)`) : ""}${form.lead_notify_emails?.length ? `, e-mail to ${form.lead_notify_emails.join(", ")}` : ""}`
 				: "no destination yet";
 	return [
 		`Form: ${form.name}`,

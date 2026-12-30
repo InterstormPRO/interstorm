@@ -9,7 +9,9 @@ import type {
 	AutomationRunStep,
 	AutomationStatus,
 	CreateAutomationInput,
+	DocautoForm,
 	InterstormConfig,
+	PluginAutomationNodeTypes,
 	SuccessEnvelope,
 	UpdateAutomationInput,
 	UpdateAutomationNodeInput,
@@ -260,5 +262,30 @@ export class InterstormAPIAutomationClient {
 			return response;
 		}
 		return response.items || response.data || [];
+	}
+
+	// ==================== Automation Lookups ====================
+
+	async listPluginNodeTypes(
+		projectId: string,
+	): Promise<PluginAutomationNodeTypes> {
+		const response = await this.get(
+			`/api/v1/projects/${projectId}/automation-plugin-node-types`,
+		);
+		return {
+			triggers: response?.triggers ?? [],
+			conditions: response?.conditions ?? [],
+			actions: response?.actions ?? [],
+		};
+	}
+
+	async listDocautoForms(projectId: string): Promise<DocautoForm[]> {
+		const response = await this.get(
+			`/api/v1/projects/${projectId}/docauto/forms`,
+		);
+		if (Array.isArray(response)) {
+			return response;
+		}
+		return response?.items || response?.data || [];
 	}
 }

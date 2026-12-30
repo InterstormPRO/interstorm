@@ -12,6 +12,7 @@ import (
 	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
 	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/jev"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
@@ -61,6 +62,18 @@ type projectAccessService interface {
 	GrantCrossAccess(ctx context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error)
 	RevokeCrossAccess(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error
 	CrossAccessTargets(ctx context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error)
+	// CanCrossProject answers the roster question the same way an automation
+	// does: only a site project holding the grant may read the target's schema.
+	CanCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error)
+}
+
+// projectRosterLister is the minimal task-service surface the cross-access
+// roster reads: the task schema (types and statuses) a foreign destination can
+// name. Same narrow-interface convention as projectSectionsService — the
+// handler names exactly what it calls.
+type projectRosterLister interface {
+	ListTaskTypes(ctx context.Context, projectID uuid.UUID) ([]*taskdom.TaskType, error)
+	ListTaskStatuses(ctx context.Context, projectID uuid.UUID) ([]*taskdom.TaskStatus, error)
 }
 
 // ProjectsScoper is the part of *iam.Authorizer a list spanning projects uses
@@ -93,6 +106,9 @@ type ProjectHandler struct {
 	// accessSvc is the super admin's write over a project's kind, the sites
 	// module flag and its cross-project allow-list; nil disables those endpoints.
 	accessSvc projectAccessService
+	// rosterSvc lists the task schema of a granted foreign project (the
+	// cross-access roster); nil disables the roster endpoint.
+	rosterSvc projectRosterLister
 	// taskScoper limits the workspace open-task count to the tasks the caller
 	// may read in each project. Nil leaves it unscoped.
 	taskScoper ProjectsScoper
@@ -199,6 +215,14 @@ func WithProjectSectionsService(svc projectSectionsService) ProjectHandlerOption
 func WithProjectAccessService(svc projectAccessService) ProjectHandlerOption {
 	return func(h *ProjectHandler) {
 		h.accessSvc = svc
+	}
+}
+
+// WithProjectRosterService wires the task-service surface the cross-access
+// roster reads for a granted foreign project (task types and statuses).
+func WithProjectRosterService(svc projectRosterLister) ProjectHandlerOption {
+	return func(h *ProjectHandler) {
+		h.rosterSvc = svc
 	}
 }
 
@@ -658,6 +682,106 @@ func (h *ProjectHandler) ListCrossAccessTargets(w http.ResponseWriter, r *http.R
 		})
 	}
 	presenter.OK(w, r, dto.CrossAccessTargetsResponse{Constrained: view.Constrained, Targets: items})
+}
+
+// CrossAccessRoster handles GET /projects/:projectId/cross-access/targets/
+// :targetProjectId/roster. A site project holding the grant reads the target's
+// schema — members (who a destination can name as assignee), task types and
+// statuses — so an agent or a panel can build a foreign destination without
+// being a member of the target: the grant authorises sending work there, and
+// naming a member or a type is what sending work requires. Email addresses are
+// deliberately left out.
+//
+// The grant is asked exactly as the automation worker asks it
+// (CanCrossProject): only a site project holding the grant passes, so a plain
+// project does not inherit a read of somebody else's roster from this route.
+func (h *ProjectHandler) CrossAccessRoster(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	targetID, err := uuid.Parse(chi.URLParam(r, "targetProjectId"))
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid targetProjectId"))
+		return
+	}
+	if h.accessSvc == nil || h.rosterSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "project access is not available"))
+		return
+	}
+
+	ok, err := h.accessSvc.CanCrossProject(r.Context(), projectID, targetID, projectdom.CrossOpTasks)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if !ok {
+		presenter.Error(w, r, projectdom.ErrCrossProjectNotAllowed)
+		return
+	}
+
+	target, err := h.svc.GetByID(r.Context(), targetID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	members, err := h.svc.ListAllMembers(r.Context(), targetID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	types, err := h.rosterSvc.ListTaskTypes(r.Context(), targetID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	statuses, err := h.rosterSvc.ListTaskStatuses(r.Context(), targetID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	resp := dto.CrossAccessRosterResponse{
+		ProjectID: target.ID,
+		Name:      target.Name,
+		Members:   make([]dto.CrossAccessRosterMember, 0, len(members)),
+		TaskTypes: make([]dto.CrossAccessRosterTaskType, 0, len(types)),
+		Statuses:  make([]dto.CrossAccessRosterStatus, 0, len(statuses)),
+	}
+	for _, m := range members {
+		name, username := m.FullName, m.Username
+		if m.IsAgent() {
+			name, username = m.AgentName, m.AgentHandle
+		}
+		if name == "" {
+			name = username
+		}
+		resp.Members = append(resp.Members, dto.CrossAccessRosterMember{
+			MemberID:    m.ID,
+			PrincipalID: m.AccountID,
+			MemberType:  m.MemberType,
+			Name:        name,
+			Username:    username,
+		})
+	}
+	for _, t := range types {
+		resp.TaskTypes = append(resp.TaskTypes, dto.CrossAccessRosterTaskType{
+			ID:        t.ID,
+			Name:      t.Name,
+			IsSystem:  t.IsSystem,
+			IsDefault: t.IsDefault,
+		})
+	}
+	for _, s := range statuses {
+		resp.Statuses = append(resp.Statuses, dto.CrossAccessRosterStatus{
+			ID:        s.ID,
+			Name:      s.Name,
+			Category:  string(s.Category),
+			IsDefault: s.IsDefault,
+		})
+	}
+	presenter.OK(w, r, resp)
 }
 
 // GrantCrossAccess handles POST /projects/:projectId/cross-access — one entry

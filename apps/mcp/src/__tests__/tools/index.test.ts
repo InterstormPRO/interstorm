@@ -672,6 +672,24 @@ describe("handleToolCall – automation tool routing", () => {
 			stubClients.automationClient,
 		);
 	});
+
+	it("routes list_plugin_node_types to handleAutomationTool", async () => {
+		await handleToolCall(makeRequest("list_plugin_node_types"), stubClients);
+		expect(handleAutomationTool).toHaveBeenCalledWith(
+			"list_plugin_node_types",
+			{},
+			stubClients.automationClient,
+		);
+	});
+
+	it("routes list_docauto_forms to handleAutomationTool", async () => {
+		await handleToolCall(makeRequest("list_docauto_forms"), stubClients);
+		expect(handleAutomationTool).toHaveBeenCalledWith(
+			"list_docauto_forms",
+			{},
+			stubClients.automationClient,
+		);
+	});
 });
 
 describe("handleToolCall – doc activity routing", () => {

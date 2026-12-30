@@ -113,6 +113,40 @@ export interface CrossAccessTargets {
 	targets: CrossAccessTarget[];
 }
 
+// The roster behind a grant, as GET /api/v1/projects/:projectId/cross-access/
+// targets/:targetProjectId/roster answers it (CrossAccessRosterResponse in
+// project_dto.go). Member emails are deliberately absent.
+export interface CrossAccessRosterMember {
+	member_id: string;
+	/** The account id (user/agent/service account) an assignee field takes. */
+	principal_id: string;
+	member_type: string;
+	name: string;
+	username?: string;
+}
+
+export interface CrossAccessRosterTaskType {
+	id: string;
+	name: string;
+	is_system: boolean;
+	is_default: boolean;
+}
+
+export interface CrossAccessRosterStatus {
+	id: string;
+	name: string;
+	category: string;
+	is_default: boolean;
+}
+
+export interface CrossAccessRoster {
+	project_id: string;
+	name: string;
+	members: CrossAccessRosterMember[];
+	task_types: CrossAccessRosterTaskType[];
+	statuses: CrossAccessRosterStatus[];
+}
+
 // ==================== Site ====================
 // The project's Astro sites (the Sites section). Mirrors
 // services/api/internal/transport/http/dto/site_dto.go's SiteResponse.
@@ -318,6 +352,12 @@ export interface SiteForm {
 	lead_project_id?: string | null;
 	lead_tags?: string[] | null;
 	lead_assignee_id?: string | null;
+	/** lead_task 2.0: task type in the receiving project, null is its default. */
+	lead_task_type_id?: string | null;
+	/** lead_task 2.0: due date in days after arrival (0 is today), null unset. */
+	lead_due_days?: number | null;
+	/** lead_task 2.0: explicit e-mail recipients notified per submission. */
+	lead_notify_emails?: string[] | null;
 	/** The intake pointers, for either kind: the automation owning the webhook
 	 *  node and the node itself. Both stay null until a destination exists. */
 	automation_id?: string | null;
@@ -1278,6 +1318,43 @@ export interface AddAutomationEdgeInput {
 	source_node_id: string;
 	source_handle?: string | null;
 	target_node_id: string;
+}
+
+// One plugin-contributed automation node type, as GET /api/v1/projects/
+// :projectId/automation-plugin-node-types answers it (plugindom.
+// AutomationNodeManifest in domain/plugin/entity.go). Type is reverse-DNS
+// namespaced under the plugin's own id.
+export interface PluginAutomationNodeType {
+	type: string;
+	label: string;
+	/** JSON Schema describing the node's config shape. */
+	configSchema?: Record<string, unknown>;
+	/** The event topic a plugin trigger listens on (triggers only). */
+	eventTopic?: string;
+	/** A trigger whose events carry no task (triggers only). */
+	taskless?: boolean;
+}
+
+export interface PluginAutomationNodeTypes {
+	triggers: PluginAutomationNodeType[];
+	conditions: PluginAutomationNodeType[];
+	actions: PluginAutomationNodeType[];
+}
+
+// One document-automation form, as GET /api/v1/projects/:projectId/docauto/
+// forms answers it (dto.DocautoFormResponse). Only a published form runs — a
+// draft is editable but the docauto blocks refuse its id.
+export interface DocautoForm {
+	id: string;
+	name: string;
+	description: string;
+	output_format: string;
+	status: "draft" | "published";
+	fields?: unknown[];
+	rules?: unknown[];
+	repeats?: unknown[];
+	created_at: string;
+	updated_at: string;
 }
 
 // ==================== Agent Conversations (conversation-tools) ====================

@@ -23,7 +23,46 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
-## [Unreleased]
+## [1.2.5] — 2026-12-31
+
+### Added
+
+**A lead from a site form can bring a task type, a due date and an e-mail with it.**
+The `lead_task` destination of a site form grew three optional fields —
+`lead_task_type_id`, `lead_due_days` and `lead_notify_emails` (migration 000156) — set
+in the site's Leads panel next to the target project and tags. The provisioned graph
+creates the task with that type and a due date of today plus N days, and when e-mail
+addresses are listed it appends a `mail_send` node that answers them from a sendable
+mailbox of the project. A destination naming a type of another project, a due-day
+offset outside 0–365, a malformed address or a project with no sendable mailbox is
+refused with a named error code instead of being saved half-way.
+
+**The AI agent can read the roster behind a cross-project grant, plugin node types
+and document-automation forms.** `get_cross_access_roster` returns the target
+project's members (principal id, type and name — never an e-mail), task types and
+statuses, so a cross-project node can be built from the destination's own ids.
+`list_plugin_node_types` lists the reverse-DNS node types a plugin contributes, each
+with its JSON Schema `configSchema`, `eventTopic` and taskless flag, and
+`list_docauto_forms` lists the project's forms with status, format and field count
+(only a published form runs). The MCP server now registers 163 tools.
+
+### Changed
+
+**Automations accept a run with no task from a wider set of nodes.** A trigger
+without `target_task_id` — an `api_trigger`, a `cron`, a sprint lifecycle event, an
+incoming letter or `predecessor_done` — may now continue into `wait`, `update_sprint`,
+`complete_sprint`, `mail_send`, `mail_wait_reply`, a `create_task` without a link or
+task-bound dynamic values, a `notify` addressed by explicit members, and
+`trigger_ai_agent` with its own message. The set is decided from each node's config
+rather than its type alone, and a notification raised that way is stored without a
+task.
+
+**The agent-facing description of automations catches up with the engine.**
+`get_automation` now carries the whole config vocabulary — sprint and mail triggers,
+the mail and wait actions, the document and drive blocks, targets and cross-project
+reach — alongside the built-in trigger and action types. The site tools spell out the
+permission each needs and the error codes they may return, and the
+`interstorm-automation` skill covers the newer blocks and the lookups that feed them.
 
 ### Removed
 

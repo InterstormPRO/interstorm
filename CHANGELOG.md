@@ -23,6 +23,21 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [Unreleased]
+
+### Removed
+
+**The interface ships two languages instead of nine.** `apps/web` keeps `en` (the
+`fallbackLng`, and the file every key is checked against) and `ru`. The seven
+locales the fork inherited — `vi`, `ko`, `zh-CN`, `ja`, `es`, `fr`, `pt-BR` — are
+removed: 84 JSON files and about 2.5 MB of translations, and above them the gate
+in `src/i18n/locales.test.ts` that turned every new interface string into a
+nine-way translation job before CI would pass. Nothing else had to change: both
+language pickers (the user menu and the auth screens) build themselves from
+`SUPPORTED_LANGUAGES`, the chosen locale is stored only in `localStorage`, and
+`resolveLocale` maps a stored value for a dropped language back to `en`. A site's
+own languages in the CMS are a separate feature and keep working as before.
+
 ## [1.2.4] — 2026-12-30
 
 ### Added

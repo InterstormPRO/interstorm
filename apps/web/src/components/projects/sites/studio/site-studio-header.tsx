@@ -45,7 +45,7 @@ import { cn } from "@/lib/utils";
 export type StudioTab = "studio" | "settings" | "dev";
 
 // The header's states, as the literal union the i18n key check needs: every one of
-// them has a `sites.studio.header.*` entry in all nine locales.
+// them has a `sites.studio.header.*` entry in each supported locale.
 type HeaderIndicator =
 	| "publishing"
 	| "failed"

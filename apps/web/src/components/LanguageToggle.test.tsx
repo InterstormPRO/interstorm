@@ -22,14 +22,14 @@ describe("LanguageToggle", () => {
 		expect(trigger).toHaveTextContent("EN");
 
 		await user.click(trigger);
-		const vietnamese = await screen.findByRole("menuitemradio", {
-			name: "Tiếng Việt",
+		const russian = await screen.findByRole("menuitemradio", {
+			name: "Русский",
 		});
-		await user.click(vietnamese);
+		await user.click(russian);
 
 		await waitFor(() => {
-			expect(i18n.language).toBe("vi");
+			expect(i18n.language).toBe("ru");
 		});
-		expect(window.localStorage.getItem("locale")).toBe("vi");
+		expect(window.localStorage.getItem("locale")).toBe("ru");
 	});
 });

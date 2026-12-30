@@ -81,7 +81,7 @@ describe("locale JSON structure", () => {
 // the way to the screen, so a string written that way silently shows the reader
 // the token instead of the count, route or commit the code passed — a defect
 // nobody sees while reviewing a translation file, and one the eye cannot catch in
-// nine languages at once.
+// every supported locale at once.
 const SINGLE_BRACE = /(?<!\{)\{[A-Za-z][A-Za-z0-9_]*\}(?!\})/;
 
 function pathsWithSingleBrace(value: Json, prefix = ""): string[] {

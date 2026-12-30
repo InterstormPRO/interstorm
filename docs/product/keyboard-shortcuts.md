@@ -194,9 +194,10 @@ components/projects/interactions/task-context-menu.tsx
 
 ### Event handling rules (`provider.tsx`)
 
-- **Typing guard**: skip when `e.isComposing || e.key === "Process"` (IME —
-  the app ships ja/ko/zh-CN locales), or when the event target is inside
-  `input, textarea, select, [contenteditable="true"]` (covers BlockNote
+- **Typing guard**: skip when `e.isComposing || e.key === "Process"` (IME
+  composition is a browser/OS state rather than a locale one, so the guard
+  stays even though the app ships only en/ru), or when the event target is
+  inside `input, textarea, select, [contenteditable="true"]` (covers BlockNote
   editors).
 - **Plain-vs-Shift dispatch**: `matchShortcut` looks up `PLAIN_ACTIONS` when
   `!e.shiftKey`, `SHIFT_ACTIONS` when `e.shiftKey` — so `Mod+Shift+O` does
@@ -241,8 +242,8 @@ as a follow-up.
 ### i18n
 
 `shortcuts.json` (new namespace, registered in `i18n/react-i18next.d.ts`) and
-the `board.taskContextMenu` block in `projects.json` are translated in all 9
-supported locales (en, es, fr, ja, ko, pt-BR, ru, vi, zh-CN). Key *names*
+the `board.taskContextMenu` block in `projects.json` are translated in both
+supported locales (en, ru). Key *names*
 (`Mod`, `Shift`, literal letters) are not translated; `Kbd`/`KbdChord` render
 the same glyphs regardless of locale.
 

@@ -3,37 +3,20 @@ import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 import { onStorageKeyChange } from "@/lib/storage-sync";
 
-export const SUPPORTED_LANGUAGES = [
-	"en",
-	"vi",
-	"ko",
-	"zh-CN",
-	"ja",
-	"es",
-	"fr",
-	"ru",
-	"pt-BR",
-] as const;
+export const SUPPORTED_LANGUAGES = ["en", "ru"] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 export const LOCALE_LABELS: Record<SupportedLanguage, string> = {
 	en: "English",
-	vi: "Tiếng Việt",
-	ko: "한국어",
-	"zh-CN": "简体中文",
-	ja: "日本語",
-	es: "Español",
-	fr: "Français",
 	ru: "Русский",
-	"pt-BR": "Português (Brasil)",
 };
 
 export const LOCALE_STORAGE_KEY = "locale";
 
 // "en" ships eagerly — it's the fallbackLng, so it must always be available
 // synchronously. Every other language is fetched on demand via loadLanguage()
-// below. Eagerly globbing all nine locales here used to bundle ~1.2MB of
+// below. Eagerly globbing every locale here used to bundle ~1.2MB of
 // translation JSON into main.tsx's entry chunk on every page load, regardless
 // of which single language a given session actually uses.
 const enModules = import.meta.glob("./locales/en/*.json", {

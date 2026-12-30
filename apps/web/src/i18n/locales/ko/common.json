@@ -80,6 +80,7 @@
 				"memberRoles": "멤버 역할",
 				"memberDescription": "멤버 설명",
 				"site": "사이트",
+				"page": "페이지",
 				"generic": "항목",
 				"attachmentLimits": "첨부 파일 제한"
 			}

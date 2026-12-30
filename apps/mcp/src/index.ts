@@ -70,7 +70,9 @@ async function main() {
 	// each tool call may target any project the caller has permission in
 	// (e.g. list/create/update a project, or work within one it's been
 	// invited into), passed explicitly per call rather than pinned once at
-	// startup. The API itself enforces permissions on each call (a
+	// startup. A pinned project that is a site widens this by its cross-project
+	// allow-list, so lead routing can name another project (createProjectPinGuard).
+	// The API itself enforces permissions on each call (a
 	// disallowed call comes back as 403); the MCP server no longer
 	// pre-filters the tool list by permission.
 

@@ -83,16 +83,19 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Agent:               handler.NewAgentHandler(nil, "", "", ""),
 		Environment:         handler.NewEnvironmentHandler(nil, ""),
 		Site:                handler.NewSiteHandler(nil),
-		Git:                 handler.NewGitHandler(nil),
-		ProjectExport:       handler.NewProjectExportHandler(nil),
-		Annotation:          handler.NewAnnotationHandler(nil),
-		Conversation:        handler.NewConversationHandler(nil),
-		Automation:          handler.NewAutomationHandler(nil),
-		Mail:                handler.NewMailHandler(nil),
-		Settings:            handler.NewSettingsHandler(nil),
-		SSO:                 handler.NewSSOHandler(nil, nil, ""),
-		MFA:                 handler.NewMFAHandler(nil, nil),
-		Log:                 log,
+		// The walks assert the IAM half of the sites gates, so the module flag
+		// reads as on (see site_module_guards_test.go for the flag itself).
+		SiteModules:   siteModuleOn{},
+		Git:           handler.NewGitHandler(nil),
+		ProjectExport: handler.NewProjectExportHandler(nil),
+		Annotation:    handler.NewAnnotationHandler(nil),
+		Conversation:  handler.NewConversationHandler(nil),
+		Automation:    handler.NewAutomationHandler(nil),
+		Mail:          handler.NewMailHandler(nil),
+		Settings:      handler.NewSettingsHandler(nil),
+		SSO:           handler.NewSSOHandler(nil, nil, ""),
+		MFA:           handler.NewMFAHandler(nil, nil),
+		Log:           log,
 	}
 }
 
@@ -342,6 +345,7 @@ var iamResourceRoutes = mergeRoutes(roleRoutes, map[string]string{
 	"PATCH /api/v1/projects/{projectId}/sites/{siteId}/pages/chrome":                                                                          resSite,
 	"GET /api/v1/projects/{projectId}/sites/{siteId}/pages/source":                                                                            resSite,
 	"PUT /api/v1/projects/{projectId}/sites/{siteId}/pages/source":                                                                            resSite,
+	"DELETE /api/v1/projects/{projectId}/sites/{siteId}/pages":                                                                                resSite,
 })
 
 // entityRouteResource returns the resource a route on one task, document,
@@ -470,6 +474,12 @@ func isAssignGate(resource string) bool {
 	return resource == resAssignRoles || resource == resAssignProjectRoles
 }
 
+// isCrossProjectGate reports a route's second barrier on a task write: the
+// cross-project allow-list of the project the agent acts from. It authorizes no
+// resource of its own, so it is not the kind of gate iamResourceRoutes pins —
+// crossProjectRoutes in cross_project_guards_test.go pins which routes carry it.
+func isCrossProjectGate(resource string) bool { return resource == resCrossProject }
+
 // noEnvironment is a lookup for agents and sessions that have no environment.
 type noEnvironment struct{}
 
@@ -537,7 +547,8 @@ func TestRouteCoverage_IAMResources(t *testing.T) {
 		seen[rt.key()] = true
 		var child []string
 		for _, g := range rt.gates {
-			if g.resource != resProject && g.resource != resPlatform && !isAssignGate(g.resource) && !isAttrsGate(g.resource) {
+			if g.resource != resProject && g.resource != resPlatform && !isAssignGate(g.resource) && !isAttrsGate(g.resource) &&
+				!isCrossProjectGate(g.resource) {
 				child = append(child, g.resource)
 			}
 		}

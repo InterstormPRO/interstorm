@@ -45,6 +45,33 @@ func WithEffectivePrincipal(ctx context.Context, p Principal) context.Context {
 	return context.WithValue(ctx, effectivePrincipalContextKey{}, p)
 }
 
+// conversationOriginContextKey stores the project the bound conversation lives
+// in: where the request acts FROM, which is not the project its URL addresses
+// once a cross-project grant lets it reach another one.
+type conversationOriginContextKey struct{}
+
+// ConversationOriginFrom returns the project an agent request acts from, when it
+// is bound to a project conversation at all. A human request, a service account
+// and a global chat have no origin: nothing of theirs has to be bounded beyond
+// their own IAM.
+func ConversationOriginFrom(r *http.Request) (uuid.UUID, bool) {
+	return ConversationOriginFromContext(r.Context())
+}
+
+// ConversationOriginFromContext is ConversationOriginFrom for a bare context.
+func ConversationOriginFromContext(ctx context.Context) (uuid.UUID, bool) {
+	if id, ok := ctx.Value(conversationOriginContextKey{}).(uuid.UUID); ok && id != uuid.Nil {
+		return id, true
+	}
+	return uuid.Nil, false
+}
+
+// WithConversationOrigin returns a context carrying projectID as the acting
+// project. Use in tests to simulate a request bound to a project conversation.
+func WithConversationOrigin(ctx context.Context, projectID uuid.UUID) context.Context {
+	return context.WithValue(ctx, conversationOriginContextKey{}, projectID)
+}
+
 // RequireConversationActor binds an agent API-key caller to the conversation
 // it names, and through it to the human user the conversation belongs to.
 // Access to project data must come from that user, never from the agent's own
@@ -55,7 +82,8 @@ func WithEffectivePrincipal(ctx context.Context, p Principal) context.Context {
 // conversation it owns; a project-less conversation makes its actor account
 // the effective principal for every downstream gate and handler. Project
 // conversations keep the agent principal, since their trigger may be an
-// automation with no human behind it.
+// automation with no human behind it, and record their own project as the
+// request's origin.
 func RequireConversationActor(lookup ConversationLookup) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +142,13 @@ func EnforceConversationActor(w http.ResponseWriter, r *http.Request, lookup Con
 		return r, false
 	}
 	if c.ProjectID != uuid.Nil {
-		return r, true
+		// The agent stays the acting principal here, but the project it acts in
+		// is remembered: it is what bounds the agent's reach into every other
+		// project (see RequireCrossProjectTasks). Without it an agent could
+		// write wherever its own role bindings happen to allow, which is not
+		// the same question as where its conversation's project may send work.
+		ctx := context.WithValue(r.Context(), conversationOriginContextKey{}, c.ProjectID)
+		return r.WithContext(ctx), true
 	}
 	if c.ActorAccountID == nil || *c.ActorAccountID == uuid.Nil {
 		presenter.Error(w, r, apierr.New(apierr.CodeForbidden, "conversation has no acting user"))

@@ -35,17 +35,25 @@ type fakeProjectRepo struct {
 
 	projects map[uuid.UUID]*projectdom.Project
 	members  map[string]*projectdom.ProjectMember
+	// cross holds the cross-project allow-list rows the super admin grants,
+	// keyed like the repository's unique (project, target, op) triple.
+	cross map[string]*projectdom.CrossAccess
 }
 
 func newFakeProjectRepo() *fakeProjectRepo {
 	return &fakeProjectRepo{
 		projects: make(map[uuid.UUID]*projectdom.Project),
 		members:  make(map[string]*projectdom.ProjectMember),
+		cross:    make(map[string]*projectdom.CrossAccess),
 	}
 }
 
 func memberKey(projectID, userID uuid.UUID) string {
 	return projectID.String() + ":" + userID.String()
+}
+
+func crossKey(projectID, targetID uuid.UUID, op string) string {
+	return projectID.String() + ":" + targetID.String() + ":" + op
 }
 
 func cloneProject(in *projectdom.Project) *projectdom.Project {
@@ -313,6 +321,75 @@ func (r *fakeProjectRepo) RemoveMemberByMemberID(_ context.Context, memberID uui
 		}
 	}
 	return projectdom.ErrMemberNotFound
+}
+
+// UpdateAccess writes the super-admin half of the row, leaving a nil half at
+// its current value the way the postgres repository does.
+func (r *fakeProjectRepo) UpdateAccess(_ context.Context, projectID uuid.UUID, projectType *string, sitesEnabled *bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.projects[projectID]
+	if !ok {
+		return projectdom.ErrNotFound
+	}
+	if projectType != nil {
+		p.Type = *projectType
+	}
+	if sitesEnabled != nil {
+		p.SitesEnabled = *sitesEnabled
+	}
+	return nil
+}
+
+func (r *fakeProjectRepo) ListCrossAccess(_ context.Context, projectID uuid.UUID) ([]*projectdom.CrossAccess, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]*projectdom.CrossAccess, 0)
+	for _, g := range r.cross {
+		if g.ProjectID == projectID {
+			copied := *g
+			out = append(out, &copied)
+		}
+	}
+	return out, nil
+}
+
+func (r *fakeProjectRepo) GrantCrossAccess(_ context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := crossKey(grant.ProjectID, grant.TargetProjectID, grant.Op)
+	if existing, ok := r.cross[key]; ok {
+		copied := *existing
+		return &copied, nil
+	}
+	if grant.ProjectID == grant.TargetProjectID {
+		return nil, projectdom.ErrCrossAccessSelf
+	}
+	if _, ok := r.projects[grant.TargetProjectID]; !ok {
+		return nil, projectdom.ErrCrossAccessTargetMissing
+	}
+	stored := *grant
+	r.cross[key] = &stored
+	copied := stored
+	return &copied, nil
+}
+
+func (r *fakeProjectRepo) RevokeCrossAccess(_ context.Context, projectID, targetProjectID uuid.UUID, op string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := crossKey(projectID, targetProjectID, op)
+	if _, ok := r.cross[key]; !ok {
+		return projectdom.ErrCrossAccessNotFound
+	}
+	delete(r.cross, key)
+	return nil
+}
+
+func (r *fakeProjectRepo) HasCrossAccess(_ context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	_, ok := r.cross[crossKey(projectID, targetProjectID, op)]
+	return ok, nil
 }
 
 type projectPermStore struct {

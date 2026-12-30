@@ -6,6 +6,7 @@
 			"subtitle": "Configura los ajustes, roles y permisos del proyecto",
 			"nav": {
 				"general": "General",
+				"access": "Acceso",
 				"sections": "Secciones",
 				"roles": "Roles",
 				"taskStatuses": "Estados de tarea",
@@ -1542,7 +1543,12 @@
 					"node": "Nodo webhook",
 					"createNode": "Crear un nodo webhook (recomendado)",
 					"nodeHint": "Un nodo api_trigger existente publica en su propio grafo; crear uno da a este formulario su propia entrada y token.",
-					"noAutomation": "Este proyecto aún no tiene automatizaciones: crea una para apuntar el formulario."
+					"noAutomation": "Este proyecto aún no tiene automatizaciones: crea una para apuntar el formulario.",
+					"projectHint": "Solo se ofrecen los proyectos de la lista de acceso del sitio; un superadministrador los concede en los ajustes de Acceso.",
+					"projectNone": "La lista de acceso de este sitio no tiene proyectos receptores: los leads solo pueden crearse en el proyecto del sitio.",
+					"projectRevoked": "El permiso de este receptor fue revocado: los nuevos envíos se rechazan hasta que un superadministrador lo restaure.",
+					"runsTarget": "Los leads de este formulario se archivan en {{project}}.",
+					"openTask": "Tarea"
 				},
 				"code": {
 					"title": "Código del formulario",
@@ -1599,7 +1605,6 @@
 					"empty": "El archivo está vacío.",
 					"readFailed": "No se pudo leer el archivo."
 				}
-
 			},
 			"hosting": {
 				"title": "Dirección pública",
@@ -2179,7 +2184,15 @@
 					"empty": "El código no puede estar vacío.",
 					"tooLarge": "El código supera los 256 KB.",
 					"badJson": "La entrada debe ser un objeto JSON."
-				}
+				},
+				"delete": "Eliminar página",
+				"deleting": "Eliminando…",
+				"deleteConfirmTitle": "¿Eliminar {{route}}?",
+				"deleteConfirmDescription": "El archivo se elimina y el cambio se confirma en el repositorio del sitio. No se publica nada: el sitio en línea seguirá respondiendo a {{route}} hasta que vuelvas a publicar. El menú, los enlaces del pie y la carpeta de imágenes de la página quedan igual.",
+				"deleteHint": "El archivo de la página: {{file}}",
+				"deleteProtected": "La página de inicio no se puede eliminar: el sitio siempre debe responder a /.",
+				"deleteCancel": "Cancelar",
+				"deleteConfirm": "Eliminar"
 			},
 			"preview": {
 				"label": "Vista previa",
@@ -2512,6 +2525,38 @@
 		}
 	},
 	"settings": {
+		"access": {
+			"kindTitle": "Tipo y módulos del proyecto",
+			"kindDescription": "Lo que este proyecto puede hacer fuera de sus límites. Solo el superadministrador ve este bloque.",
+			"kindLabel": "Tipo de proyecto",
+			"types": {
+				"standard": "Estándar",
+				"site": "Sitio"
+			},
+			"kindHints": {
+				"standard": "Tareas, documentos y correo, sin constructor de sitios.",
+				"site": "Un proyecto de cara al público: sus páginas y sus formularios."
+			},
+			"moduleLabel": "Módulo de sitios",
+			"moduleHint": "Mientras esté apagado, cada página de Sitios responde 403 y la sección desaparece del menú. Las páginas publicadas y la recepción de formularios siguen funcionando igual.",
+			"crossTitle": "Acceso a otros proyectos",
+			"crossDescription": "Los proyectos donde este puede crear y actualizar tareas. Escribir una tarea sigue exigiendo el permiso propio del miembro en el destino: la lista abre la puerta, no suple a nadie.",
+			"crossNeedsSite": "Solo tiene efecto mientras el proyecto está marcado como sitio; la lista se conserva.",
+			"crossEmpty": "Ningún proyecto permitido.",
+			"addTarget": "Añadir proyecto",
+			"noCandidates": "No hay otros proyectos",
+			"removeTarget": "Quitar acceso",
+			"targetGone": "proyecto eliminado",
+			"ops": {
+				"tasks": "Tareas"
+			},
+			"noPermission": "Solo un superadministrador puede cambiar esto.",
+			"errors": {
+				"updateFailed": "No se pudo cambiar el acceso.",
+				"grantFailed": "No se pudo añadir el proyecto.",
+				"revokeFailed": "No se pudo quitar el proyecto."
+			}
+		},
 		"sections": {
 			"title": "Secciones",
 			"description": "Elige qué secciones muestra este proyecto en la navegación. Las secciones ocultas siguen funcionando: las páginas siguen accesibles por enlace directo, y los despliegues y los formularios de leads no se ven afectados.",
@@ -2520,12 +2565,10 @@
 				"updateFailed": "No se pudieron actualizar las secciones. Inténtalo de nuevo."
 			},
 			"items": {
-				"sites": "Sitios",
 				"environments": "Entornos",
 				"mail": "Correo"
 			},
 			"descriptions": {
-				"sites": "Sitios web creados en este proyecto.",
 				"environments": "Entornos de despliegue para los sitios del proyecto.",
 				"mail": "Buzones de mesa de servicio del proyecto."
 			}
@@ -4637,7 +4680,13 @@
 				"mailHandleReplied": "respondido",
 				"mailHandleRepliedHint": "llegó un correo de fuera del equipo",
 				"mailHandleTimeout": "caducado",
-				"mailHandleTimeoutHint": "el plazo venció sin respuesta"
+				"mailHandleTimeoutHint": "el plazo venció sin respuesta",
+				"createProjectLabel": "Proyecto receptor",
+				"createProjectHome": "Este proyecto (por defecto)",
+				"createProjectHint": "La tarea se crea en este proyecto.",
+				"createProjectNone": "Este sitio no tiene proyectos permitidos: un superadministrador los concede en los ajustes de Acceso del proyecto, así que la tarea queda en este proyecto.",
+				"createProjectForeignHint": "La tarea se archiva en el proyecto receptor: se pierde el padre (una tarea no puede ser hija entre proyectos) y los campos de este tablero —estado, responsables, campos personalizados— no se transfieren.",
+				"createProjectRevoked": "Este proyecto ya no está en la lista de acceso del sitio; el bloque se rechaza al guardar hasta que un superadministrador lo conceda de nuevo."
 			},
 			"target": {
 				"label": "Se aplica a",
@@ -4656,7 +4705,11 @@
 				"matchMode": {
 					"any": "Cualquier coincidencia",
 					"all": "Todas coinciden"
-				}
+				},
+				"ownProject": "Este proyecto",
+				"foreignTaskPlaceholder": "Id de la tarea en el proyecto receptor",
+				"foreignTaskHint": "La lista de acceso abre la escritura, no la lectura: escribe el id de la tarea — el constructor no puede listar tareas de otro proyecto.",
+				"projectLabel": "Proyecto de destino"
 			},
 			"description": {
 				"dueDateAt": "En la fecha límite",

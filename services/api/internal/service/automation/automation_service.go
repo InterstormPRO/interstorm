@@ -64,6 +64,22 @@ type Service struct {
 	// tests) a reference's shape is still checked and its scope is not, which is
 	// the same degradation the plugin resolver documents.
 	secrets secretAvailability
+	// crossProjects is the super admin's cross-project allow-list, consulted when a
+	// node reaches outside its own project: create_task's destination project, a
+	// write action's retargeted task. An unwired gate binds nothing — every
+	// cross-project config is refused, which is the state the list was invented
+	// to guarantee rather than a hole to fall through.
+	crossProjects crossProjectGate
+}
+
+// crossProjectGate is the slice of the project domain a node config asks before it
+// is allowed to reach another project. CanCrossProject and not EnsureCrossProject:
+// the allow-list binds a project of the site kind only, and a block runs with the
+// system's authority rather than a member's IAM rights, so there is no second
+// barrier to lean on. A project outside the site kind therefore keeps exactly the
+// reach it had before the list existed — which for a block is none.
+type crossProjectGate interface {
+	CanCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error)
 }
 
 // New returns a Service backed by repo, taskRepo, and memberRepo.
@@ -95,6 +111,27 @@ func (s *Service) WithBlockSettings(blocks automationdom.BlockSettingsService) *
 func (s *Service) WithHTTPSecrets(secrets secretAvailability) *Service {
 	s.secrets = secrets
 	return s
+}
+
+// WithCrossProjectGate wires the allow-list a node config consults before it is
+// allowed to name another project — create_task's destination and a write action's
+// retargeted task. Optional: without it every such config is refused, so a build
+// that forgets the option cannot open the hole the list exists to close. Configs
+// that stay inside their own project never ask it.
+func (s *Service) WithCrossProjectGate(gate crossProjectGate) *Service {
+	s.crossProjects = gate
+	return s
+}
+
+// mayWriteAcross answers the one question a cross-project node config asks: may
+// this project write tasks in that one. An unwired gate answers no rather than
+// trusting the caller, and a lookup failure is a refusal too — a node saved while
+// the database was unreachable is a node that could write anywhere.
+func (s *Service) mayWriteAcross(ctx context.Context, projectID, target uuid.UUID) (bool, error) {
+	if s.crossProjects == nil || projectID == target {
+		return projectID == target, nil
+	}
+	return s.crossProjects.CanCrossProject(ctx, projectID, target, projectdom.CrossOpTasks)
 }
 
 // publish fans an automation change out to realtime and the activity log.
@@ -1342,7 +1379,9 @@ func (s *Service) validateConditionConfig(ctx context.Context, projectID uuid.UU
 			if b.Tree.MatchMode != "" && b.Tree.MatchMode != "any" && b.Tree.MatchMode != "all" {
 				return fmt.Errorf("%w: match_mode must be \"any\" or \"all\"", automationdom.ErrNodeConfigInvalid)
 			}
-			if err := s.validateTaskTarget(ctx, projectID, b.Tree.Target, strict); err != nil {
+			// A condition reads, it does not write: a grant never lets a leaf
+			// look at another project's task.
+			if _, err := s.validateTaskTarget(ctx, projectID, b.Tree.Target, strict, false); err != nil {
 				return err
 			}
 		}
@@ -1366,36 +1405,53 @@ func (s *Service) validateJevConditionConfig(raw json.RawMessage, strict bool) e
 	return cfg.Validate(strict)
 }
 
-// validateTaskTarget validates a condition leaf's or action's TaskTarget:
-// the kind is recognized, and — only for TaskTargetOther, the one kind that
-// carries its own task reference — that task exists and belongs to
-// projectID. Every other kind (parent/children/each link type) is resolved
-// relative to whatever task the walk is bound to at runtime, so there's
-// nothing further to check here.
-func (s *Service) validateTaskTarget(ctx context.Context, projectID uuid.UUID, target *automationdom.TaskTarget, strict bool) error {
+// validateTaskTarget validates a condition leaf's or action's TaskTarget and
+// answers where the target lives: the returned project is the one every field
+// the node writes has to belong to. The kind is recognized, and — only for
+// TaskTargetOther, the one kind that carries its own task reference — that task
+// exists. Every other kind (parent/children/each link type) is resolved relative
+// to whatever task the walk is bound to at runtime, so it stays inside
+// projectID and there's nothing further to check here.
+//
+// A target task from another project is refused unless allowForeign — the set of
+// nodes allowed to reach outside (see automationdom.CrossProjectReachableActions) —
+// and then only with the super admin's grant. That asymmetry is deliberate: a grant
+// says tasks may be written there, not that anything there may be read, so a
+// condition leaf still sees only its own project's tasks.
+func (s *Service) validateTaskTarget(ctx context.Context, projectID uuid.UUID, target *automationdom.TaskTarget, strict, allowForeign bool) (uuid.UUID, error) {
 	if target == nil || target.Kind == "" {
-		return nil
+		return projectID, nil
 	}
 	if !automationdom.ValidTaskTargetKinds[target.Kind] {
-		return fmt.Errorf("%w: unknown target kind %q", automationdom.ErrNodeConfigInvalid, target.Kind)
+		return projectID, fmt.Errorf("%w: unknown target kind %q", automationdom.ErrNodeConfigInvalid, target.Kind)
 	}
 	if target.Kind != automationdom.TaskTargetOther {
-		return nil
+		return projectID, nil
 	}
 	if target.OtherTaskID == nil {
 		if strict {
-			return fmt.Errorf("%w: target kind \"other\" requires other_task_id", automationdom.ErrNodeConfigInvalid)
+			return projectID, fmt.Errorf("%w: target kind \"other\" requires other_task_id", automationdom.ErrNodeConfigInvalid)
 		}
-		return nil
+		return projectID, nil
 	}
 	otherTask, err := s.taskRepo.FindTaskByID(ctx, *target.OtherTaskID)
 	if err != nil {
-		return err
+		return projectID, err
 	}
-	if otherTask.ProjectID != projectID {
-		return automationdom.ErrNodeCrossProject
+	if otherTask.ProjectID == projectID {
+		return projectID, nil
 	}
-	return nil
+	if !allowForeign {
+		return projectID, automationdom.ErrNodeCrossProject
+	}
+	ok, err := s.mayWriteAcross(ctx, projectID, otherTask.ProjectID)
+	if err != nil {
+		return projectID, err
+	}
+	if !ok {
+		return projectID, automationdom.ErrNodeCrossProject
+	}
+	return otherTask.ProjectID, nil
 }
 
 func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID, t automationdom.ActionType, raw json.RawMessage, strict bool) error {
@@ -1414,18 +1470,27 @@ func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID,
 			return fmt.Errorf("%w: %v", automationdom.ErrNodeConfigInvalid, err)
 		}
 	}
+	// dest is the project the node writes into: the resolved target task's own,
+	// which for a granted cross-project target is not the automation's. Every
+	// project-scoped field the node names (a status, an assignee, a parent) has to
+	// come from there rather than from home.
+	dest := projectID
 	if t == automationdom.ActionCallAPI || t == automationdom.ActionWait || t == automationdom.ActionUpdateSprint || t == automationdom.ActionCompleteSprint || t == automationdom.ActionWaitMailReply || t == automationdom.ActionSendMail {
 		if cfg.Target != nil {
 			return fmt.Errorf("%w: %s does not support a target — it resolves its own sprint/nothing from context instead", automationdom.ErrNodeConfigInvalid, t)
 		}
-	} else if err := s.validateTaskTarget(ctx, projectID, cfg.Target, strict); err != nil {
-		return err
+	} else {
+		var err error
+		dest, err = s.validateTaskTarget(ctx, projectID, cfg.Target, strict, automationdom.CrossProjectReachableActions[t])
+		if err != nil {
+			return err
+		}
 	}
 	switch t {
 	case automationdom.ActionUpdateTask:
-		return s.validateTaskFieldUpdate(ctx, projectID, cfg.Update, strict)
+		return s.validateTaskFieldUpdate(ctx, dest, cfg.Update, strict)
 	case automationdom.ActionCreateTask:
-		return s.validateTaskCreate(ctx, projectID, cfg.Create, strict)
+		return s.validateTaskCreate(ctx, projectID, dest, cfg.Create, strict)
 	case automationdom.ActionAddComment:
 		if strict && (cfg.Comment == nil || strings.TrimSpace(cfg.Comment.Text) == "") {
 			return fmt.Errorf("%w: add_comment requires text", automationdom.ErrNodeConfigInvalid)
@@ -1849,9 +1914,13 @@ func (s *Service) validateTaskFieldUpdate(ctx context.Context, projectID uuid.UU
 
 // validateTaskCreate validates ActionCreateTask's config: in strict mode a
 // non-blank title template is required; a referenced status or assignee must
-// belong to projectID. Task type existence is left to the task service when
-// the action runs (same precedent as update_task's task_type_id).
-func (s *Service) validateTaskCreate(ctx context.Context, projectID uuid.UUID, c *automationdom.TaskCreate, strict bool) error {
+// belong to the destination project. Task type existence is left to the task
+// service when the action runs (same precedent as update_task's task_type_id).
+//
+// targetProject is where the node's resolved target task lives (projectID for
+// every target kind but a granted foreign "other"), c.ProjectID overrides it, and
+// the pair decides what the node is allowed to do — see the body.
+func (s *Service) validateTaskCreate(ctx context.Context, projectID, targetProject uuid.UUID, c *automationdom.TaskCreate, strict bool) error {
 	if c == nil {
 		if strict {
 			return fmt.Errorf("%w: create_task requires a title", automationdom.ErrNodeConfigInvalid)
@@ -1861,23 +1930,50 @@ func (s *Service) validateTaskCreate(ctx context.Context, projectID uuid.UUID, c
 	if strict && strings.TrimSpace(c.Title) == "" {
 		return fmt.Errorf("%w: create_task requires a title", automationdom.ErrNodeConfigInvalid)
 	}
+	dest := targetProject
+	if c.ProjectID != nil {
+		dest = *c.ProjectID
+	}
+	// The allow-list decides a cross-project destination, and it is asked once: a
+	// target task in another project has already been granted by
+	// validateTaskTarget, so dest == targetProject needs no second read, and dest
+	// == projectID is an ordinary write at home.
+	if dest != projectID && dest != targetProject {
+		ok, err := s.mayWriteAcross(ctx, projectID, dest)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return automationdom.ErrNodeCrossProject
+		}
+	}
+	if strict && dest != targetProject && targetProject != projectID {
+		return fmt.Errorf("%w: create_task's project_id must be the project its target task lives in", automationdom.ErrNodeConfigInvalid)
+	}
 	if c.StatusID != nil {
-		if err := s.assertStatusInProject(ctx, projectID, *c.StatusID); err != nil {
+		if err := s.assertStatusInProject(ctx, dest, *c.StatusID); err != nil {
 			return err
 		}
 	}
 	for _, memberID := range c.AssigneeIDs {
-		if err := s.assertMemberInProject(ctx, projectID, memberID); err != nil {
+		if err := s.assertMemberInProject(ctx, dest, memberID); err != nil {
 			return err
 		}
 	}
 	if c.ReporterID != nil {
-		if err := s.assertMemberInProject(ctx, projectID, *c.ReporterID); err != nil {
+		if err := s.assertMemberInProject(ctx, dest, *c.ReporterID); err != nil {
 			return err
 		}
 	}
-	if c.Link != "" && !automationdom.ValidLinkActionTypes[c.Link] {
-		return fmt.Errorf("%w: unknown link type %q", automationdom.ErrNodeConfigInvalid, c.Link)
+	if c.Link != "" {
+		if !automationdom.ValidLinkActionTypes[c.Link] {
+			return fmt.Errorf("%w: unknown link type %q", automationdom.ErrNodeConfigInvalid, c.Link)
+		}
+		// The link joins the new task to its parent, and a task whose parent is in
+		// another project has no parent at all — so there is nothing to link.
+		if strict && dest != targetProject {
+			return fmt.Errorf("%w: create_task's link needs its parent in the same project", automationdom.ErrNodeConfigInvalid)
+		}
 	}
 	return validateDynamic(c.Dynamic)
 }
@@ -1986,7 +2082,10 @@ func (s *Service) validateLinkAction(ctx context.Context, projectID uuid.UUID, l
 	if l.To.Kind.MultiValued() {
 		return fmt.Errorf("%w: link_task must link to a single task", automationdom.ErrNodeConfigInvalid)
 	}
-	return s.validateTaskTarget(ctx, projectID, &l.To, strict)
+	// A link joins two tasks of one project, so its far end may never be
+	// retargeted outside.
+	_, err := s.validateTaskTarget(ctx, projectID, &l.To, strict, false)
+	return err
 }
 
 var validCallAPIMethods = map[string]bool{

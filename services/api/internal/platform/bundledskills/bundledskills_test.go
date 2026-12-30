@@ -542,9 +542,11 @@ func TestMailTriageSkill(t *testing.T) {
 // safe to hand to an agent — the workspace path it must edit, the workspace git
 // as the site's version store (a repository is a mirror, never a prerequisite),
 // pictures referenced solely by the url the generator returned, the marker
-// contract the studio's inline editor reads, and the refusal codes reported to
-// the user instead of worked around. Its tool names are checked against the MCP
-// server like every other skill's.
+// contract the studio's inline editor reads, the refusal codes reported to
+// the user instead of worked around, and the rule that a site files its leads in
+// another project only where a super admin allowed it — reach without a licence to
+// read the receiver. Its tool names are checked against the MCP server like every
+// other skill's.
 func TestSitesSkill(t *testing.T) {
 	const name = "interstorm-sites"
 	registered := mcpToolNames(t)
@@ -569,6 +571,9 @@ func TestSitesSkill(t *testing.T) {
 			"only the url it returned",
 			"IMAGE_PROVIDER_NOT_CONFIGURED",
 			"CONTENT_ENTRY_INVALID",
+			"CROSS_PROJECT_ACCESS_DENIED",
+			"cross-project allow-list",
+			"reach, never a licence",
 			"the workspace is the site's version store",
 			"data-paca-field",
 			"src/paca-kit/README.md",

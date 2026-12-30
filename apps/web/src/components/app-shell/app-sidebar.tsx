@@ -125,6 +125,7 @@ import { resolvePluginIcon } from "@/lib/plugins/icon-resolver";
 import { usePluginRegistry } from "@/lib/plugins/registry";
 import {
 	isSectionEnabled,
+	isSitesModuleEnabled,
 	type ProjectSectionKey,
 	projectQueryOptions,
 	projectsInfiniteQueryOptions,
@@ -1435,8 +1436,11 @@ const PERMISSION_GATED_SEGMENTS: Partial<Record<string, readonly string[]>> = {
 // flag. Soft means hide-only — an absent or true flag shows the entry, a
 // false flag hides it, but routes, data and live integrations keep working
 // and a direct URL still opens the page.
+//
+// "sites" is not one of them: its section is switched on by a super admin's
+// projects.sites_enabled flag (migration 000155), which the API enforces, so
+// the entry is hidden by the hard check in ProjectNav's filter instead.
 const SECTION_TOGGLED_SEGMENTS: Partial<Record<string, ProjectSectionKey>> = {
-	sites: "sites",
 	environments: "environments",
 	mail: "mail",
 };
@@ -1559,6 +1563,14 @@ function ProjectNavItems({ projectId }: { projectId: string }) {
 								item.segment === "meetings" &&
 								(!canReadProject || !meetingsEnabled)
 							)
+								return false;
+							// The Sites module is a super admin's switch, not a
+							// setting of this project: while sites_enabled is
+							// false, every route the page calls answers 403
+							// SITE_MODULE_DISABLED, so the entry is not offered.
+							// Published sites keep serving their pages and
+							// intake — only the editor is behind the flag.
+							if (item.segment === "sites" && !isSitesModuleEnabled(project))
 								return false;
 							// Soft section toggle: a false flag hides the entry only.
 							const sectionKey = SECTION_TOGGLED_SEGMENTS[item.segment];

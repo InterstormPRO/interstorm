@@ -453,8 +453,14 @@ func New(cfg *config.Config) (*App, error) {
 	environmentConsumer := worker.NewEnvironmentCommandConsumer(redisClient, environmentService, log)
 	docService := docsvc.New(docRepo, projectRepo).WithRealtime(publisher)
 	docActivityService := docsvc.NewActivityService(activityLog, docRepo).WithAgentTrigger(triggerGate, projectRepo).WithNotificationService(notificationService)
-	automationService := automationsvc.New(automationRepo, taskRepo, projectRepo, publisher)
-	automationConsumer := worker.NewAutomationConsumer(redisClient, automationRepo, taskRepo, taskService, activityService, publisher, log).WithNotifier(notificationService).WithUserSetRecorder(taskRepo)
+	// A block may write tasks in another project only through the super admin's
+	// allow-list (migration 000155), and the block has no second barrier: the walk
+	// runs with the system's authority rather than a member's IAM rights. Both
+	// enforcement points get the same cached service — save time refuses a config
+	// the list does not name, run time asks again in case the grant was revoked
+	// after the graph went live.
+	automationService := automationsvc.New(automationRepo, taskRepo, projectRepo, publisher).WithCrossProjectGate(projectService)
+	automationConsumer := worker.NewAutomationConsumer(redisClient, automationRepo, taskRepo, taskService, activityService, publisher, log).WithNotifier(notificationService).WithUserSetRecorder(taskRepo).WithCrossProjectGate(projectService)
 	taskAutofillConsumer := worker.NewTaskAutofillConsumer(redisClient, taskService, taskRepo, projectService, activityService, encryptor, log)
 	taskAutoAssignConsumer := worker.NewTaskAutoAssignConsumer(redisClient, taskService, projectRepo, projectService, activityService, encryptor, log)
 	dueDateScheduler := worker.NewDueDateScheduler(redisClient, automationConsumer, log)
@@ -1090,6 +1096,11 @@ func New(cfg *config.Config) (*App, error) {
 		// through the task service, and resolves routing assignees and
 		// notification recipients through the project member repository.
 		WithLeads(automationService, taskService, projectRepo).
+		// Routing a form's leads into another project is a cross-project write, so
+		// it asks the super admin's allow-list (migration 000155) as well as the
+		// caller's membership: the cached service answers from the project's kind and
+		// the grant table, and refuses when either is missing.
+		WithCrossProjectGate(projectService).
 		// Interstorm hosting (slice F, variant A): 'interstorm'-hosted sites publish
 		// into the shared hosting volume and the gateway Caddy picks them
 		// up through its admin API. Empty BaseDomain keeps the feature off.
@@ -1150,16 +1161,24 @@ func New(cfg *config.Config) (*App, error) {
 		TaskNumbers:         taskRepo,
 		Conversations:       agentRepo,
 		SessionEnvironments: httpmw.AgentRepoLookups{Repo: agentRepo},
-		Health:              handler.NewHealthHandler(),
-		Version:             handler.NewVersionHandler(cfg.Release, cacheStore, log),
-		Auth:                authHandler,
-		SSO:                 handler.NewSSOHandler(ssoService, authHandler, cfg.Server.PublicURL),
-		MFA:                 handler.NewMFAHandler(mfaService, userRepo).WithLoginThrottle(loginThrottle),
-		User:                handler.NewUserHandler(userService, authService).WithAvatarService(attachmentService),
-		Role:                handler.NewRoleHandler(roleService),
-		RoleAttachments:     httpmw.NewRoleServiceAttachments(roleService),
-		ProjectActivity:     handler.NewProjectActivityHandler(activityLog, attachmentService),
-		ProjectExport:       handler.NewProjectExportHandler(projectExportService),
+		// The sites module gate (migration 000155): read off the cached project
+		// entity, so a super admin flipping sites_enabled takes effect as soon as
+		// the access endpoint drops that cache entry (see WithProjectAccessService).
+		SiteModules: projectService,
+		// The cross-project allow-list gate (migration 000155): the same cached
+		// project entity answers the acting project's kind, and the grant itself is
+		// read straight from the table, so revoking one bites on the next request.
+		CrossAccess:     projectService,
+		Health:          handler.NewHealthHandler(),
+		Version:         handler.NewVersionHandler(cfg.Release, cacheStore, log),
+		Auth:            authHandler,
+		SSO:             handler.NewSSOHandler(ssoService, authHandler, cfg.Server.PublicURL),
+		MFA:             handler.NewMFAHandler(mfaService, userRepo).WithLoginThrottle(loginThrottle),
+		User:            handler.NewUserHandler(userService, authService).WithAvatarService(attachmentService),
+		Role:            handler.NewRoleHandler(roleService),
+		RoleAttachments: httpmw.NewRoleServiceAttachments(roleService),
+		ProjectActivity: handler.NewProjectActivityHandler(activityLog, attachmentService),
+		ProjectExport:   handler.NewProjectExportHandler(projectExportService),
 		Project: handler.NewProjectHandler(
 			projectService,
 			authorizer,
@@ -1183,6 +1202,11 @@ func New(cfg *config.Config) (*App, error) {
 			// project cache entry the sidebar's nav reads, without projectdom.Service
 			// widening (see WithProjectSectionsService's doc comment).
 			handler.WithProjectSectionsService(projectService),
+			// Super admin's access surface (migration 000155): the project kind, the
+			// sites module flag and the cross-project allow-list. Again the cached
+			// wrapper, because the sites gate answers from the cached project entity
+			// — UpdateAccess drops that entry (see WithProjectAccessService).
+			handler.WithProjectAccessService(projectService),
 		),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskListScoper(authorizer),

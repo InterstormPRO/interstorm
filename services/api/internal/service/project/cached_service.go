@@ -31,6 +31,7 @@ type CachedService struct {
 	svc        projectdom.Service
 	jevConfig  projectJevConfigWriter
 	sections   projectSectionsWriter
+	access     projectAccessWriter
 	st         *cache.Store
 	projectTTL time.Duration
 	log        *slog.Logger
@@ -55,6 +56,21 @@ type projectSectionsWriter interface {
 	UpdateSections(ctx context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error)
 }
 
+// projectAccessWriter is the same assertion trick for the super admin's access
+// surface (migration 000155): the project's kind, the sites module flag and the
+// cross-project allow-list. They stay off projectdom.Service so its mocks and
+// the cached wrapper's contract don't widen; the handler and the site/task gates
+// name the methods they need.
+type projectAccessWriter interface {
+	UpdateAccess(ctx context.Context, projectID uuid.UUID, in projectdom.UpdateAccessInput) (*projectdom.Project, error)
+	ListCrossAccess(ctx context.Context, projectID uuid.UUID) ([]*projectdom.CrossAccess, error)
+	GrantCrossAccess(ctx context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error)
+	RevokeCrossAccess(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error
+	CanCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error)
+	EnsureCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error
+	CrossAccessTargets(ctx context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error)
+}
+
 // ErrJevConfigUnsupported is returned by UpdateJevConfig when the service
 // this decorator wraps doesn't implement projectJevConfigWriter. Only the
 // concrete production service does; test doubles that don't care about Jev
@@ -65,6 +81,11 @@ var ErrJevConfigUnsupported = errors.New("project svc: jev config updates are no
 // service doesn't implement projectSectionsWriter — same convention as
 // ErrJevConfigUnsupported.
 var ErrSectionsUnsupported = errors.New("project svc: section toggles are not supported by the underlying service")
+
+// ErrAccessUnsupported is returned by the super-admin access methods when the
+// wrapped service doesn't implement projectAccessWriter — same convention as
+// ErrSectionsUnsupported.
+var ErrAccessUnsupported = errors.New("project svc: project access updates are not supported by the underlying service")
 
 // NewCachedService wraps svc with a caching layer backed by st.
 //
@@ -79,10 +100,12 @@ func NewCachedService(svc projectdom.Service, st *cache.Store, projectTTL time.D
 	// reports ErrJevConfigUnsupported.
 	config, _ := svc.(projectJevConfigWriter)
 	sec, _ := svc.(projectSectionsWriter)
+	acc, _ := svc.(projectAccessWriter)
 	return &CachedService{
 		svc:        svc,
 		jevConfig:  config,
 		sections:   sec,
+		access:     acc,
 		st:         st,
 		projectTTL: projectTTL,
 		log:        log,
@@ -233,6 +256,111 @@ func (c *CachedService) UpdateSections(ctx context.Context, projectID uuid.UUID,
 		c.log.WarnContext(ctx, "cache: UpdateSections delete", "err", err)
 	}
 	return p, nil
+}
+
+// --- Super-admin access (migration 000155) ----------------------------------
+
+// UpdateAccess delegates to the underlying service and invalidates the project
+// cache entry. The drop is the point: the sites gate answers from the cached
+// project (SitesEnabled below), so a module the admin just switched off has to
+// refuse the next request rather than the one after projectTTL.
+func (c *CachedService) UpdateAccess(ctx context.Context, projectID uuid.UUID, in projectdom.UpdateAccessInput) (*projectdom.Project, error) {
+	if c.access == nil {
+		return nil, ErrAccessUnsupported
+	}
+	p, err := c.access.UpdateAccess(ctx, projectID, in)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.st.Delete(ctx, projectKey(projectID)); err != nil {
+		c.log.WarnContext(ctx, "cache: UpdateAccess delete", "err", err)
+	}
+	return p, nil
+}
+
+// SitesEnabled answers the sites module gate from the cached project, so the
+// gate costs no extra query on a site request. A project that cannot be read is
+// closed: the gate never fails open on a deleted or missing row.
+func (c *CachedService) SitesEnabled(ctx context.Context, projectID uuid.UUID) (bool, error) {
+	p, err := c.GetByID(ctx, projectID)
+	if err != nil {
+		if errors.Is(err, projectdom.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return p.SitesEnabled, nil
+}
+
+// ListCrossAccess delegates to the underlying service. The allow-list is its own
+// table, not part of the cached project, so reads pass straight through.
+func (c *CachedService) ListCrossAccess(ctx context.Context, projectID uuid.UUID) ([]*projectdom.CrossAccess, error) {
+	if c.access == nil {
+		return nil, ErrAccessUnsupported
+	}
+	return c.access.ListCrossAccess(ctx, projectID)
+}
+
+// GrantCrossAccess delegates to the underlying service.
+func (c *CachedService) GrantCrossAccess(ctx context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error) {
+	if c.access == nil {
+		return nil, ErrAccessUnsupported
+	}
+	return c.access.GrantCrossAccess(ctx, grant)
+}
+
+// RevokeCrossAccess delegates to the underlying service. No cache drop is
+// needed: the allow-list is its own table and CanCrossProject reads it per
+// call, so a revoked grant stops working with the next decision.
+func (c *CachedService) RevokeCrossAccess(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error {
+	if c.access == nil {
+		return ErrAccessUnsupported
+	}
+	return c.access.RevokeCrossAccess(ctx, projectID, targetProjectID, op)
+}
+
+// CanCrossProject delegates to the underlying service, which answers from the
+// project row and the grant rather than from the cache — the second half of the
+// decision is the acting account's IAM rights in the target project, which the
+// caller checks separately.
+func (c *CachedService) CanCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error) {
+	if c.access == nil {
+		return false, ErrAccessUnsupported
+	}
+	return c.access.CanCrossProject(ctx, projectID, targetProjectID, op)
+}
+
+// EnsureCrossProject is the gate's read: the acting project's kind comes from the
+// cached row, so a project the list does not bind costs no extra query, and only a
+// site project pays for the grant lookup. A project that cannot be read is refused
+// rather than waved through — the gate never fails open on a missing row.
+func (c *CachedService) EnsureCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error {
+	if projectID == targetProjectID {
+		return nil
+	}
+	if c.access == nil {
+		return ErrAccessUnsupported
+	}
+	p, err := c.GetByID(ctx, projectID)
+	if err != nil {
+		if errors.Is(err, projectdom.ErrNotFound) {
+			return projectdom.ErrCrossProjectNotAllowed
+		}
+		return err
+	}
+	if !p.IsSiteType() {
+		return nil
+	}
+	return c.access.EnsureCrossProject(ctx, projectID, targetProjectID, op)
+}
+
+// CrossAccessTargets delegates: the grants live in their own table, and an
+// unchecked one is worth one read on a panel that opens once.
+func (c *CachedService) CrossAccessTargets(ctx context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error) {
+	if c.access == nil {
+		return nil, ErrAccessUnsupported
+	}
+	return c.access.CrossAccessTargets(ctx, projectID)
 }
 
 // --- Members -----------------------------------------------------------------

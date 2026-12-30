@@ -16,6 +16,10 @@ type CreateProjectRequest struct {
 	Description  string         `json:"description"`
 	TaskIDPrefix string         `json:"task_id_prefix"`
 	Settings     map[string]any `json:"settings"`
+	// Type asks for a project kind other than "standard". Only a super admin's
+	// request is honored (the handler refuses the field otherwise, see
+	// iam.ActionProjectsAccessWrite); an empty value creates a standard project.
+	Type string `json:"type,omitempty"`
 }
 
 // UpdateProjectRequest is the body for PATCH /projects/:projectId.
@@ -28,10 +32,64 @@ type UpdateProjectRequest struct {
 
 // UpdateProjectSectionsRequest is the body for PATCH /projects/:projectId/sections
 // — the soft section toggles (growth-plan slice E). Each key is one of
-// projectsvc.ProjectSectionKeys ("sites", "environments", "mail"); an omitted
-// key keeps its current value and an absent section means enabled.
+// projectsvc.ProjectSectionKeys ("environments", "mail"); an omitted
+// key keeps its current value and an absent section means enabled. The sites
+// module is not one of them: it is gated by the super admin's sites_enabled
+// flag (migration 000155), so a stored "sites" key is ignored.
 type UpdateProjectSectionsRequest struct {
 	Sections map[string]bool `json:"sections"`
+}
+
+// UpdateProjectAccessRequest is the body for PATCH /projects/:projectId/access
+// — the super admin's write over a project's kind and the sites module. A nil
+// half leaves that column untouched, so the panel's single block can change
+// either without the other.
+type UpdateProjectAccessRequest struct {
+	Type         *string `json:"type"`
+	SitesEnabled *bool   `json:"sites_enabled"`
+}
+
+// GrantProjectCrossAccessRequest is the body for POST
+// /projects/:projectId/cross-access — one entry of the allow-list a super admin
+// builds for a site project (migration 000155). Op is optional and defaults to
+// "tasks", the only operation the first cut names.
+type GrantProjectCrossAccessRequest struct {
+	TargetProjectID uuid.UUID `json:"target_project_id" binding:"required"`
+	Op              string    `json:"op,omitempty"`
+}
+
+// ProjectCrossAccessResponse is one grant of the allow-list. TargetProjectName
+// is resolved by the handler so the panel renders the list without a request per
+// row; it stays empty when the target project is gone or unreadable.
+type ProjectCrossAccessResponse struct {
+	TargetProjectID   uuid.UUID `json:"target_project_id"`
+	TargetProjectName string    `json:"target_project_name,omitempty"`
+	Op                string    `json:"op"`
+	CreatedAt         time.Time `json:"created_at"`
+}
+
+// ProjectCrossAccessListResponse wraps the allow-list of one project.
+type ProjectCrossAccessListResponse struct {
+	Items []ProjectCrossAccessResponse `json:"items"`
+}
+
+// CrossAccessTargetResponse is one destination a picker may offer: the project the
+// acting project is allowed to write tasks in, named. Op is kept so a surface can
+// label the entry once a second operation exists.
+type CrossAccessTargetResponse struct {
+	ProjectID uuid.UUID `json:"project_id"`
+	Name      string    `json:"name"`
+	Op        string    `json:"op"`
+}
+
+// CrossAccessTargetsResponse is GET /projects/:projectId/cross-access/targets.
+// Constrained says the allow-list binds this project — a site project — and so is
+// what a writing surface reads to decide between a short list and the ordinary
+// project picker. Targets is empty for an unconstrained project: the caller's own
+// reach is its IAM there, and nothing narrowed it.
+type CrossAccessTargetsResponse struct {
+	Constrained bool                        `json:"constrained"`
+	Targets     []CrossAccessTargetResponse `json:"targets"`
 }
 
 // ProjectResponse is the public representation of a project.
@@ -41,6 +99,12 @@ type ProjectResponse struct {
 	Description  string         `json:"description"`
 	TaskIDPrefix string         `json:"task_id_prefix"`
 	Settings     map[string]any `json:"settings"`
+	// Type/SitesEnabled are the super admin's access fields (migration 000155).
+	// They are readable by anyone who can see the project: the web needs them to
+	// draw the sites section and the type badge, and neither is a secret —
+	// writing them is what is gated.
+	Type         string `json:"type"`
+	SitesEnabled bool   `json:"sites_enabled"`
 	// JevConfigured/JevBaseURL/JevModel describe this project's Jev setup
 	// without ever exposing the API key itself (same has_*-boolean
 	// convention as AgentResponse's has_cli_api_key etc.) — see
@@ -71,12 +135,18 @@ func ProjectFromEntity(p *projectdom.Project) ProjectResponse {
 	if settings == nil {
 		settings = map[string]any{}
 	}
+	projectType := p.Type
+	if projectType == "" {
+		projectType = projectdom.ProjectTypeStandard
+	}
 	return ProjectResponse{
 		ID:            p.ID,
 		Name:          p.Name,
 		Description:   p.Description,
 		TaskIDPrefix:  p.TaskIDPrefix,
 		Settings:      settings,
+		Type:          projectType,
+		SitesEnabled:  p.SitesEnabled,
 		JevConfigured: p.JevConfigured(),
 		JevBaseURL:    p.JevBaseURL,
 		JevModel:      p.JevModel,

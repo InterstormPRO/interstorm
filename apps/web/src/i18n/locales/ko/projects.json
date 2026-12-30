@@ -6,6 +6,7 @@
 			"subtitle": "프로젝트 설정, 역할, 권한을 구성하세요",
 			"nav": {
 				"general": "일반",
+				"access": "접근",
 				"sections": "섹션",
 				"roles": "역할",
 				"taskStatuses": "작업 상태",
@@ -1542,7 +1543,12 @@
 					"node": "webhook 노드",
 					"createNode": "webhook 노드 생성(권장)",
 					"nodeHint": "기존 api_trigger 노드는 자기 그래프에 게시합니다. 새로 만들면 이 양식 전용 진입점과 토큰이 생깁니다.",
-					"noAutomation": "이 프로젝트에는 아직 자동화가 없습니다. 양식을 보내려면 먼저 만드세요."
+					"noAutomation": "이 프로젝트에는 아직 자동화가 없습니다. 양식을 보내려면 먼저 만드세요.",
+					"projectHint": "사이트 접근 목록에 있는 프로젝트만 선택할 수 있습니다. 슈퍼 관리자가 접근 설정에서 허용합니다.",
+					"projectNone": "접근 목록에 받는 프로젝트가 없으므로 리드는 사이트 자체 프로젝트에만 생성될 수 있습니다.",
+					"projectRevoked": "이 받는 프로젝트에 대한 허용이 해제되었습니다. 슈퍼 관리자가 복원할 때까지 새 제출이 거부됩니다.",
+					"runsTarget": "이 폼의 리드는 {{project}}에 생성됩니다.",
+					"openTask": "작업"
 				},
 				"code": {
 					"title": "양식 코드",
@@ -1599,7 +1605,6 @@
 					"empty": "파일이 비어 있습니다.",
 					"readFailed": "파일을 읽지 못했습니다."
 				}
-
 			},
 			"hosting": {
 				"title": "공개 주소",
@@ -2179,7 +2184,15 @@
 					"empty": "소스는 비워 둘 수 없습니다.",
 					"tooLarge": "소스가 256KB를 넘습니다.",
 					"badJson": "항목은 JSON 객체여야 합니다."
-				}
+				},
+				"delete": "페이지 삭제",
+				"deleting": "삭제 중…",
+				"deleteConfirmTitle": "{{route}}를 삭제할까요?",
+				"deleteConfirmDescription": "파일이 삭제되고 사이트 저장소에 커밋됩니다. 게시는 이루어지지 않습니다. 다시 게시할 때까지 게시된 사이트는 계속 {{route}}에 응답합니다. 메뉴, 푸터 링크, 페이지의 이미지 폴더는 그대로 남습니다.",
+				"deleteHint": "페이지의 파일: {{file}}",
+				"deleteProtected": "홈 페이지는 삭제할 수 없습니다. 사이트는 항상 /에 응답해야 합니다.",
+				"deleteCancel": "취소",
+				"deleteConfirm": "삭제"
 			},
 			"preview": {
 				"label": "미리보기",
@@ -2512,6 +2525,38 @@
 		}
 	},
 	"settings": {
+		"access": {
+			"kindTitle": "프로젝트 유형 및 모듈",
+			"kindDescription": "이 프로젝트가 경계 밖에서 할 수 있는 일. 이 블록은 슈퍼 관리자만 봅니다.",
+			"kindLabel": "프로젝트 유형",
+			"types": {
+				"standard": "일반",
+				"site": "사이트"
+			},
+			"kindHints": {
+				"standard": "태스크, 문서, 메일 — 사이트 빌더 없음.",
+				"site": "외부향 프로젝트: 자체 페이지와 리드 폼."
+			},
+			"moduleLabel": "사이트 모듈",
+			"moduleHint": "꺼 두는 동안 사이트 페이지는 403을 반환하고 메뉴에서 사라집니다. 게시된 페이지와 폼 접수는 계속 동작합니다.",
+			"crossTitle": "다른 프로젝트 접근",
+			"crossDescription": "이 프로젝트가 태스크를 만들고 수정할 수 있는 대상 목록입니다. 쓰기는 대상 프로젝트에서 구성원 자신의 권한이 그대로 필요하며, 목록은 문만 열 뿐 위임하지 않습니다.",
+			"crossNeedsSite": "프로젝트가 사이트로 표시된 동안에만 적용되며, 목록은 그대로 저장됩니다.",
+			"crossEmpty": "허용된 프로젝트가 없습니다.",
+			"addTarget": "프로젝트 추가",
+			"noCandidates": "다른 프로젝트가 없습니다",
+			"removeTarget": "접근 제거",
+			"targetGone": "삭제된 프로젝트",
+			"ops": {
+				"tasks": "태스크"
+			},
+			"noPermission": "슈퍼 관리자만 변경할 수 있습니다.",
+			"errors": {
+				"updateFailed": "접근을 변경하지 못했습니다.",
+				"grantFailed": "프로젝트를 추가하지 못했습니다.",
+				"revokeFailed": "프로젝트를 제거하지 못했습니다."
+			}
+		},
 		"sections": {
 			"title": "섹션",
 			"description": "이 프로젝트의 탐색 창에 표시할 섹션을 선택하세요. 숨겨도 섹션은 계속 동작하며, 페이지는 직접 링크로 접근할 수 있고 배포와 리드 양식에 영향이 없습니다.",
@@ -2520,12 +2565,10 @@
 				"updateFailed": "섹션을 업데이트하지 못했습니다. 다시 시도해 주세요."
 			},
 			"items": {
-				"sites": "사이트",
 				"environments": "환경",
 				"mail": "메일"
 			},
 			"descriptions": {
-				"sites": "이 프로젝트에서 만드는 웹사이트.",
 				"environments": "프로젝트 사이트의 배포 환경.",
 				"mail": "프로젝트 서비스 데스크의 메일함."
 			}
@@ -4637,7 +4680,13 @@
 				"mailHandleReplied": "답장",
 				"mailHandleRepliedHint": "팀 외부에서 메일이 도착한",
 				"mailHandleTimeout": "기한 초과",
-				"mailHandleTimeoutHint": "기한까지 답장이 없었던"
+				"mailHandleTimeoutHint": "기한까지 답장이 없었던",
+				"createProjectLabel": "받는 프로젝트",
+				"createProjectHome": "이 프로젝트 (기본값)",
+				"createProjectHint": "작업은 이 프로젝트에 생성됩니다.",
+				"createProjectNone": "이 사이트에 허용된 프로젝트가 없습니다. 슈퍼 관리자가 프로젝트의 접근 설정에서 허용하므로 작업은 이 프로젝트에 생성됩니다.",
+				"createProjectForeignHint": "작업은 받는 프로젝트에 생성됩니다. 상위 작업은 사라집니다(프로젝트를 넘어 하위 작업이 될 수 없음)이고, 이 보드의 상태·담당자·사용자 정의 필드는 옮겨지지 않습니다.",
+				"createProjectRevoked": "이 프로젝트는 사이트 접근 목록에서 제거되었습니다. 슈퍼 관리자가 다시 허용할 때까지 저장이 거부됩니다."
 			},
 			"target": {
 				"label": "적용 대상",
@@ -4656,7 +4705,11 @@
 				"matchMode": {
 					"any": "하나라도 일치",
 					"all": "모두 일치"
-				}
+				},
+				"ownProject": "이 프로젝트",
+				"foreignTaskPlaceholder": "받는 프로젝트의 작업 ID",
+				"foreignTaskHint": "접근 목록은 쓰기만 허용하고 읽기는 허용하지 않습니다. 작업 ID를 입력하세요 — 빌더는 다른 프로젝트의 작업을 나열할 수 없습니다.",
+				"projectLabel": "대상 프로젝트"
 			},
 			"description": {
 				"dueDateAt": "마감일에 실행",

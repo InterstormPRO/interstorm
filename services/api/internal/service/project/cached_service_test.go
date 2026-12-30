@@ -302,7 +302,7 @@ func TestCachedProject_UpdateSections_InvalidatesGetByID(t *testing.T) {
 	}
 
 	// UpdateSections should evict the project key.
-	if _, err := svc.UpdateSections(ctx, projectID, map[string]bool{"sites": false}); err != nil {
+	if _, err := svc.UpdateSections(ctx, projectID, map[string]bool{"mail": false}); err != nil {
 		t.Fatalf("UpdateSections: %v", err)
 	}
 	if stub.updateSectionsCalls != 1 {

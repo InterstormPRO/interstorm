@@ -51,6 +51,7 @@ type actingProbe struct {
 	IAMType         string
 	IAMID           string
 	Origin          string
+	ActingProject   string
 }
 
 func probeActingPrincipal(w http.ResponseWriter, r *http.Request) {
@@ -75,6 +76,9 @@ func probeActingPrincipal(w http.ResponseWriter, r *http.Request) {
 		out.IAMID = p.ID
 	}
 	out.Origin = string(events.RequestOrigin(r.Context()))
+	if id, ok := ConversationOriginFrom(r); ok {
+		out.ActingProject = id.String()
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)
 }
@@ -234,6 +238,11 @@ func TestRequireConversationActor_GlobalConversationActsAsUser(t *testing.T) {
 	if got.ActorID != userID.String() {
 		t.Errorf("actor id = %q, want user %s", got.ActorID, userID)
 	}
+	// A global chat belongs to no project, so its agent's writes are bounded by
+	// its own principal alone (see RequireCrossProjectTasks).
+	if got.ActingProject != "" {
+		t.Errorf("acting project = %q, want none", got.ActingProject)
+	}
 	if got.IAMType != "user" || got.IAMID != userID.String() {
 		t.Errorf("iam principal = %s/%s, want user/%s", got.IAMType, got.IAMID, userID)
 	}
@@ -290,6 +299,11 @@ func TestRequireConversationActor_ProjectConversationKeepsAgent(t *testing.T) {
 	}
 	if got.ActorID != agentID.String() || got.IAMType != "agent" || got.IAMID != agentID.String() {
 		t.Errorf("probe = %+v, want agent %s", got, agentID)
+	}
+	// The project is kept even though the principal is not replaced: it is what
+	// bounds this agent's writes anywhere else (see RequireCrossProjectTasks).
+	if got.ActingProject != projectID.String() {
+		t.Errorf("acting project = %q, want %s", got.ActingProject, projectID)
 	}
 }
 

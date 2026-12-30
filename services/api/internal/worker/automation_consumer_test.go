@@ -2217,20 +2217,23 @@ func TestRunAction_NoTarget_BehavesExactlyAsBeforeWithNilDetail(t *testing.T) {
 }
 
 func TestRunAction_FanOut_AppliesToEveryResolvedChild(t *testing.T) {
+	projectID := uuid.New()
 	baseID := uuid.New()
 	child1ID, child2ID := uuid.New(), uuid.New()
 	updater := &fakeTaskUpdater{}
 	c := &AutomationConsumer{
 		taskSvc: updater,
+		// Children resolved from one board are tasks of one project: a foreign
+		// one would stop at the allow-list instead (see the cross-project tests).
 		taskRepo: &fakeAutomationTaskReader{
-			children: map[uuid.UUID][]*taskdom.Task{baseID: {{ID: child1ID}, {ID: child2ID}}},
+			children: map[uuid.UUID][]*taskdom.Task{baseID: {{ID: child1ID, ProjectID: projectID}, {ID: child2ID, ProjectID: projectID}}},
 		},
 		log: discardLogger(),
 	}
 	cfg, _ := json.Marshal(automationdom.ActionConfig{Update: &automationdom.TaskFieldUpdate{Tags: []string{"x"}}, Target: &automationdom.TaskTarget{Kind: automationdom.TaskTargetChildren}})
 	node := &automationdom.Node{Type: string(automationdom.ActionUpdateTask), Config: cfg}
 
-	applied, detail, err := c.runAction(context.Background(), uuid.New(), node, &taskdom.Task{ID: baseID}, nil, nil, "test", uuid.New())
+	applied, detail, err := c.runAction(context.Background(), projectID, node, &taskdom.Task{ID: baseID, ProjectID: projectID}, nil, nil, "test", uuid.New())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

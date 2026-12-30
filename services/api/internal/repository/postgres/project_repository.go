@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,6 +25,8 @@ type projectRecord struct {
 	Description     string     `db:"description"`
 	TaskIDPrefix    string     `db:"task_id_prefix"`
 	Settings        []byte     `db:"settings"`
+	Type            string     `db:"type"`
+	SitesEnabled    bool       `db:"sites_enabled"`
 	AvatarKey       *string    `db:"avatar_key"`
 	AvatarThumbKey  *string    `db:"avatar_thumb_key"`
 	CreatedBy       *string    `db:"created_by"`
@@ -72,8 +75,8 @@ func NewProjectRepository(db *sqlx.DB) *ProjectRepository {
 	return &ProjectRepository{db: db}
 }
 
-const projectSelectCols = `id, name, description, task_id_prefix, settings, avatar_key, avatar_thumb_key, created_by, created_at, deleted_at, jev_api_key_secret, jev_base_url, jev_model`
-const projectSelectColsQualified = `projects.id, projects.name, projects.description, projects.task_id_prefix, projects.settings, projects.avatar_key, projects.avatar_thumb_key, projects.created_by, projects.created_at, projects.deleted_at, projects.jev_api_key_secret, projects.jev_base_url, projects.jev_model`
+const projectSelectCols = `id, name, description, task_id_prefix, settings, type, sites_enabled, avatar_key, avatar_thumb_key, created_by, created_at, deleted_at, jev_api_key_secret, jev_base_url, jev_model`
+const projectSelectColsQualified = `projects.id, projects.name, projects.description, projects.task_id_prefix, projects.settings, projects.type, projects.sites_enabled, projects.avatar_key, projects.avatar_thumb_key, projects.created_by, projects.created_at, projects.deleted_at, projects.jev_api_key_secret, projects.jev_base_url, projects.jev_model`
 
 // --- Projects ---------------------------------------------------------------
 
@@ -168,10 +171,10 @@ func (r *ProjectRepository) Create(ctx context.Context, p *projectdom.Project, s
 	}
 	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO projects (id, name, description, task_id_prefix, settings, created_by, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			INSERT INTO projects (id, name, description, task_id_prefix, settings, type, sites_enabled, created_by, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 			rec.ID, rec.Name, rec.Description, rec.TaskIDPrefix,
-			rec.Settings, rec.CreatedBy, rec.CreatedAt,
+			rec.Settings, rec.Type, rec.SitesEnabled, rec.CreatedBy, rec.CreatedAt,
 		); err != nil {
 			if constraint, ok := uniqueViolationConstraint(err); ok && constraint == "idx_projects_task_id_prefix" {
 				return projectdom.ErrPrefixTaken
@@ -271,6 +274,38 @@ func (r *ProjectRepository) UpdateJevConfig(ctx context.Context, projectID uuid.
 	)
 	if err != nil {
 		return fmt.Errorf("project repo: update jev config: %w", err)
+	}
+	n, _ := result.RowsAffected()
+	if n == 0 {
+		return projectdom.ErrNotFound
+	}
+	return nil
+}
+
+// UpdateAccess writes the super-admin half of the project row: the kind and the
+// sites module flag. A nil half leaves that column untouched, so one statement
+// never overwrites what the request did not name.
+func (r *ProjectRepository) UpdateAccess(ctx context.Context, projectID uuid.UUID, projectType *string, sitesEnabled *bool) error {
+	sets := make([]string, 0, 2)
+	args := make([]any, 0, 3)
+	i := 1
+	if projectType != nil {
+		sets = append(sets, "type=$"+strconv.Itoa(i))
+		args = append(args, *projectType)
+		i++
+	}
+	if sitesEnabled != nil {
+		sets = append(sets, "sites_enabled=$"+strconv.Itoa(i))
+		args = append(args, *sitesEnabled)
+		i++
+	}
+	if len(sets) == 0 {
+		return nil
+	}
+	args = append(args, projectID.String())
+	result, err := r.db.ExecContext(ctx, `UPDATE projects SET `+strings.Join(sets, ", ")+` WHERE id=$`+strconv.Itoa(i)+` AND deleted_at IS NULL`, args...)
+	if err != nil {
+		return fmt.Errorf("project repo: update access: %w", err)
 	}
 	n, _ := result.RowsAffected()
 	if n == 0 {
@@ -712,6 +747,8 @@ func toProjectEntity(rec *projectRecord) (*projectdom.Project, error) {
 		Description:     rec.Description,
 		TaskIDPrefix:    rec.TaskIDPrefix,
 		Settings:        settings,
+		Type:            projectTypeOrDefault(rec.Type),
+		SitesEnabled:    rec.SitesEnabled,
 		AvatarKey:       rec.AvatarKey,
 		AvatarThumbKey:  rec.AvatarThumbKey,
 		CreatedBy:       createdBy,
@@ -739,9 +776,23 @@ func fromProjectEntity(p *projectdom.Project) (*projectRecord, error) {
 		Description:  p.Description,
 		TaskIDPrefix: p.TaskIDPrefix,
 		Settings:     settings,
+		// Written explicitly: an enum column's DEFAULT never applies to a
+		// repository that names the column, and an empty kind would be the
+		// CHECK's refusal rather than a standard project.
+		Type:         projectTypeOrDefault(p.Type),
+		SitesEnabled: p.SitesEnabled,
 		CreatedBy:    createdBy,
 		CreatedAt:    p.CreatedAt,
 	}, nil
+}
+
+// projectTypeOrDefault is the kind a project without one carries: the
+// pre-migration shape and the Go zero value both read as a standard project.
+func projectTypeOrDefault(t string) string {
+	if t == "" {
+		return projectdom.ProjectTypeStandard
+	}
+	return t
 }
 
 func toMemberEntity(row *projectMemberReadRow) *projectdom.ProjectMember {

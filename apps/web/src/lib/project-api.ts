@@ -6,12 +6,27 @@ import type { RoleSummary } from "./role-api";
 
 // ── Shapes ────────────────────────────────────────────────────────────────────
 
+/** The project kind a super admin assigns (projects.type, migration 000155).
+ *  "site" is a label whose one effect is to switch the sites module on once: a
+ *  project keeps its tasks, docs and mail either way, and the kind reverses
+ *  without deleting anything. */
+export type ProjectType = "standard" | "site";
+
+/** The order the chooser offers them in — "standard" first, because it is what
+ *  every project is born with. */
+export const PROJECT_TYPES: readonly ProjectType[] = ["standard", "site"];
+
 export interface Project {
 	id: string;
 	name: string;
 	description: string;
 	task_id_prefix: string;
 	settings: Record<string, unknown>;
+	/** The super admin's project kind, "standard" | "site" (migration 000155).
+	 *  Optional because a payload cached before the column existed has none. */
+	type?: ProjectType;
+	/** The hard gate of the Sites section; see isSitesModuleEnabled. */
+	sites_enabled?: boolean;
 	// Describes this project's Jev (AI decision API) setup without ever
 	// exposing the API key itself — see ProjectJevConfig's doc comment.
 	jev_configured: boolean;
@@ -99,10 +114,15 @@ export async function getProject(projectId: string): Promise<Project> {
 	return data.data;
 }
 
+/** A `type` other than "standard" is the super admin's call: the server refuses
+ *  it with 403 FORBIDDEN rather than quietly creating the ordinary project the
+ *  caller didn't ask for, and answers PROJECT_TYPE_INVALID for an unknown kind.
+ *  So the create dialog only shows this chooser when it is available. */
 export async function createProject(payload: {
 	name: string;
 	description?: string;
 	task_id_prefix?: string;
+	type?: ProjectType;
 }): Promise<Project> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<Project>>(
 		"/projects",
@@ -134,8 +154,13 @@ export async function deleteProject(projectId: string): Promise<void> {
 /** Soft section toggles (project settings «Разделы»): which sidebar segments
  *  this project shows. A false value hides the nav entry only — API routes,
  *  data, live deploys and lead webhooks keep working. An absent key means
- *  enabled, so projects that never touched this keep every section. */
-export const PROJECT_SECTION_KEYS = ["sites", "environments", "mail"] as const;
+ *  enabled, so projects that never touched this keep every section.
+ *
+ *  "sites" is deliberately not one of them (migration 000155): the Sites
+ *  section is switched on by a super admin through projects.sites_enabled,
+ *  which refuses the API rather than only hiding the tab, so a second, weaker
+ *  switch would be a contradiction. See isSitesModuleEnabled. */
+export const PROJECT_SECTION_KEYS = ["environments", "mail"] as const;
 export type ProjectSectionKey = (typeof PROJECT_SECTION_KEYS)[number];
 
 /** True unless the project's settings explicitly disable the section. */
@@ -146,6 +171,24 @@ export function isSectionEnabled(
 	const sections = project?.settings?.sections;
 	if (typeof sections !== "object" || sections === null) return true;
 	return (sections as Record<string, unknown>)[key] !== false;
+}
+
+/** Whether the project's Sites module is switched on. Unlike a soft section
+ *  toggle this is the server's own gate: while it is false every project sites
+ *  route answers 403 SITE_MODULE_DISABLED, so the nav entry is hidden rather
+ *  than merely dimmed. Already published sites and their form intake keep
+ *  working — they are not served by this API. */
+export function isSitesModuleEnabled(
+	project: Pick<Project, "sites_enabled"> | undefined,
+): boolean {
+	return project?.sites_enabled === true;
+}
+
+/** The project's kind, "standard" for a payload written before the column. */
+export function projectType(
+	project: Pick<Project, "type"> | undefined,
+): ProjectType {
+	return project?.type === "site" ? "site" : "standard";
 }
 
 /** Merges the given toggles into the project's settings["sections"] map —
@@ -159,6 +202,110 @@ export async function updateProjectSections(
 		{ sections },
 	);
 	return data.data;
+}
+
+// ── Super admin's access block (migration 000155) ─────────────────────────────
+
+/** One entry of the allow-list: a project this one may write tasks in. Only a
+ *  site project can hold entries, and a cross write still needs the actor's
+ *  tasks:write inside the target — the grant opens the door, it does not
+ *  impersonate anyone. */
+export interface ProjectCrossAccess {
+	target_project_id: string;
+	/** Resolved server-side for the list only; empty when the target is gone. */
+	target_project_name?: string;
+	/** The only operation the first cut names is "tasks". */
+	op: string;
+	created_at: string;
+}
+
+/** What a project is and how far it reaches — the super admin's own write
+ *  (`projects.access:write`, checked on `*`, so no ordinary role can call it).
+ *  Both halves are optional: the block's switch and its select each send only
+ *  what changed, and the ordinary PATCH /projects/:id never touches either.
+ *  Assigning the "site" kind switches the sites module on once (D11); after
+ *  that the two are independent. */
+export async function updateProjectAccess(
+	projectId: string,
+	payload: { type?: ProjectType; sites_enabled?: boolean },
+): Promise<Project> {
+	const { data } = await apiClient.instance.patch<SuccessEnvelope<Project>>(
+		`/projects/${projectId}/access`,
+		payload,
+	);
+	return data.data;
+}
+
+/** The project's current allow-list of cross-project targets. */
+export async function listProjectCrossAccess(
+	projectId: string,
+): Promise<ProjectCrossAccess[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: ProjectCrossAccess[] }>
+	>(`/projects/${projectId}/cross-access`);
+	return data.data.items ?? [];
+}
+
+/** Adds one target. Idempotent, so a panel can re-send a pair it already has. */
+export async function grantProjectCrossAccess(
+	projectId: string,
+	targetProjectId: string,
+	op?: string,
+): Promise<ProjectCrossAccess> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<ProjectCrossAccess>
+	>(`/projects/${projectId}/cross-access`, {
+		target_project_id: targetProjectId,
+		...(op ? { op } : {}),
+	});
+	return data.data;
+}
+
+/** Removes one target; `op` defaults to "tasks" on the server. */
+export async function revokeProjectCrossAccess(
+	projectId: string,
+	targetProjectId: string,
+	op?: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/projects/${projectId}/cross-access/${targetProjectId}`,
+		{ params: op ? { op } : undefined },
+	);
+}
+
+// ── The allow-list as an ordinary member sees it (GET .../cross-access/targets) ──
+
+/** One destination a writing surface may offer: a project this one is granted,
+ *  named. `op` travels with it so a picker can label the entry once a second
+ *  operation exists; today the server only ever answers "tasks". */
+export interface ProjectCrossAccessTarget {
+	project_id: string;
+	name: string;
+	op: string;
+}
+
+/** `constrained` says whether the allow-list binds this project at all — only a
+ *  site project is constrained, and for anything else `targets` is empty. That
+ *  distinction is what a surface needs to stay silent for a standard project
+ *  and explain "ask a super admin" for a site with no grants yet.
+ *
+ *  Readable with projects:read, unlike the super admin's list above, and it
+ *  names every granted project — not only the ones the viewer can open. */
+export interface ProjectCrossAccessTargets {
+	constrained: boolean;
+	targets: ProjectCrossAccessTarget[];
+}
+
+export async function getProjectCrossAccessTargets(
+	projectId: string,
+): Promise<ProjectCrossAccessTargets> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<Partial<ProjectCrossAccessTargets>>
+	>(`/projects/${projectId}/cross-access/targets`);
+	return {
+		constrained: data.data?.constrained === true,
+		targets: data.data?.targets ?? [],
+	};
 }
 
 /** Sets this project's Jev credentials/host/model. Each field is
@@ -596,6 +743,26 @@ export const projectQueryOptions = (projectId: string) =>
 	queryOptions({
 		queryKey: ["projects", projectId],
 		queryFn: () => getProject(projectId),
+		staleTime: 2 * 60 * 1000,
+	});
+
+/** The super admin's cross-project allow-list. Its own key: the ordinary
+ *  project payload never carries it, and only .../settings tab "access" reads it. */
+export const projectCrossAccessQueryOptions = (projectId: string) =>
+	queryOptions({
+		queryKey: ["projects", projectId, "cross-access"],
+		queryFn: () => listProjectCrossAccess(projectId),
+		staleTime: 2 * 60 * 1000,
+	});
+
+/** The same allow-list in the shape a member's writing surface needs — the
+ *  destinations named, not the rows maintained. Read by the automation node, the
+ *  form destination editor and the lead panel, so it outlives the settings tab:
+ *  those three mount on ordinary screens, and a stale answer only costs a 403. */
+export const projectCrossAccessTargetsQueryOptions = (projectId: string) =>
+	queryOptions({
+		queryKey: ["projects", projectId, "cross-access", "targets"],
+		queryFn: () => getProjectCrossAccessTargets(projectId),
 		staleTime: 2 * 60 * 1000,
 	});
 

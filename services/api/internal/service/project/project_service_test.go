@@ -67,13 +67,22 @@ type fakeProjectRepo struct {
 	members  []projectdom.ProjectMember
 	// setups records what Create was asked to write next to each project.
 	setups map[uuid.UUID]projectdom.ProjectSetup
+	// cross is the allow-list the cross-access methods serve, keyed by the
+	// (project, target, op) triple the real table is unique on.
+	cross map[string]*projectdom.CrossAccess
 }
 
 func newFakeProjectRepo() *fakeProjectRepo {
 	return &fakeProjectRepo{
 		projects: make(map[uuid.UUID]*projectdom.Project),
 		setups:   make(map[uuid.UUID]projectdom.ProjectSetup),
+		cross:    make(map[string]*projectdom.CrossAccess),
 	}
+}
+
+// fakeCrossKey names a grant the way the table's unique triple does.
+func fakeCrossKey(projectID, targetID uuid.UUID, op string) string {
+	return projectID.String() + ":" + targetID.String() + ":" + op
 }
 
 func (r *fakeProjectRepo) List(_ context.Context, _, _ int) ([]*projectdom.Project, int64, error) {
@@ -157,6 +166,73 @@ func (r *fakeProjectRepo) UpdateMemberDescription(_ context.Context, _ uuid.UUID
 	return nil
 }
 func (r *fakeProjectRepo) RemoveMemberByMemberID(_ context.Context, _ uuid.UUID) error { return nil }
+
+func (r *fakeProjectRepo) UpdateAccess(_ context.Context, projectID uuid.UUID, projectType *string, sitesEnabled *bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.projects[projectID]
+	if !ok {
+		return projectdom.ErrNotFound
+	}
+	if projectType != nil {
+		p.Type = *projectType
+	}
+	if sitesEnabled != nil {
+		p.SitesEnabled = *sitesEnabled
+	}
+	return nil
+}
+
+func (r *fakeProjectRepo) ListCrossAccess(_ context.Context, projectID uuid.UUID) ([]*projectdom.CrossAccess, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]*projectdom.CrossAccess, 0)
+	for _, g := range r.cross {
+		if g.ProjectID == projectID {
+			copied := *g
+			out = append(out, &copied)
+		}
+	}
+	return out, nil
+}
+
+func (r *fakeProjectRepo) GrantCrossAccess(_ context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.cross == nil {
+		r.cross = make(map[string]*projectdom.CrossAccess)
+	}
+	key := fakeCrossKey(grant.ProjectID, grant.TargetProjectID, grant.Op)
+	if existing, ok := r.cross[key]; ok {
+		copied := *existing
+		return &copied, nil
+	}
+	if grant.ProjectID == grant.TargetProjectID {
+		return nil, projectdom.ErrCrossAccessSelf
+	}
+	stored := *grant
+	r.cross[key] = &stored
+	copied := stored
+	return &copied, nil
+}
+
+func (r *fakeProjectRepo) RevokeCrossAccess(_ context.Context, projectID, targetProjectID uuid.UUID, op string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := fakeCrossKey(projectID, targetProjectID, op)
+	if _, ok := r.cross[key]; !ok {
+		return projectdom.ErrCrossAccessNotFound
+	}
+	delete(r.cross, key)
+	return nil
+}
+
+func (r *fakeProjectRepo) HasCrossAccess(_ context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.cross[fakeCrossKey(projectID, targetProjectID, op)]
+	return ok, nil
+}
 
 var _ projectdom.Repository = (*fakeProjectRepo)(nil)
 
@@ -507,7 +583,7 @@ func TestUpdateSections_MergesIntoSettings(t *testing.T) {
 		"sections": map[string]any{"mail": true},
 	}
 
-	updated, err := svc.UpdateSections(ctx, p.ID, map[string]bool{"sites": false})
+	updated, err := svc.UpdateSections(ctx, p.ID, map[string]bool{"environments": false})
 	if err != nil {
 		t.Fatalf("UpdateSections: %v", err)
 	}
@@ -520,11 +596,31 @@ func TestUpdateSections_MergesIntoSettings(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected settings[\"sections\"] to be a map, got %T", updated.Settings["sections"])
 	}
-	if sections["sites"] != false {
-		t.Errorf("expected sites=false, got %v", sections["sites"])
+	if sections["environments"] != false {
+		t.Errorf("expected environments=false, got %v", sections["environments"])
 	}
 	if sections["mail"] != true {
 		t.Errorf("expected omitted section key preserved, got %v", sections["mail"])
+	}
+}
+
+// The sites module is no longer a soft toggle (migration 000155): it is gated by
+// the super admin's projects.sites_enabled column, so naming "sites" here is
+// refused rather than written — a second, weaker source of truth for the same
+// switch would let a project administrator appear to turn a module off while its
+// API stayed open (or the other way round).
+func TestUpdateSections_SitesIsNotAToggle(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	p, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "SitesToggle"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	if _, err := svc.UpdateSections(ctx, p.ID, map[string]bool{"sites": false}); !errors.Is(err, projectdom.ErrSectionsInvalid) {
+		t.Fatalf("err = %v, want ErrSectionsInvalid", err)
 	}
 }
 
@@ -850,5 +946,331 @@ func TestCreate_PrefixRetryStops(t *testing.T) {
 	_, err := New(repo, nil, nil).Create(ctx, projectdom.CreateProjectInput{Name: "Pay"})
 	if !errors.Is(err, context.Canceled) || len(repo.attempts) != 0 {
 		t.Fatalf("canceled: %v attempts=%v", err, repo.attempts)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Super-admin access: project kind, sites module, cross-project allow-list
+// (migration 000155)
+// ---------------------------------------------------------------------------
+
+func TestCreate_SiteKindSwitchesSitesOn(t *testing.T) {
+	ctx := t.Context()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	site, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Site", Type: projectdom.ProjectTypeSite})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if !site.SitesEnabled || !site.IsSiteType() {
+		t.Fatalf("site project: type=%q sites_enabled=%v", site.Type, site.SitesEnabled)
+	}
+
+	plain, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Plain"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if plain.Type != projectdom.ProjectTypeStandard || plain.SitesEnabled {
+		t.Fatalf("default project: type=%q sites_enabled=%v", plain.Type, plain.SitesEnabled)
+	}
+
+	if _, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Blog", Type: "blog"}); !errors.Is(err, projectdom.ErrTypeInvalid) {
+		t.Fatalf("err = %v, want ErrTypeInvalid", err)
+	}
+}
+
+func TestUpdateAccess_KindSwitchesModuleOnceThenFlagIsIndependent(t *testing.T) {
+	ctx := t.Context()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	p, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Assigned"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if p.SitesEnabled {
+		t.Fatal("a standard project starts with the sites module off")
+	}
+
+	site := projectdom.ProjectTypeSite
+	updated, err := svc.UpdateAccess(ctx, p.ID, projectdom.UpdateAccessInput{Type: &site})
+	if err != nil {
+		t.Fatalf("UpdateAccess: %v", err)
+	}
+	if !updated.SitesEnabled {
+		t.Fatal("assigning the site kind switches the module on once")
+	}
+
+	// Afterwards the two are separate: pausing the site keeps the kind.
+	off := false
+	if updated, err = svc.UpdateAccess(ctx, p.ID, projectdom.UpdateAccessInput{SitesEnabled: &off}); err != nil {
+		t.Fatalf("UpdateAccess(pause): %v", err)
+	}
+	if updated.SitesEnabled || !updated.IsSiteType() {
+		t.Fatalf("paused site: type=%q sites_enabled=%v", updated.Type, updated.SitesEnabled)
+	}
+
+	// Taking the kind back is reversible and leaves the flag alone, so the
+	// project keeps whatever module state the admin last set (migration 000155
+	// never deletes site data — the gate is what decides reachability).
+	standard := projectdom.ProjectTypeStandard
+	if updated, err = svc.UpdateAccess(ctx, p.ID, projectdom.UpdateAccessInput{Type: &standard}); err != nil {
+		t.Fatalf("UpdateAccess(revert): %v", err)
+	}
+	if updated.Type != projectdom.ProjectTypeStandard || updated.SitesEnabled {
+		t.Fatalf("reverted: type=%q sites_enabled=%v", updated.Type, updated.SitesEnabled)
+	}
+}
+
+func TestUpdateAccess_InvalidKindAndMissingProject(t *testing.T) {
+	ctx := t.Context()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	p, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Gate"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	blog := "blog"
+	if _, err := svc.UpdateAccess(ctx, p.ID, projectdom.UpdateAccessInput{Type: &blog}); !errors.Is(err, projectdom.ErrTypeInvalid) {
+		t.Fatalf("err = %v, want ErrTypeInvalid", err)
+	}
+	missing := uuid.New()
+	if _, err := svc.UpdateAccess(ctx, missing, projectdom.UpdateAccessInput{Type: &blog}); !errors.Is(err, projectdom.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+}
+
+// The gate answers the closed state for a project it cannot read, so a deleted
+// row never leaves a site module reachable.
+func TestSitesEnabled_MissingProjectIsClosed(t *testing.T) {
+	svc := New(newFakeProjectRepo(), nil, nil)
+
+	enabled, err := svc.SitesEnabled(t.Context(), uuid.New())
+	if err != nil {
+		t.Fatalf("SitesEnabled: %v", err)
+	}
+	if enabled {
+		t.Fatal("an unreadable project must answer the closed state")
+	}
+}
+
+func TestCrossAccess_GrantGatesTheSiteKindOnly(t *testing.T) {
+	ctx := t.Context()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	site, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Site", Type: projectdom.ProjectTypeSite})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	plain, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Plain"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	target, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Target"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	granted, err := svc.GrantCrossAccess(ctx, &projectdom.CrossAccess{ProjectID: site.ID, TargetProjectID: target.ID})
+	if err != nil {
+		t.Fatalf("GrantCrossAccess: %v", err)
+	}
+	if granted.Op != projectdom.CrossOpTasks {
+		t.Fatalf("op = %q, want the default %q", granted.Op, projectdom.CrossOpTasks)
+	}
+
+	allowed, err := svc.CanCrossProject(ctx, site.ID, target.ID, "")
+	if err != nil || !allowed {
+		t.Fatalf("CanCrossProject = %v, %v; want allowed", allowed, err)
+	}
+
+	// The same grant on a standard project opens nothing: the kind is the
+	// precondition, the row only names the target.
+	if _, err := svc.GrantCrossAccess(ctx, &projectdom.CrossAccess{ProjectID: plain.ID, TargetProjectID: target.ID, Op: projectdom.CrossOpTasks}); err != nil {
+		t.Fatalf("GrantCrossAccess(plain): %v", err)
+	}
+	if allowed, err := svc.CanCrossProject(ctx, plain.ID, target.ID, projectdom.CrossOpTasks); err != nil || allowed {
+		t.Fatalf("standard project reach = %v, %v; want refused", allowed, err)
+	}
+
+	// Idempotent, so a panel saving the whole list twice is harmless.
+	again, err := svc.GrantCrossAccess(ctx, &projectdom.CrossAccess{ProjectID: site.ID, TargetProjectID: target.ID, Op: projectdom.CrossOpTasks})
+	if err != nil || again.ID != granted.ID {
+		t.Fatalf("re-grant = %+v, %v; want the original row back", again, err)
+	}
+
+	list, err := svc.ListCrossAccess(ctx, site.ID)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("ListCrossAccess = %d rows, %v", len(list), err)
+	}
+
+	if err := svc.RevokeCrossAccess(ctx, site.ID, target.ID, projectdom.CrossOpTasks); err != nil {
+		t.Fatalf("RevokeCrossAccess: %v", err)
+	}
+	if allowed, err := svc.CanCrossProject(ctx, site.ID, target.ID, projectdom.CrossOpTasks); err != nil || allowed {
+		t.Fatalf("after revoke = %v, %v; want refused", allowed, err)
+	}
+	if err := svc.RevokeCrossAccess(ctx, site.ID, target.ID, projectdom.CrossOpTasks); !errors.Is(err, projectdom.ErrCrossAccessNotFound) {
+		t.Fatalf("err = %v, want ErrCrossAccessNotFound", err)
+	}
+}
+
+func TestCrossAccess_RefusedGrants(t *testing.T) {
+	ctx := t.Context()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	site, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Site", Type: projectdom.ProjectTypeSite})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	if _, err := svc.GrantCrossAccess(ctx, &projectdom.CrossAccess{ProjectID: site.ID, TargetProjectID: site.ID, Op: projectdom.CrossOpTasks}); !errors.Is(err, projectdom.ErrCrossAccessSelf) {
+		t.Fatalf("self grant: err = %v, want ErrCrossAccessSelf", err)
+	}
+	if _, err := svc.GrantCrossAccess(ctx, &projectdom.CrossAccess{ProjectID: site.ID, TargetProjectID: uuid.New(), Op: projectdom.CrossOpTasks}); !errors.Is(err, projectdom.ErrCrossAccessTargetMissing) {
+		t.Fatalf("missing target: err = %v, want ErrCrossAccessTargetMissing", err)
+	}
+	if _, err := svc.GrantCrossAccess(ctx, &projectdom.CrossAccess{ProjectID: site.ID, TargetProjectID: site.ID, Op: "docs"}); !errors.Is(err, projectdom.ErrCrossAccessOpInvalid) {
+		t.Fatalf("unknown op: err = %v, want ErrCrossAccessOpInvalid", err)
+	}
+	// A refused op can't be revoked either, and an unknown op never reaches the
+	// repository, so no row can be orphaned by a typo.
+	if err := svc.RevokeCrossAccess(ctx, site.ID, uuid.New(), "docs"); !errors.Is(err, projectdom.ErrCrossAccessOpInvalid) {
+		t.Fatalf("revoke unknown op: err = %v, want ErrCrossAccessOpInvalid", err)
+	}
+}
+
+// A project that holds no grant answers "no reach" rather than an error, so the
+// task write path can call it on every cross-project request.
+func TestCanCrossProject_SelfAndUnknownProjectAreSilent(t *testing.T) {
+	ctx := t.Context()
+	svc := New(newFakeProjectRepo(), nil, nil)
+
+	id := uuid.New()
+	if allowed, err := svc.CanCrossProject(ctx, id, id, projectdom.CrossOpTasks); err != nil || allowed {
+		t.Fatalf("self = %v, %v; want refused without error", allowed, err)
+	}
+	if allowed, err := svc.CanCrossProject(ctx, id, uuid.New(), projectdom.CrossOpTasks); err != nil || allowed {
+		t.Fatalf("missing project = %v, %v; want refused without error", allowed, err)
+	}
+}
+
+// The write paths ask for a decision rather than a flag, because the two kinds of
+// project answer differently: a standard project keeps the reach its own IAM gives
+// it, while a site project reaches only where a super admin pointed it.
+func TestEnsureCrossProject_KindDecides(t *testing.T) {
+	ctx := t.Context()
+	svc := New(newFakeProjectRepo(), nil, nil)
+
+	site, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Site", Type: projectdom.ProjectTypeSite})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	plain, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Plain"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	target, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Target"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	// A project always writes in itself; no grant is read for it.
+	if err := svc.EnsureCrossProject(ctx, site.ID, site.ID, ""); err != nil {
+		t.Fatalf("own project: err = %v, want nil", err)
+	}
+	// The list does not bind a standard project, so its members work as before.
+	if err := svc.EnsureCrossProject(ctx, plain.ID, target.ID, ""); err != nil {
+		t.Fatalf("standard project: err = %v, want nil", err)
+	}
+	// A site project needs the row.
+	if err := svc.EnsureCrossProject(ctx, site.ID, target.ID, ""); !errors.Is(err, projectdom.ErrCrossProjectNotAllowed) {
+		t.Fatalf("ungoverned site: err = %v, want ErrCrossProjectNotAllowed", err)
+	}
+	// An operation no grant can name is refused before the table is read, so a
+	// typo cannot be mistaken for a permission nobody granted.
+	if err := svc.EnsureCrossProject(ctx, site.ID, target.ID, "docs"); !errors.Is(err, projectdom.ErrCrossProjectNotAllowed) {
+		t.Fatalf("unknown op: err = %v, want ErrCrossProjectNotAllowed", err)
+	}
+
+	if _, err := svc.GrantCrossAccess(ctx, &projectdom.CrossAccess{ProjectID: site.ID, TargetProjectID: target.ID}); err != nil {
+		t.Fatalf("GrantCrossAccess: %v", err)
+	}
+	if err := svc.EnsureCrossProject(ctx, site.ID, target.ID, projectdom.CrossOpTasks); err != nil {
+		t.Fatalf("granted site: err = %v, want nil", err)
+	}
+	if err := svc.RevokeCrossAccess(ctx, site.ID, target.ID, projectdom.CrossOpTasks); err != nil {
+		t.Fatalf("RevokeCrossAccess: %v", err)
+	}
+	// Revoking takes effect with the next decision, not the next deploy.
+	if err := svc.EnsureCrossProject(ctx, site.ID, target.ID, projectdom.CrossOpTasks); !errors.Is(err, projectdom.ErrCrossProjectNotAllowed) {
+		t.Fatalf("after revoke: err = %v, want ErrCrossProjectNotAllowed", err)
+	}
+	// An acting project nobody can read fails closed.
+	if err := svc.EnsureCrossProject(ctx, uuid.New(), target.ID, ""); !errors.Is(err, projectdom.ErrCrossProjectNotAllowed) {
+		t.Fatalf("missing acting project: err = %v, want ErrCrossProjectNotAllowed", err)
+	}
+}
+
+// The pickers need to know whether a short list binds them at all, and they must
+// never offer a target that no longer exists.
+func TestCrossAccessTargets(t *testing.T) {
+	ctx := t.Context()
+	svc := New(newFakeProjectRepo(), nil, nil)
+
+	site, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Site", Type: projectdom.ProjectTypeSite})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	plain, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Plain"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	crm, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "CRM"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	lost, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Lost"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	view, err := svc.CrossAccessTargets(ctx, plain.ID)
+	if err != nil {
+		t.Fatalf("CrossAccessTargets(plain): %v", err)
+	}
+	if view.Constrained || len(view.Targets) != 0 {
+		t.Fatalf("standard project view = %+v, want unconstrained with no list", view)
+	}
+
+	if _, err := svc.GrantCrossAccess(ctx, &projectdom.CrossAccess{ProjectID: site.ID, TargetProjectID: crm.ID}); err != nil {
+		t.Fatalf("GrantCrossAccess: %v", err)
+	}
+	if _, err := svc.GrantCrossAccess(ctx, &projectdom.CrossAccess{ProjectID: site.ID, TargetProjectID: lost.ID}); err != nil {
+		t.Fatalf("GrantCrossAccess(lost): %v", err)
+	}
+	// A target that stops existing is a stale grant rather than a reason to
+	// break the panel.
+	if err := svc.Delete(ctx, lost.ID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+
+	view, err = svc.CrossAccessTargets(ctx, site.ID)
+	if err != nil {
+		t.Fatalf("CrossAccessTargets(site): %v", err)
+	}
+	if !view.Constrained {
+		t.Fatal("a site project must answer constrained, so its picker offers only grants")
+	}
+	if len(view.Targets) != 1 || view.Targets[0].ProjectID != crm.ID || view.Targets[0].Name != "CRM" {
+		t.Fatalf("targets = %+v, want only the live CRM project", view.Targets)
+	}
+	if view.Targets[0].Op != projectdom.CrossOpTasks {
+		t.Fatalf("op = %q, want %q", view.Targets[0].Op, projectdom.CrossOpTasks)
 	}
 }

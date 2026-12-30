@@ -83,6 +83,18 @@ type Deps struct {
 	// Site serves the project's Astro sites (the Sites section); optional,
 	// the routes only exist once migration 000132 is applied.
 	Site *handler.SiteHandler
+	// SiteModules tells whether a project has its sites module switched on
+	// (projects.sites_enabled, migration 000155), which the gates of every
+	// /sites route require after their IAM check. Required together with Site:
+	// without it those routes answer 500 rather than losing their gate.
+	SiteModules httpmw.SiteModuleLookup
+	// CrossAccess answers whether the project an agent conversation lives in may
+	// write tasks in the project a route addresses (project_cross_access,
+	// migration 000155). It guards every task-write route; only requests bound to
+	// a project conversation consult it, and only projects of the site kind are
+	// bound by the list. Optional: without it those routes answer 500 for a
+	// cross-project write instead of losing the barrier.
+	CrossAccess httpmw.CrossProjectGate
 	// Git serves the linked-repository, credential and webhook endpoints; optional.
 	Git          *handler.GitHandler
 	Annotation   *handler.AnnotationHandler
@@ -978,10 +990,25 @@ func New(deps Deps) http.Handler {
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/", deps.Project.UpdateProject)
 				r.With(require.Project(iam.ActionProjectsDelete)).Delete("/", deps.Project.DeleteProject)
 				// Soft section toggles (growth-plan slice E): flip which of the
-				// project's optional sections (sites, environments, mail) appear
+				// project's optional sections (environments, mail) appear
 				// in the sidebar. Merge-only, settings-scoped — same write gate
 				// as the project update itself.
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/sections", deps.Project.UpdateSections)
+				// Super admin's access block (migration 000155): the project's kind,
+				// the sites module flag and the allow-list of other projects it may
+				// write tasks in. These are guarded by projects.access:write, which
+				// has no platform root, so it is checked on "*" and only a "*" holder
+				// passes — an ordinary admin's projects:write never reaches here.
+				r.With(require.Global(iam.ActionProjectsAccessWrite)).Patch("/access", deps.Project.UpdateAccess)
+				r.With(require.Global(iam.ActionProjectsAccessWrite)).Get("/cross-access", deps.Project.ListCrossAccess)
+				r.With(require.Global(iam.ActionProjectsAccessWrite)).Post("/cross-access", deps.Project.GrantCrossAccess)
+				// The same list as the ordinary writing surfaces see it (whether it
+				// binds this project, and which projects it names). projects:read and
+				// not projects.access:write: a site's members have to be told where the
+				// super admin allows its leads and automation blocks to go. Registered
+				// before /{targetProjectId} so "targets" is never read as a project id.
+				r.With(require.ProjectOrWorkspace(iam.ActionProjectsRead)).Get("/cross-access/targets", deps.Project.ListCrossAccessTargets)
+				r.With(require.Global(iam.ActionProjectsAccessWrite)).Delete("/cross-access/{targetProjectId}", deps.Project.RevokeCrossAccess)
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/jev-config", deps.Project.UpdateJevConfig)
 				r.With(require.Project(iam.ActionProjectsWrite)).Post("/jev-config/test", deps.Project.TestJevConfig)
 
@@ -1202,7 +1229,7 @@ func New(deps Deps) http.Handler {
 						// queues work for the protocol worker and answers 202.
 						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/protocol/generate", deps.Meeting.GenerateProtocol)
 						r.With(require.Project(iam.ActionMeetingsWrite)).Put("/{meetingId}/protocol", deps.Meeting.UpdateProtocol)
-						r.With(require.Project(iam.ActionMeetingsWrite), require.MeetingAttachTask()).Post("/{meetingId}/attach-to-task", deps.Meeting.AttachToTask)
+						r.With(require.Project(iam.ActionMeetingsWrite), require.MeetingAttachTask(), require.CrossProjectTasks()).Post("/{meetingId}/attach-to-task", deps.Meeting.AttachToTask)
 						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/artifacts/{kind}/download-url", deps.Meeting.ArtifactDownloadURL)
 						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/invites", deps.Meeting.Invites)
 						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/invites", deps.Meeting.CreateInvite)
@@ -1254,8 +1281,8 @@ func New(deps Deps) http.Handler {
 					r.With(require.ProjectEntity("view", "viewId", resView, iam.ActionViewsRead)).Delete("/{viewId}/config", deps.View.ClearMyViewConfig)
 					r.With(require.ProjectEntity("view", "viewId", resView, iam.ActionViewsWrite)).Delete("/{viewId}", deps.View.DeleteView)
 					r.With(require.Project(iam.ActionTasksRead)).Get("/{viewId}/task-positions", deps.View.ListTaskPositions)
-					r.With(require.Project(iam.ActionTasksWrite), require.TaskPositionItems()).Put("/{viewId}/task-positions", deps.View.BulkMoveTasks)
-					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Put("/{viewId}/task-positions/{taskId}", deps.View.MoveTask)
+					r.With(require.Project(iam.ActionTasksWrite), require.TaskPositionItems(), require.CrossProjectTasks()).Put("/{viewId}/task-positions", deps.View.BulkMoveTasks)
+					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.CrossProjectTasks()).Put("/{viewId}/task-positions/{taskId}", deps.View.MoveTask)
 				})
 
 				// Tasks
@@ -1263,22 +1290,22 @@ func New(deps Deps) http.Handler {
 					r.With(require.Project(iam.ActionTasksRead)).Get("/", deps.Task.ListTasks)
 					r.With(require.Project(iam.ActionTasksRead)).Get("/count", deps.Task.CountTasks)
 					r.With(require.Project(iam.ActionTasksRead)).Get("/columns", deps.Task.ListTaskColumns)
-					r.With(require.Project(iam.ActionTasksWrite), require.TaskCreate()).Post("/", deps.Task.CreateTask)
+					r.With(require.Project(iam.ActionTasksWrite), require.TaskCreate(), require.CrossProjectTasks()).Post("/", deps.Task.CreateTask)
 					r.With(require.TaskByNumber(iam.ActionTasksRead)).Get("/by-number/{taskNumber}", deps.Task.GetTaskByNumber)
 					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/{taskId}", deps.Task.GetTask)
-					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.TaskChange()).Patch("/{taskId}", deps.Task.UpdateTask)
-					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Delete("/{taskId}", deps.Task.DeleteTask)
+					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.TaskChange(), require.CrossProjectTasks()).Patch("/{taskId}", deps.Task.UpdateTask)
+					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.CrossProjectTasks()).Delete("/{taskId}", deps.Task.DeleteTask)
 
 					if deps.Agent != nil {
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Post("/{taskId}/write-with-ai", deps.Agent.WriteTaskDescriptionWithAI)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.CrossProjectTasks()).Post("/{taskId}/write-with-ai", deps.Agent.WriteTaskDescriptionWithAI)
 					}
 
 					// Activities
 					r.Route("/{taskId}/activities", func(r chi.Router) {
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/", deps.Task.ListTaskActivities)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Post("/comments", deps.Task.AddComment)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Patch("/comments/{commentId}", deps.Task.UpdateComment)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Delete("/comments/{commentId}", deps.Task.DeleteComment)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.CrossProjectTasks()).Post("/comments", deps.Task.AddComment)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.CrossProjectTasks()).Patch("/comments/{commentId}", deps.Task.UpdateComment)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.CrossProjectTasks()).Delete("/comments/{commentId}", deps.Task.DeleteComment)
 					})
 
 					// Links
@@ -1291,27 +1318,27 @@ func New(deps Deps) http.Handler {
 						// after asking the platform it exists: changing the task, and
 						// reading the repository through the bot. Creating a branch
 						// writes to the repository, so it also needs git:write.
-						r.With(task(iam.ActionTasksWrite), require.Project(iam.ActionGitRead)).Post("/{taskId}/git/change-requests", deps.Git.LinkTaskChangeRequest)
-						r.With(task(iam.ActionTasksWrite), require.Project(iam.ActionGitRead)).Delete("/{taskId}/git/change-requests/{number}", deps.Git.UnlinkTaskChangeRequest)
-						r.With(task(iam.ActionTasksWrite), require.Project(iam.ActionGitRead)).Post("/{taskId}/git/branches", deps.Git.LinkTaskBranch)
-						r.With(task(iam.ActionTasksWrite), require.Project(iam.ActionGitWrite)).Post("/{taskId}/git/branches/new", deps.Git.CreateTaskBranch)
-						r.With(task(iam.ActionTasksWrite), require.Project(iam.ActionGitRead)).Delete("/{taskId}/git/branches", deps.Git.UnlinkTaskBranch)
+						r.With(task(iam.ActionTasksWrite), require.Project(iam.ActionGitRead), require.CrossProjectTasks()).Post("/{taskId}/git/change-requests", deps.Git.LinkTaskChangeRequest)
+						r.With(task(iam.ActionTasksWrite), require.Project(iam.ActionGitRead), require.CrossProjectTasks()).Delete("/{taskId}/git/change-requests/{number}", deps.Git.UnlinkTaskChangeRequest)
+						r.With(task(iam.ActionTasksWrite), require.Project(iam.ActionGitRead), require.CrossProjectTasks()).Post("/{taskId}/git/branches", deps.Git.LinkTaskBranch)
+						r.With(task(iam.ActionTasksWrite), require.Project(iam.ActionGitWrite), require.CrossProjectTasks()).Post("/{taskId}/git/branches/new", deps.Git.CreateTaskBranch)
+						r.With(task(iam.ActionTasksWrite), require.Project(iam.ActionGitRead), require.CrossProjectTasks()).Delete("/{taskId}/git/branches", deps.Git.UnlinkTaskBranch)
 					}
 					r.Route("/{taskId}/links", func(r chi.Router) {
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/", deps.Task.ListTaskLinks)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).With(require.TaskLinkTarget()).Post("/", deps.Task.CreateTaskLink)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Delete("/{linkId}", deps.Task.DeleteTaskLink)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).With(require.TaskLinkTarget(), require.CrossProjectTasks()).Post("/", deps.Task.CreateTaskLink)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.CrossProjectTasks()).Delete("/{linkId}", deps.Task.DeleteTaskLink)
 					})
 
 					// Attachments
 					r.Route("/{taskId}/attachments", func(r chi.Router) {
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/", deps.Attachment.ListTaskAttachments)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Post("/initiate-upload", deps.Attachment.InitiateUpload)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Post("/complete-upload", deps.Attachment.CompleteUpload)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.CrossProjectTasks()).Post("/initiate-upload", deps.Attachment.InitiateUpload)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.CrossProjectTasks()).Post("/complete-upload", deps.Attachment.CompleteUpload)
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/{attachmentId}", deps.Attachment.GetTaskAttachment)
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/{attachmentId}/download-url", deps.Attachment.GetDownloadURL)
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/{attachmentId}/content", deps.Attachment.GetAttachmentContent)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Delete("/{attachmentId}", deps.Attachment.DeleteTaskAttachment)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.CrossProjectTasks()).Delete("/{attachmentId}", deps.Attachment.DeleteTaskAttachment)
 					})
 				})
 
@@ -1525,7 +1552,7 @@ func New(deps Deps) http.Handler {
 							// Creating the task is a second capability, and the
 							// TaskCreate gate is what keeps a role conditioned on
 							// task attributes from being side-stepped through mail.
-							r.With(require.Project(iam.ActionMailWrite, iam.ActionTasksWrite), require.TaskCreate(), httpmw.RequireJSONContentType()).Post("/task", deps.Mail.CreateTask)
+							r.With(require.Project(iam.ActionMailWrite, iam.ActionTasksWrite), require.TaskCreate(), require.CrossProjectTasks(), httpmw.RequireJSONContentType()).Post("/task", deps.Mail.CreateTask)
 						})
 						r.With(write, httpmw.RequireJSONContentType()).Post("/send", deps.Mail.Send)
 						r.Route("/messages/{messageId}", func(r chi.Router) {
@@ -1797,7 +1824,7 @@ func New(deps Deps) http.Handler {
 								r.With(require.Environment(iam.ActionAnnotationsResolve), require.ProjectEntity("annotation", "annotationId", resAnnotation, iam.ActionAnnotationsResolve)).Patch("/{annotationId}/reopen", deps.Annotation.Reopen)
 								r.With(require.Environment(iam.ActionAnnotationsWrite), require.ProjectEntity("annotation", "annotationId", resAnnotation, iam.ActionAnnotationsWrite), httpmw.RequireJSONContentType()).
 									Post("/{annotationId}/comments", deps.Annotation.AddComment)
-								r.With(require.Environment(iam.ActionAnnotationsWrite), require.ProjectEntity("annotation", "annotationId", resAnnotation, iam.ActionAnnotationsWrite), require.Project(iam.ActionTasksWrite), require.TaskCreate(), httpmw.RequireJSONContentType()).
+								r.With(require.Environment(iam.ActionAnnotationsWrite), require.ProjectEntity("annotation", "annotationId", resAnnotation, iam.ActionAnnotationsWrite), require.Project(iam.ActionTasksWrite), require.TaskCreate(), require.CrossProjectTasks(), httpmw.RequireJSONContentType()).
 									Post("/{annotationId}/create-task", deps.Annotation.CreateTask)
 							})
 						}
@@ -1808,104 +1835,108 @@ func New(deps Deps) http.Handler {
 				// plan): listing, the creation POST both entries funnel through,
 				// reading, patching, soft-deleting and the provisioning retry. Gated
 				// on their own sites:read/write permissions, project-scoped like
-				// environments and connections.
+				// environments and connections — and on the project's sites_enabled
+				// flag, which only a super admin turns on (migration 000155, see
+				// guards.Sites). A closed module answers 403 SITE_MODULE_DISABLED;
+				// already published sites and their form intake keep working, since
+				// they are served outside this API.
 				if deps.Site != nil {
 					r.Route("/sites", func(r chi.Router) {
-						r.With(require.Project(iam.ActionSitesRead)).Get("/", deps.Site.ListSites)
-						r.With(require.Project(iam.ActionSitesWrite)).Post("/", deps.Site.CreateSite)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}", deps.Site.GetSite)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}", deps.Site.UpdateSite)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}", deps.Site.DeleteSite)
+						r.With(require.Sites(iam.ActionSitesRead)).Get("/", deps.Site.ListSites)
+						r.With(require.Sites(iam.ActionSitesWrite)).Post("/", deps.Site.CreateSite)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}", deps.Site.GetSite)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Patch("/{siteId}", deps.Site.UpdateSite)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Delete("/{siteId}", deps.Site.DeleteSite)
 						// The provisioning retry — "try again" after a site ended in
 						// status error; only errored sites are retryable (the service
 						// rejects the rest with SITE_NOT_RETRYABLE).
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/retry", deps.Site.RetrySite)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/retry", deps.Site.RetrySite)
 						// The duplicate (slice L, decision 12): a copy of this
 						// site's code and content into a new site with its own
 						// environment, domain and lead intake. It creates a
 						// site, so it sits on sites:write like the POST.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/duplicate", deps.Site.DuplicateSite)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/duplicate", deps.Site.DuplicateSite)
 						// Import by URL (slice L, decision 13): discovery reads the
 						// source's robots.txt and sitemaps, the POST starts the
 						// background pass that writes the selected pages into a
 						// content collection. Both touch the workspace, so they sit
 						// on sites:write; the ledger reads under sites:read.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/imports/discover", deps.Site.DiscoverSiteImport)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/imports", deps.Site.StartSiteImport)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/imports", deps.Site.ListSiteImports)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/imports/{importId}", deps.Site.GetSiteImport)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/imports/discover", deps.Site.DiscoverSiteImport)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/imports", deps.Site.StartSiteImport)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/imports", deps.Site.ListSiteImports)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/imports/{importId}", deps.Site.GetSiteImport)
 						// Hosting (slice F): the hosting mode selector ('interstorm' |
 						// 'external'), the domain and the public URL. It shapes
 						// where the site is served from, so it sits on
 						// sites:write.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/hosting", deps.Site.UpdateSiteHosting)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Patch("/{siteId}/hosting", deps.Site.UpdateSiteHosting)
 						// The connect-domain wizard's read (slice F3): DNS
 						// instructions for the site's host, the current
 						// resolution and the certificate state. A read of the
 						// hosting shape, so it sits on sites:read.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/hosting/status", deps.Site.GetSiteDomainStatus)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/hosting/status", deps.Site.GetSiteDomainStatus)
 						// Languages (slice L, decision 15): the site's locale set,
 						// written to the row and carried into the workspace's
 						// Astro i18n config, so it sits on sites:write.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/languages", deps.Site.UpdateSiteLanguages)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Patch("/{siteId}/languages", deps.Site.UpdateSiteLanguages)
 						// Branding, themes and favicon (migration 000144): the
 						// branding panel's save, the URL proposal and the icon's
 						// lifecycle. The save and the favicon writes touch the
 						// workspace (brand.mjs + auto-commit), so they sit on
 						// sites:write; the icon read is the panel's preview and
 						// rides sites:read.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/branding", deps.Site.SetSiteBranding)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/branding/propose", deps.Site.ProposeSiteBranding)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Put("/{siteId}/branding", deps.Site.SetSiteBranding)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/branding/propose", deps.Site.ProposeSiteBranding)
 						// The site kit (the shared head/footer chrome, the
 						// Button/LeadForm components, forms.json and the 'site'
 						// collection's wiring): an explicit re-apply of the same
 						// pass the branding save and the provisioner run. It
 						// writes the workspace and commits, so sites:write.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/kit/apply", deps.Site.ApplySiteKit)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/kit/apply", deps.Site.ApplySiteKit)
 						// The kit's field manifest (studio stage 3): what the
 						// inline editor is allowed to click into, with a label
 						// per locale. A read of derived workspace state, so
 						// sites:read — an empty answer is a site whose kit
 						// carries no manifest, never an error.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/kit/manifest", deps.Site.GetKitManifest)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/favicon", deps.Site.UploadSiteFavicon)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/favicon/from-url", deps.Site.SetSiteFaviconFromURL)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/favicon", deps.Site.ClearSiteFavicon)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/favicon", deps.Site.GetSiteFavicon)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/kit/manifest", deps.Site.GetKitManifest)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/favicon", deps.Site.UploadSiteFavicon)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/favicon/from-url", deps.Site.SetSiteFaviconFromURL)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Delete("/{siteId}/favicon", deps.Site.ClearSiteFavicon)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/favicon", deps.Site.GetSiteFavicon)
 						// Site fonts (the branding panel's typography section):
 						// the package upload, the open-catalog search and the
 						// Google import all touch the workspace, so they sit on
 						// sites:write; the standard-stack catalog is a plain read.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/branding/fonts", deps.Site.UploadSiteFonts)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/branding/fonts/google", deps.Site.AddGoogleFont)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/branding/fonts/{familyId}", deps.Site.DeleteSiteFont)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Get("/{siteId}/branding/fonts/search", deps.Site.SearchSiteFonts)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/branding/fonts/standard", deps.Site.ListStdFontStacks)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/branding/fonts", deps.Site.UploadSiteFonts)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/branding/fonts/google", deps.Site.AddGoogleFont)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Delete("/{siteId}/branding/fonts/{familyId}", deps.Site.DeleteSiteFont)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Get("/{siteId}/branding/fonts/search", deps.Site.SearchSiteFonts)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/branding/fonts/standard", deps.Site.ListStdFontStacks)
 						// Site AI documents (migration 000146): the materials the
 						// site's AI editing receives as conversation attachments.
 						// Uploads, deletes and the attach copy act on the site's
 						// curated set, so they sit on sites:write; the reads
 						// (list, metadata, raw bytes) follow sites:read.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/ai-documents", deps.Site.ListSiteAIDocuments)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/ai-documents", deps.Site.UploadSiteAIDocument)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/ai-documents/{docId}", deps.Site.GetSiteAIDocument)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/ai-documents/{docId}/content", deps.Site.GetSiteAIDocumentContent)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/ai-documents/{docId}", deps.Site.DeleteSiteAIDocument)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/ai-documents/{docId}/attach", deps.Site.AttachSiteDocument)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/ai-documents", deps.Site.ListSiteAIDocuments)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/ai-documents", deps.Site.UploadSiteAIDocument)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/ai-documents/{docId}", deps.Site.GetSiteAIDocument)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/ai-documents/{docId}/content", deps.Site.GetSiteAIDocumentContent)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Delete("/{siteId}/ai-documents/{docId}", deps.Site.DeleteSiteAIDocument)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/ai-documents/{docId}/attach", deps.Site.AttachSiteDocument)
 						// The CMS content pipeline (slice B): the schema dump behind
 						// the editor's forms, the entry read/write. Refresh and save
 						// touch the workspace (bootstrap config, file write,
 						// auto-commit), so they sit on sites:write; listing and
 						// reading follow the site's own read rule.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/content/refresh", deps.Site.RefreshContentSchemas)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/content/collections", deps.Site.ListContentCollections)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/content/{collection}/entry", deps.Site.GetContentEntry)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/content/{collection}/entry", deps.Site.SaveContentEntry)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/content/refresh", deps.Site.RefreshContentSchemas)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/content/collections", deps.Site.ListContentCollections)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/content/{collection}/entry", deps.Site.GetContentEntry)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Put("/{siteId}/content/{collection}/entry", deps.Site.SaveContentEntry)
 						// The CMS preview (slice J): brings astro dev up inside the
 						// site's environment — it touches the workspace (the dev
 						// server, the click-to-edit config patch), so it sits on
 						// sites:write like the save.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/preview", deps.Site.EnsurePreview)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/preview", deps.Site.EnsurePreview)
 						// The image library (slice J): the site's public/images
 						// directory, its per-page folders under
 						// public/images/pages, and the .metadata.json details of
@@ -1913,47 +1944,47 @@ func New(deps Deps) http.Handler {
 						// folder; absent is the library's root. Listing reads
 						// under sites:read; upload, metadata and delete touch the
 						// workspace (and auto-commit), so they sit on sites:write.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/images", deps.Site.ListSiteImages)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/images", deps.Site.ListSiteImages)
 						// The thumbnail ride: the browser has no route to the
 						// environment filesystem, so the panel fetches the raw
 						// bytes (base64) through this read-only endpoint.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/images/{imageName}/content", deps.Site.GetSiteImageContent)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/images", deps.Site.UploadSiteImage)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/images/{imageName}/content", deps.Site.GetSiteImageContent)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/images", deps.Site.UploadSiteImage)
 						// The AI entry (slice K): generation runs server-side on
 						// the admin-configured provider, the finished bytes land
 						// through the upload's write + auto-commit path.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/images/generate", deps.Site.GenerateSiteImage)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/images/generate", deps.Site.GenerateSiteImage)
 						// The agent landing half of "Править с ИИ" (slice K):
 						// commits and pushes the whole workspace so the
 						// auto-deploy trigger picks the AI edits up.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/commit", deps.Site.CommitSiteWorkspace)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/images/{imageName}/metadata", deps.Site.UpdateSiteImageMetadata)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/images/{imageName}", deps.Site.DeleteSiteImage)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/commit", deps.Site.CommitSiteWorkspace)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Put("/{siteId}/images/{imageName}/metadata", deps.Site.UpdateSiteImageMetadata)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Delete("/{siteId}/images/{imageName}", deps.Site.DeleteSiteImage)
 						// Publish (slice C): the build+ship trigger and the deploy
 						// ledger. A publish touches the workspace (astro build) and
 						// ships to an external target, so it sits on sites:write;
 						// the ledger is the site's own history and reads under
 						// sites:read.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/publish", deps.Site.PublishSite)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/deploys", deps.Site.ListDeploys)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/publish", deps.Site.PublishSite)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/deploys", deps.Site.ListDeploys)
 						// The studio header's read (sites studio plan, stage 1): the address
 						// the site answers on, whether the workspace is ahead of the live
 						// tree and the deploy pass in flight — one pollable row, so it reads
 						// under sites:read like the ledger itself.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/publish-status", deps.Site.GetPublishStatus)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/publish-status", deps.Site.GetPublishStatus)
 						// The rollback (slice G): rebuild from a past successful
 						// deploy's commit — it touches the workspace and ships, so
 						// it sits on sites:write like the publish itself.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/deploys/{deployId}/rollback", deps.Site.RollbackDeploy)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/deploys/{deployId}/rollback", deps.Site.RollbackDeploy)
 						// Leads (slice D): the site's form intake — the webhook node
 						// and its runs. Reading the intake provisions it on first
 						// call; regenerating the token revokes the old credential, so
 						// it sits on sites:write.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/leads", deps.Site.GetLeads)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/leads/token", deps.Site.RegenerateLeadToken)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/leads", deps.Site.GetLeads)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/leads/token", deps.Site.RegenerateLeadToken)
 						// The routing (slice H): where the site's leads land — it
 						// re-provisions the intake, so it sits on sites:write.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/leads/routing", deps.Site.UpdateLeadRouting)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Put("/{siteId}/leads/routing", deps.Site.UpdateLeadRouting)
 						// Named forms (migration 000152): the site's whole form
 						// set — each with its own field set, webhook node,
 						// credential and destination. The /leads routes above
@@ -1962,17 +1993,17 @@ func New(deps Deps) http.Handler {
 						// touch the workspace (forms.json + auto-commit), so they
 						// sit on sites:write; the listing, the runs journal and
 						// the destination picker read under sites:read.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/forms", deps.Site.ListSiteForms)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/forms", deps.Site.CreateSiteForm)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/forms", deps.Site.ListSiteForms)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/forms", deps.Site.CreateSiteForm)
 						// The picker's candidates: the project's automations and
 						// the webhook nodes each already has. Static, so it is
 						// registered before any {formId} route at this depth.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/forms/destinations", deps.Site.ListFormDestinations)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/forms/{formId}", deps.Site.UpdateSiteForm)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/forms/{formId}/destination", deps.Site.SetFormDestination)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/forms/{formId}/token", deps.Site.RegenerateFormToken)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/forms/{formId}/runs", deps.Site.ListFormRuns)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/forms/{formId}", deps.Site.DeleteSiteForm)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/forms/destinations", deps.Site.ListFormDestinations)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Patch("/{siteId}/forms/{formId}", deps.Site.UpdateSiteForm)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Put("/{siteId}/forms/{formId}/destination", deps.Site.SetFormDestination)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/forms/{formId}/token", deps.Site.RegenerateFormToken)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/forms/{formId}/runs", deps.Site.ListFormRuns)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Delete("/{siteId}/forms/{formId}", deps.Site.DeleteSiteForm)
 						// Pages (slice 3, studio stage 3): the site's route
 						// inventory and one new page's write. The listing joins
 						// the kit's 'pages' collection with the .astro files the
@@ -1980,18 +2011,23 @@ func New(deps Deps) http.Handler {
 						// (sites:read); the create lands a collection entry and
 						// auto-commits, so it sits on sites:write like every
 						// other workspace write.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/pages", deps.Site.ListSitePages)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/pages", deps.Site.CreateSitePage)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/pages", deps.Site.ListSitePages)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Post("/{siteId}/pages", deps.Site.CreateSitePage)
 						// The header and footer toggles of one template page:
 						// the flags live in its 'pages' collection entry, the
 						// write auto-commits, so it sits on sites:write.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/pages/chrome", deps.Site.SetSitePageChrome)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Patch("/{siteId}/pages/chrome", deps.Site.SetSitePageChrome)
 						// The code view behind one page: reading its file text is
 						// sites:read; saving it replaces the file and auto-commits,
 						// so it sits on sites:write like every other workspace
 						// write.
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/pages/source", deps.Site.GetSitePageSource)
-						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/pages/source", deps.Site.SaveSitePageSource)
+						r.With(require.SiteEntity(iam.ActionSitesRead)).Get("/{siteId}/pages/source", deps.Site.GetSitePageSource)
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Put("/{siteId}/pages/source", deps.Site.SaveSitePageSource)
+						// The danger zone's removal of one page: the file the
+						// inventory reported is named by ?file=, the unlink
+						// auto-commits like every other workspace write, and
+						// the page answering the site's root is refused.
+						r.With(require.SiteEntity(iam.ActionSitesWrite)).Delete("/{siteId}/pages", deps.Site.DeleteSitePage)
 					})
 				}
 
@@ -2003,8 +2039,11 @@ func New(deps Deps) http.Handler {
 				// project-scoped targets.
 				if deps.Site != nil {
 					r.Route("/publish-targets", func(r chi.Router) {
-						read := require.Project(iam.ActionConnectionsRead)
-						write := require.Project(iam.ActionConnectionsWrite)
+						// The module gate, but the connections permissions: a target is
+						// a credential-bearing integration (decision 6), and it is only
+						// ever reachable from the sites editor.
+						read := require.Sites(iam.ActionConnectionsRead)
+						write := require.Sites(iam.ActionConnectionsWrite)
 						r.With(read).Get("/", deps.Site.ListPublishTargets)
 						r.With(write, httpmw.RequireJSONContentType()).Post("/", deps.Site.CreatePublishTarget)
 						r.With(write, httpmw.RequireJSONContentType()).Patch("/{targetId}", deps.Site.UpdatePublishTarget)
@@ -2045,7 +2084,7 @@ func New(deps Deps) http.Handler {
 						// the conversation side, and the task side needs tasks:write. The
 						// service links the existing files row (nothing is re-uploaded) and
 						// is idempotent, so a repeat returns the attachment it already has.
-						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead), require.Project(iam.ActionTasksWrite), httpmw.RequireJSONContentType()).
+						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead), require.Project(iam.ActionTasksWrite), require.CrossProjectTasks(), httpmw.RequireJSONContentType()).
 							Post("/{conversationId}/attachments/{attachmentId}/attach-to-task", deps.Conversation.AttachConversationAttachmentToTask)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/stop", deps.Conversation.StopConversation)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/pause", deps.Conversation.PauseConversation)

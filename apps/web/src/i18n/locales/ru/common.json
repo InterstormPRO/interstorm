@@ -80,6 +80,7 @@
 				"memberRoles": "Роли участника",
 				"memberDescription": "Описание участника",
 				"site": "Сайт",
+				"page": "Страница",
 				"generic": "Элемент",
 				"attachmentLimits": "Лимиты вложений"
 			}

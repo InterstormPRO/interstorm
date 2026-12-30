@@ -2,8 +2,10 @@
 // The code view is the active page's own file: it reads the workspace source by
 // the inventory's file path, saves an edit through the source route and hands
 // the studio an onSaved so the frame republishes. What must hold: a save sends
-// the whole draft, a non-object JSON entry is refused before the request, and
-// a read-only visitor never gets a Save action.
+// the whole draft, a non-object JSON entry is refused before the request, a
+// read-only visitor never gets a Save or a Delete action, and the removal asks
+// once before it unlinks the file — except for the home page, which the panel
+// only explains.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -68,16 +70,23 @@ const LANDING = pageFixture({
 	title: "Landing",
 });
 const ABOUT = pageFixture({});
+const HOME = pageFixture({
+	route: "/",
+	file: "src/content/pages/home.json",
+	entry: "home",
+	title: "Home",
+});
 
 const SOURCES: Record<string, string> = {
 	"src/pages/landing.astro": "<h1>Landing</h1>\n",
 	"src/content/pages/about.json": '{\n  "title": "About"\n}\n',
+	"src/content/pages/home.json": '{\n  "title": "Home"\n}\n',
 };
 
 function renderCodeView({
 	activeRoute = "/landing",
 	canWrite = true,
-	pages = [LANDING, ABOUT],
+	pages = [LANDING, ABOUT, HOME],
 }: {
 	activeRoute?: string;
 	canWrite?: boolean;
@@ -91,6 +100,7 @@ function renderCodeView({
 	});
 	client.setQueryData(sitePagesQueryOptions(PROJECT, SITE_ID).queryKey, pages);
 	const onSaved = vi.fn();
+	const onDeleted = vi.fn();
 	render(
 		<QueryClientProvider client={client}>
 			<SiteStudioCodeView
@@ -99,10 +109,11 @@ function renderCodeView({
 				activeRoute={activeRoute}
 				canWrite={canWrite}
 				onSaved={onSaved}
+				onDeleted={onDeleted}
 			/>
 		</QueryClientProvider>,
 	);
-	return { client, onSaved };
+	return { client, onSaved, onDeleted };
 }
 
 beforeEach(() => {
@@ -136,6 +147,19 @@ beforeEach(() => {
 					kind: body.file.endsWith(".json") ? "template" : "custom",
 					size: body.content.length,
 					updated_at: UPDATED_AT,
+				},
+			},
+		}),
+	);
+	h.del.mockImplementation(
+		async (_url: string, opts?: { params?: { file?: string } }) => ({
+			data: {
+				data: {
+					file: opts?.params?.file ?? "",
+					kind: (opts?.params?.file ?? "").endsWith(".json")
+						? "template"
+						: "custom",
+					route: "/deleted",
 				},
 			},
 		}),
@@ -204,7 +228,47 @@ describe("SiteStudioCodeView", () => {
 		expect(editor).toHaveAttribute("readonly");
 		expect(screen.getByText("Read only")).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Delete page" })).toBeNull();
 		expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+	});
+
+	it("asks before it unlinks the page's own file", async () => {
+		const user = userEvent.setup();
+		const { onDeleted, onSaved } = renderCodeView();
+
+		await screen.findByLabelText("Page source");
+		await user.click(screen.getByRole("button", { name: "Delete page" }));
+
+		expect(await screen.findByText("Delete /landing?")).toBeInTheDocument();
+		expect(h.del).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole("button", { name: "Delete" }));
+
+		await waitFor(() => {
+			expect(h.del).toHaveBeenCalledWith(
+				`/projects/${PROJECT}/sites/${SITE_ID}/pages`,
+				{ params: { file: "src/pages/landing.astro" } },
+			);
+		});
+		await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+		await waitFor(() => expect(onSaved).toHaveBeenCalled());
+		// Removal is its own write: it never goes through the source route, which
+		// would leave the file behind with new text in it.
+		expect(h.put).not.toHaveBeenCalled();
+		expect(h.del).toHaveBeenCalledTimes(1);
+	});
+
+	it("explains that the home page stays", async () => {
+		renderCodeView({ activeRoute: "/" });
+
+		await screen.findByLabelText("Page source");
+		expect(
+			screen.getByText(
+				"The home page cannot be deleted — the site must always answer /.",
+			),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Delete page" })).toBeNull();
+		expect(h.del).not.toHaveBeenCalled();
 	});
 
 	it("says when no page on the site answers the route", async () => {

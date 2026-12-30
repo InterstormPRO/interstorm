@@ -80,6 +80,7 @@
 				"memberRoles": "Member roles",
 				"memberDescription": "Member description",
 				"site": "Site",
+				"page": "Page",
 				"generic": "Item",
 				"attachmentLimits": "Attachment limits"
 			}

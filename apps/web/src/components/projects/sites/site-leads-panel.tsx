@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Check, Code, Copy, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,7 +37,11 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { notifyError } from "@/lib/notify";
-import { listProjectMembers, projectsQueryOptions } from "@/lib/project-api";
+import {
+	listProjectMembers,
+	projectCrossAccessTargetsQueryOptions,
+	projectsQueryOptions,
+} from "@/lib/project-api";
 import {
 	createSiteForm,
 	deleteSiteForm,
@@ -888,6 +893,35 @@ function FormDestination({
 	const destinationsQuery = useQuery(
 		siteFormDestinationsQueryOptions(projectId, siteId),
 	);
+	// The receiver project stopped being "any project I can browse". A site files
+	// leads only where a super admin put it on the cross-project allow-list, and
+	// that list — not the project directory — is what the picker offers: a choice
+	// the save would refuse is not a choice. When the list does not bind the site
+	// (a project outside the site kind) the directory keeps its old meaning.
+	const crossQuery = useQuery(projectCrossAccessTargetsQueryOptions(projectId));
+	const constrained = crossQuery.data?.constrained === true;
+	const allowedDestinations = constrained
+		? (crossQuery.data?.targets ?? []).filter(
+				(target) => target.project_id !== projectId,
+			)
+		: (projectsQuery.data?.items ?? [])
+				.filter((item) => item.id !== projectId)
+				.map((item) => ({
+					project_id: item.id,
+					name: item.name,
+					op: "",
+				}));
+	// A destination saved while the grant was in force and revoked since stays in
+	// the list under its own name: the form is still routing there, and hiding it
+	// would leave the user looking at "own project" while the server says
+	// otherwise. The warning below is what tells them it no longer holds.
+	const savedOffList =
+		project.length > 0 &&
+		constrained &&
+		!allowedDestinations.some((target) => target.project_id === project);
+	const savedName =
+		(projectsQuery.data?.items ?? []).find((item) => item.id === project)
+			?.name ?? project;
 	// The assignee has to be a member of the project the task lands in, so the
 	// roster follows the routing target.
 	const targetProjectId =
@@ -990,26 +1024,48 @@ function FormDestination({
 						<Select
 							value={project || OWN_PROJECT}
 							disabled={!canWrite}
-							onValueChange={(value) =>
-								setProject(!value || value === OWN_PROJECT ? "" : value)
-							}
+							onValueChange={(value) => {
+								const next = !value || value === OWN_PROJECT ? "" : value;
+								// The assignee must belong to the receiver, so a changed
+								// receiver invalidates the picked member.
+								if (next !== project) setAssignee("");
+								setProject(next);
+							}}
 						>
-							<SelectTrigger className="h-8 text-xs">
+							<SelectTrigger
+								className="h-8 text-xs"
+								aria-label={t("sites.detail.leads.dest.project")}
+							>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value={OWN_PROJECT}>
 									{t("sites.detail.leads.dest.ownProject")}
 								</SelectItem>
-								{(projectsQuery.data?.items ?? [])
-									.filter((item) => item.id !== projectId)
-									.map((item) => (
-										<SelectItem key={item.id} value={item.id}>
-											{item.name}
-										</SelectItem>
-									))}
+								{savedOffList && (
+									<SelectItem value={project}>{savedName}</SelectItem>
+								)}
+								{allowedDestinations.map((target) => (
+									<SelectItem key={target.project_id} value={target.project_id}>
+										{target.name || target.project_id}
+									</SelectItem>
+								))}
 							</SelectContent>
 						</Select>
+						{constrained && allowedDestinations.length === 0 ? (
+							<p className="text-xs text-muted-foreground">
+								{t("sites.detail.leads.dest.projectNone")}
+							</p>
+						) : (
+							<p className="text-xs text-muted-foreground">
+								{t("sites.detail.leads.dest.projectHint")}
+							</p>
+						)}
+						{savedOffList && (
+							<p className="text-xs text-amber-500">
+								{t("sites.detail.leads.dest.projectRevoked")}
+							</p>
+						)}
 					</div>
 				) : (
 					<div className="space-y-1.5">
@@ -1159,9 +1215,30 @@ function FormRuns({
 		siteFormRunsQueryOptions(projectId, siteId, form.id),
 	);
 	const runs = data?.items ?? [];
+	// A lead filed in another project is still this form's lead, and the ledger is
+	// where the owner checks it arrived. The receiver's name comes from the
+	// directory the destination panel already warmed; a project no longer listed
+	// (left, archived, or simply not readable here) is named by its id.
+	const foreignTarget =
+		form.destination_kind === "lead_task" &&
+		form.target_project_id.length > 0 &&
+		form.target_project_id !== projectId;
+	const projectsQuery = useQuery({
+		...projectsQueryOptions(),
+		enabled: foreignTarget,
+	});
+	const targetName =
+		(projectsQuery.data?.items ?? []).find(
+			(item) => item.id === form.target_project_id,
+		)?.name ?? form.target_project_id;
 
 	return (
 		<div className="divide-y divide-border/40">
+			{foreignTarget && (
+				<p className="px-5 py-2 text-xs text-muted-foreground">
+					{t("sites.detail.leads.dest.runsTarget", { project: targetName })}
+				</p>
+			)}
 			{isLoading ? (
 				<div className="px-5 py-4">
 					<Skeleton className="h-6 w-48 rounded-lg" />
@@ -1191,6 +1268,18 @@ function FormRuns({
 							<span className="text-xs text-muted-foreground font-mono">
 								{run.id.slice(0, 8)}
 							</span>
+							{run.task_id && (
+								<Link
+									to="/projects/$projectId/tasks/$taskId"
+									params={{
+										projectId: form.target_project_id || projectId,
+										taskId: run.task_id,
+									}}
+									className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
+								>
+									{t("sites.detail.leads.dest.openTask")}
+								</Link>
+							)}
 							<span className="text-xs text-muted-foreground ml-auto">
 								{new Date(run.started_at).toLocaleString()}
 							</span>

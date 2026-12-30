@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockGet, mockPost, mockPut } = vi.hoisted(() => ({
+const { mockGet, mockPost, mockPut, mockDelete } = vi.hoisted(() => ({
 	mockGet: vi.fn(),
 	mockPost: vi.fn(),
 	mockPut: vi.fn(),
+	mockDelete: vi.fn(),
 }));
 
 vi.mock("./api-client", () => ({
@@ -13,7 +14,7 @@ vi.mock("./api-client", () => ({
 			post: mockPost,
 			put: mockPut,
 			patch: vi.fn(),
-			delete: vi.fn(),
+			delete: mockDelete,
 		},
 	},
 }));
@@ -23,6 +24,7 @@ import {
 	collectionRelativeEntry,
 	contentCollectionsQueryOptions,
 	contentEntryQueryOptions,
+	deleteSitePage,
 	duplicateSlug,
 	EMPTY_SITE_BRANDING,
 	ensureSiteWorkspaceFolder,
@@ -31,6 +33,7 @@ import {
 	imagePageForEntry,
 	imagePageForSitePage,
 	isReservedSiteSlug,
+	isSiteHomePageFile,
 	isValidSiteSlug,
 	listSiteImages,
 	SITE_PAGE_SOURCE_MAX_BYTES,
@@ -478,6 +481,7 @@ describe("page source api", () => {
 	beforeEach(() => {
 		mockGet.mockReset();
 		mockPut.mockReset();
+		mockDelete.mockReset();
 	});
 
 	it("reads the source by file query parameter", async () => {
@@ -520,5 +524,51 @@ describe("page source api", () => {
 			"/projects/proj-1/sites/site-1/pages/source",
 			input,
 		);
+	});
+
+	// The removal rides the collection route rather than the source one: what it
+	// takes is the page, not a version of its text.
+	it("removes the page's own file by query parameter", async () => {
+		const gone = {
+			file: "src/pages/old.astro",
+			kind: "custom",
+			route: "/old",
+		};
+		mockDelete.mockResolvedValue({ data: { data: gone } });
+
+		await expect(
+			deleteSitePage("proj-1", "site-1", "src/pages/old.astro"),
+		).resolves.toEqual(gone);
+		expect(mockDelete).toHaveBeenCalledWith(
+			"/projects/proj-1/sites/site-1/pages",
+			{ params: { file: "src/pages/old.astro" } },
+		);
+	});
+});
+
+// The service refuses to unlink the page that answers the root
+// (409 SITE_PAGE_HOME_PROTECTED), so the studio explains it instead of offering
+// the call. The mirror of that rule has to agree on which file answers "/": the
+// kit's own home/index entry, or a top-level index markup file — while an index
+// inside a folder belongs to that folder and stays deletable.
+describe("isSiteHomePageFile", () => {
+	it("names the root entry of the pages collection", () => {
+		expect(isSiteHomePageFile("src/content/pages/home.json")).toBe(true);
+		expect(isSiteHomePageFile("src/content/pages/index.json")).toBe(true);
+		expect(isSiteHomePageFile(" src/content/pages/home.json ")).toBe(true);
+		expect(isSiteHomePageFile("src/content/pages/about.json")).toBe(false);
+		// A localized home is a folder's entry, not the root the kit answers.
+		expect(isSiteHomePageFile("src/content/pages/ru/home.json")).toBe(false);
+	});
+
+	it("names a top-level index markup file", () => {
+		expect(isSiteHomePageFile("src/pages/index.astro")).toBe(true);
+		expect(isSiteHomePageFile("src/pages/Index.astro")).toBe(true);
+		expect(isSiteHomePageFile("src/pages/index.html")).toBe(true);
+		expect(isSiteHomePageFile("src/pages/about.astro")).toBe(false);
+		expect(isSiteHomePageFile("src/pages/blog/index.astro")).toBe(false);
+		// No source extension means no page the inventory would list.
+		expect(isSiteHomePageFile("src/pages/index")).toBe(false);
+		expect(isSiteHomePageFile("")).toBe(false);
 	});
 });

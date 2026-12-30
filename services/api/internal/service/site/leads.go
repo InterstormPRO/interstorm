@@ -107,6 +107,15 @@ type leadMembers interface {
 	FindMember(ctx context.Context, projectID, accountID uuid.UUID) (*projectdom.ProjectMember, error)
 }
 
+// leadCrossGate is the slice of the project domain the routing asks before it
+// writes anywhere but at home: may the acting project perform the operation in
+// that target. Membership answers "this person could file the task by hand"; the
+// allow-list answers "this site is allowed to file tasks there", and the second
+// one is a super admin's decision (migration 000155).
+type leadCrossGate interface {
+	EnsureCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error
+}
+
 // WithLeads wires the lead intake's collaborators — the automation engine
 // that owns the webhook node, the task service the inbox task is created
 // through and the project member repository the routing resolves through.
@@ -121,6 +130,16 @@ func (s *Service) WithLeads(automations leadAutomations, tasks leadTasks, member
 	s.leadsAutomations = automations
 	s.leadsTasks = tasks
 	s.leadsMembers = members
+	return s
+}
+
+// WithCrossProjectGate wires the allow-list a lead routing reads before it
+// provisions anything in another project. Required for that one case: an unwired
+// gate refuses the write rather than letting it through, so a build that forgets
+// the option cannot open the hole the list exists to close. Routing into the site's
+// own project never asks it.
+func (s *Service) WithCrossProjectGate(gate leadCrossGate) *Service {
+	s.leadsCross = gate
 	return s
 }
 

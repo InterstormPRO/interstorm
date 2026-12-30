@@ -23,6 +23,11 @@ Feature: Site studio
   launch a container never reaches "Ready". The scenarios below then skip rather
   than fail: they assert what a ready site does, not that provisioning works.
 
+  Every project is born with its sites module switched off, and the whole studio
+  answers 403 until a super admin switches it on — so the spec turns it on right
+  after creating its project. The gate itself is a route guard covered by the Go
+  tests; nothing here depends on it being refused.
+
   @authenticated
   Rule: The studio opens on a ready site
 

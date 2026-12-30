@@ -6,6 +6,7 @@
 			"subtitle": "Configure project settings, roles, and permissions",
 			"nav": {
 				"general": "General",
+				"access": "Access",
 				"sections": "Sections",
 				"roles": "Roles",
 				"taskStatuses": "Task Statuses",
@@ -1542,7 +1543,12 @@
 					"node": "Webhook node",
 					"createNode": "Create a webhook node (recommended)",
 					"nodeHint": "An existing api_trigger node posts into its own graph; creating one gives this form its own entry and token.",
-					"noAutomation": "This project has no automations yet — create one to point the form at it."
+					"noAutomation": "This project has no automations yet — create one to point the form at it.",
+					"projectHint": "Only projects on this site's access list are offered; a super admin grants them under the project's Access settings.",
+					"projectNone": "This site's access list has no receiving project — leads can only land in the site's own project.",
+					"projectRevoked": "The grant for this receiver was revoked: new submissions are refused there until a super admin restores it.",
+					"runsTarget": "Leads from this form are filed in {{project}}.",
+					"openTask": "Task"
 				},
 				"code": {
 					"title": "Form code",
@@ -1599,7 +1605,6 @@
 					"empty": "The file is empty.",
 					"readFailed": "Could not read the file."
 				}
-
 			},
 			"hosting": {
 				"title": "Public address",
@@ -2179,7 +2184,15 @@
 					"empty": "The source cannot be empty.",
 					"tooLarge": "The source is larger than 256 KB.",
 					"badJson": "The entry must be a JSON object."
-				}
+				},
+				"delete": "Delete page",
+				"deleting": "Deleting…",
+				"deleteConfirmTitle": "Delete {{route}}?",
+				"deleteConfirmDescription": "The file is unlinked and committed to the site's repository. Nothing is published: the live site keeps answering {{route}} until you publish again. The menu, the footer links and the page's picture folder are left as they are.",
+				"deleteHint": "The page's own file: {{file}}",
+				"deleteProtected": "The home page cannot be deleted — the site must always answer /.",
+				"deleteCancel": "Cancel",
+				"deleteConfirm": "Delete"
 			},
 			"preview": {
 				"label": "Preview",
@@ -2512,6 +2525,38 @@
 		}
 	},
 	"settings": {
+		"access": {
+			"kindTitle": "Project kind and modules",
+			"kindDescription": "What this project may do beyond its own boundaries. Only a super admin sees this block.",
+			"kindLabel": "Project type",
+			"types": {
+				"standard": "Standard",
+				"site": "Site"
+			},
+			"kindHints": {
+				"standard": "Tasks, documents and mail, without the site builder.",
+				"site": "A front-facing project: its own pages and lead forms."
+			},
+			"moduleLabel": "Sites module",
+			"moduleHint": "While it is off, every Sites page answers 403 and the section is hidden from the menu. Published pages and their form intake keep working either way.",
+			"crossTitle": "Access to other projects",
+			"crossDescription": "The projects this one may create and update tasks in. Writing a task still needs the member's own right in the target project: the allow-list opens the door, it never impersonates anyone.",
+			"crossNeedsSite": "Only takes effect while the project is marked as a site; the list itself is kept.",
+			"crossEmpty": "No project is allowed.",
+			"addTarget": "Add project",
+			"noCandidates": "No other projects",
+			"removeTarget": "Remove access",
+			"targetGone": "project deleted",
+			"ops": {
+				"tasks": "Tasks"
+			},
+			"noPermission": "Only a super admin can change this.",
+			"errors": {
+				"updateFailed": "Could not change the access.",
+				"grantFailed": "Could not add the project.",
+				"revokeFailed": "Could not remove the project."
+			}
+		},
 		"sections": {
 			"title": "Sections",
 			"description": "Choose which sections this project shows in the navigation. Hidden sections keep working: pages stay reachable by direct link, and deploys and lead forms are unaffected.",
@@ -2520,12 +2565,10 @@
 				"updateFailed": "Failed to update sections. Please try again."
 			},
 			"items": {
-				"sites": "Sites",
 				"environments": "Environments",
 				"mail": "Mail"
 			},
 			"descriptions": {
-				"sites": "Websites built in this project.",
 				"environments": "Deployment environments for the project's sites.",
 				"mail": "The project's service-desk mailboxes."
 			}
@@ -4665,7 +4708,13 @@
 				"mailHandleReplied": "replied",
 				"mailHandleRepliedHint": "a letter arrived from outside the team",
 				"mailHandleTimeout": "timeout",
-				"mailHandleTimeoutHint": "the deadline passed with no answer"
+				"mailHandleTimeoutHint": "the deadline passed with no answer",
+				"createProjectLabel": "Receiving project",
+				"createProjectHome": "This project (default)",
+				"createProjectHint": "The task is created in this project.",
+				"createProjectNone": "No receiving project is allowed for this site — a super admin grants them under the project's Access settings — so the task stays in this project.",
+				"createProjectForeignHint": "The task is filed in the receiving project: its parent is dropped (a task cannot be a child across projects) and this board's fields — status, assignees, custom fields — are not carried over.",
+				"createProjectRevoked": "This project is no longer on the site's access list; the block is refused on save until a super admin grants it again."
 			},
 			"target": {
 				"label": "Applies to",
@@ -4684,7 +4733,11 @@
 				"matchMode": {
 					"any": "Any match",
 					"all": "All match"
-				}
+				},
+				"ownProject": "This project",
+				"foreignTaskPlaceholder": "Task id in the receiving project",
+				"foreignTaskHint": "The access list opens a write, not a read: enter the task's id — the builder cannot list another project's tasks.",
+				"projectLabel": "Target project"
 			},
 			"description": {
 				"dueDateAt": "At due date",

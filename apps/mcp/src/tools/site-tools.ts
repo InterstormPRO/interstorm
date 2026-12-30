@@ -764,7 +764,14 @@ export function getSiteTools(): Tool[] {
 				"into a task in Interstorm PRO behind the provisioned anti-spam " +
 				"graph, routed by leadProjectId (null is the site's own project), " +
 				"tags and assigneeId; the intake automation and its inbox task are " +
-				"created for the form. kind 'automation' posts the submission to an " +
+				"created for the form. A site may file leads in another project only " +
+				"while that project sits on the site's cross-project allow-list, which " +
+				"only a super admin edits (the project's Access settings); past it the " +
+				"write answers CROSS_PROJECT_ACCESS_DENIED, and the receiver's own " +
+				"membership and assignee rules answer " +
+				"LEAD_ROUTING_TARGET_FORBIDDEN and LEAD_ASSIGNEE_INVALID — a grant " +
+				"opens the door to write, it never lets the receiver's tasks be read. " +
+				"kind 'automation' posts the submission to an " +
 				"automation's webhook node: automationId has to come from " +
 				"list_site_form_destinations, and nodeId null lets the service " +
 				"create the node itself (omit it unless the form must join an " +
@@ -801,8 +808,9 @@ export function getSiteTools(): Tool[] {
 					leadProjectId: {
 						type: "string",
 						description:
-							"lead_task only: the project the task lands in. Null (the default) " +
-							"is the site's own project.",
+							"lead_task only: the project the task lands in, which a site " +
+							"project may pick only from its cross-project allow-list. " +
+							"Null (the default) is the site's own project.",
 					},
 					tags: {
 						type: "array",
@@ -813,7 +821,8 @@ export function getSiteTools(): Tool[] {
 					assigneeId: {
 						type: "string",
 						description:
-							"lead_task only: the member the task is assigned to by default.",
+							"lead_task only: the member the task is assigned to by default, " +
+							"taken from the receiving project's members.",
 					},
 					automationId: {
 						type: "string",

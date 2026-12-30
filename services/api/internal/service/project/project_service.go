@@ -282,9 +282,19 @@ func (s *Service) Create(ctx context.Context, in projectdom.CreateProjectInput) 
 		Description:  strings.TrimSpace(in.Description),
 		TaskIDPrefix: prefix,
 		Settings:     cloneSettings(in.Settings),
+		Type:         strings.TrimSpace(in.Type),
 		CreatedBy:    in.CreatedBy,
 		CreatedAt:    now,
 	}
+	if p.Type == "" {
+		p.Type = projectdom.ProjectTypeStandard
+	}
+	if p.Type != projectdom.ProjectTypeStandard && p.Type != projectdom.ProjectTypeSite {
+		return nil, projectdom.ErrTypeInvalid
+	}
+	// The site kind switches the sites module on once (the handler is what
+	// restricts the kind to a super admin); afterwards the flag is independent.
+	p.SitesEnabled = p.Type == projectdom.ProjectTypeSite
 
 	setup := projectdom.ProjectSetup{Creator: in.CreatedBy, CreatorRole: defaultroles.ProjectAdmin}
 	for _, r := range defaultroles.Instantiate(p.ID) {
@@ -407,7 +417,12 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in projectdom.Update
 // hides the nav entry, nothing else — API routes, data, live deploys and lead
 // webhooks keep working, and a direct URL still opens the page. An absent key
 // means enabled, so existing projects need no migration.
-var ProjectSectionKeys = []string{"sites", "environments", "mail"}
+//
+// 'sites' is not one of them (migration 000155): its module is gated by the
+// super admin's projects.sites_enabled flag, which refuses the API rather than
+// only hiding the tab, so the soft key would be a second, weaker source of
+// truth. A stored "sites" value is ignored.
+var ProjectSectionKeys = []string{"environments", "mail"}
 
 // UpdateSections flips the soft section toggles stored under the project's
 // settings["sections"] map. It merges rather than replaces: keys the caller
@@ -456,6 +471,212 @@ func (s *Service) UpdateSections(ctx context.Context, id uuid.UUID, sections map
 		"changes": []string{"sections"},
 	})
 	return p, nil
+}
+
+// UpdateAccess writes the super-admin half of the project: its kind and the
+// sites module flag. Assigning the site kind switches the module on once; the
+// caller may still turn the flag off afterwards, and taking the kind back
+// leaves the project's sites and their data untouched — the module gate is what
+// decides whether they are reachable.
+func (s *Service) UpdateAccess(ctx context.Context, id uuid.UUID, in projectdom.UpdateAccessInput) (*projectdom.Project, error) {
+	p, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	newType := p.Type
+	if in.Type != nil {
+		newType = strings.TrimSpace(*in.Type)
+		if newType == "" {
+			newType = projectdom.ProjectTypeStandard
+		}
+		if newType != projectdom.ProjectTypeStandard && newType != projectdom.ProjectTypeSite {
+			return nil, projectdom.ErrTypeInvalid
+		}
+	}
+	newSites := p.SitesEnabled
+	if newType == projectdom.ProjectTypeSite && in.Type != nil && p.Type != projectdom.ProjectTypeSite {
+		// The kind switches the module on once, unless the request names the
+		// flag explicitly — an admin pausing a site in the same write means it.
+		newSites = true
+	}
+	if in.SitesEnabled != nil {
+		newSites = *in.SitesEnabled
+	}
+	if newType == p.Type && newSites == p.SitesEnabled {
+		return p, nil
+	}
+
+	sites := newSites
+	typ := newType
+	if err := s.repo.UpdateAccess(ctx, id, &typ, &sites); err != nil {
+		return nil, err
+	}
+	p.Type = newType
+	p.SitesEnabled = newSites
+
+	var changes []string
+	if typ != "" {
+		changes = append(changes, "type")
+	}
+	changes = append(changes, "sites_enabled")
+	s.record(ctx, p.ID, events.EntityProject, p.ID, TopicProjectUpdated, map[string]any{
+		"name":    p.Name,
+		"changes": changes,
+	})
+	return p, nil
+}
+
+// SitesEnabled reports whether the project's sites module is on. A project that
+// cannot be read answers the closed state, so a gate never fails open on a
+// deleted or missing row.
+func (s *Service) SitesEnabled(ctx context.Context, id uuid.UUID) (bool, error) {
+	p, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, projectdom.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return p.SitesEnabled, nil
+}
+
+// ListCrossAccess returns the project's cross-project allow-list.
+func (s *Service) ListCrossAccess(ctx context.Context, projectID uuid.UUID) ([]*projectdom.CrossAccess, error) {
+	return s.repo.ListCrossAccess(ctx, projectID)
+}
+
+// GrantCrossAccess adds one target project to the allow-list. The target has to
+// exist: a dangling grant would read as a permission for a project nobody can
+// see. Granting the same pair twice is idempotent.
+func (s *Service) GrantCrossAccess(ctx context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error) {
+	if grant.Op == "" {
+		grant.Op = projectdom.CrossOpTasks
+	}
+	if !projectdom.ValidCrossOp(grant.Op) {
+		return nil, projectdom.ErrCrossAccessOpInvalid
+	}
+	if grant.ProjectID == grant.TargetProjectID {
+		return nil, projectdom.ErrCrossAccessSelf
+	}
+	if _, err := s.repo.FindByID(ctx, grant.TargetProjectID); err != nil {
+		if errors.Is(err, projectdom.ErrNotFound) {
+			return nil, projectdom.ErrCrossAccessTargetMissing
+		}
+		return nil, err
+	}
+	if grant.ID == uuid.Nil {
+		grant.ID = uuid.New()
+	}
+	if grant.CreatedAt.IsZero() {
+		grant.CreatedAt = time.Now()
+	}
+	return s.repo.GrantCrossAccess(ctx, grant)
+}
+
+// RevokeCrossAccess removes one grant from the allow-list.
+func (s *Service) RevokeCrossAccess(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error {
+	if op == "" {
+		op = projectdom.CrossOpTasks
+	}
+	if !projectdom.ValidCrossOp(op) {
+		return projectdom.ErrCrossAccessOpInvalid
+	}
+	return s.repo.RevokeCrossAccess(ctx, projectID, targetProjectID, op)
+}
+
+// CanCrossProject reports the project-side half of a cross-project write: the
+// acting project must carry the site kind and hold a grant naming the target.
+// The caller still has to authorize the acting account's action inside the
+// target project — both halves are required.
+func (s *Service) CanCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error) {
+	if op == "" {
+		op = projectdom.CrossOpTasks
+	}
+	if projectID == targetProjectID || !projectdom.ValidCrossOp(op) {
+		return false, nil
+	}
+	p, err := s.repo.FindByID(ctx, projectID)
+	if err != nil {
+		if errors.Is(err, projectdom.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	if !p.IsSiteType() {
+		return false, nil
+	}
+	return s.repo.HasCrossAccess(ctx, projectID, targetProjectID, op)
+}
+
+// EnsureCrossProject is CanCrossProject turned into a decision instead of a flag.
+// Writing in one's own project is never gated; a project outside the site kind
+// keeps the reach its members' and agents' IAM gives it, which is the behavior the
+// allow-list did not change; a site project needs the grant naming the target. An
+// unreadable acting project fails closed — a refusal the super admin can see and
+// fix is cheaper than a task that landed in the wrong place.
+func (s *Service) EnsureCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error {
+	if projectID == targetProjectID {
+		return nil
+	}
+	if op == "" {
+		op = projectdom.CrossOpTasks
+	}
+	if !projectdom.ValidCrossOp(op) {
+		return projectdom.ErrCrossProjectNotAllowed
+	}
+	p, err := s.repo.FindByID(ctx, projectID)
+	if err != nil {
+		if errors.Is(err, projectdom.ErrNotFound) {
+			return projectdom.ErrCrossProjectNotAllowed
+		}
+		return err
+	}
+	if !p.IsSiteType() {
+		return nil
+	}
+	allowed, err := s.repo.HasCrossAccess(ctx, projectID, targetProjectID, op)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return projectdom.ErrCrossProjectNotAllowed
+	}
+	return nil
+}
+
+// CrossAccessTargets answers the pickers that offer a cross-project target: is the
+// list binding this project at all, and which projects does it name. A site keeps
+// its grants in one small super-admin-typed list, so each target is read by id
+// rather than joined; a target whose project is gone is dropped instead of
+// answered, because the grant cannot be used and must not be offered.
+func (s *Service) CrossAccessTargets(ctx context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error) {
+	p, err := s.repo.FindByID(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	view := &projectdom.CrossAccessView{Constrained: p.IsSiteType()}
+	if !view.Constrained {
+		return view, nil
+	}
+	grants, err := s.repo.ListCrossAccess(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	for _, grant := range grants {
+		target, err := s.repo.FindByID(ctx, grant.TargetProjectID)
+		if err != nil {
+			if errors.Is(err, projectdom.ErrNotFound) {
+				continue
+			}
+			return nil, err
+		}
+		view.Targets = append(view.Targets, projectdom.CrossProjectTarget{
+			ProjectID: target.ID,
+			Name:      target.Name,
+			Op:        grant.Op,
+		})
+	}
+	return view, nil
 }
 
 // projectChangedFields lists the fields an update touched, for the activity

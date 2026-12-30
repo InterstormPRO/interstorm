@@ -414,6 +414,11 @@ export const ApiErrorCode = {
 
 	// Site domain errors — see components/projects/sites/* and site-api.ts
 	// (the Sites section, migration 000132_sites.sql).
+	// The project's sites module is switched off: only a super admin turns it
+	// on (projects.sites_enabled, migration 000155), and every project sites
+	// route refuses until then. Published sites and their form intake keep
+	// running, so this is "the editor is closed", not "you lack rights".
+	SiteModuleDisabled: "SITE_MODULE_DISABLED",
 	SiteNotFound: "SITE_NOT_FOUND",
 	SiteSlugTaken: "SITE_SLUG_TAKEN",
 	SiteNameInvalid: "SITE_NAME_INVALID",
@@ -575,6 +580,8 @@ export const ApiErrorCode = {
 	SitePageSourceTooLarge: "SITE_PAGE_SOURCE_TOO_LARGE",
 	// The file belongs to the site kit and is edited through its entries — 400.
 	SitePageSourceKit: "SITE_PAGE_SOURCE_KIT",
+	// The page answering the site's root cannot be deleted — 409.
+	SitePageHomeProtected: "SITE_PAGE_HOME_PROTECTED",
 
 	// Hosting and domain (slice F) — see components/projects/sites/
 	// site-hosting-panel.tsx and site-api.ts.

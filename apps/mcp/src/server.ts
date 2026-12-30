@@ -24,7 +24,7 @@ import { loadPlugins, type PluginContextSection } from "./plugin-loader.js";
 import { GIT_TOOL_NAMES } from "./tools/git-tools.js";
 import { getAllTools, handleToolCall } from "./tools/index.js";
 import { WORKSPACE_TOOL_NAMES } from "./tools/workspace-tools.js";
-import type { InterstormConfig } from "./types/index.js";
+import type { CrossAccessTargets, InterstormConfig } from "./types/index.js";
 
 const REPO_TOOL_NAMES = new Set([
 	"list_repositories",
@@ -33,6 +33,83 @@ const REPO_TOOL_NAMES = new Set([
 	...WORKSPACE_TOOL_NAMES,
 	...GIT_TOOL_NAMES,
 ]);
+
+/** What the single-project pin decided about one requested project id. */
+export type PinVerdict = { ok: true } | { ok: false; message: string };
+
+/**
+ * Builds the check behind the single-project pin (INTERSTORM_PROJECT_ID).
+ *
+ * The pin exists to stop a project-scoped agent from wandering into another
+ * project because some text in its context mentioned one — it is a guardrail on
+ * the model, not a security boundary. The boundary is the API: a call naming a
+ * foreign project passes the cross-project gate (which needs the conversation's
+ * origin project, an allow-list row for the operation and IAM in the target) and
+ * comes back a 403 that formatApiRequestError turns into a readable tool error.
+ *
+ * So the pin releases exactly the projects a super-admin named in the pinned
+ * project's cross-project allow-list and nothing else, and it never decides on
+ * its own: the list is read from the same endpoint the web pickers read, lazily
+ * on the first call that leaves the pinned project, so an ordinary pinned agent
+ * pays no request. Anything the API would refuse stays refused here, including
+ * when the lookup itself fails — the pin has no reason to get creative about a
+ * question it could not ask.
+ *
+ * Exported for testing; `fetchTargets` is the only I/O, so a test can hand in a
+ * counter and never touch the network.
+ */
+export function createProjectPinGuard(
+	pinnedProjectId: string,
+	fetchTargets: (projectId: string) => Promise<CrossAccessTargets>,
+): { check: (projectId: unknown) => Promise<PinVerdict> } {
+	const refusal = (got: unknown, mentionsAllowList: boolean) =>
+		`Error: projectId must be ${pinnedProjectId} in single-project agent mode${
+			mentionsAllowList ? ", or a project on its cross-project allow-list" : ""
+		}. Got ${got}`;
+
+	let pending: Promise<CrossAccessTargets> | null = null;
+	const targets = (): Promise<CrossAccessTargets> => {
+		if (!pending) {
+			// A failed lookup is dropped rather than remembered: the allow-list can
+			// be granted a second later, and a process that cached one transient
+			// error would refuse the site's leads for its whole lifetime.
+			pending = fetchTargets(pinnedProjectId).then(null, (err) => {
+				pending = null;
+				throw err;
+			});
+		}
+		return pending;
+	};
+
+	return {
+		async check(projectId: unknown): Promise<PinVerdict> {
+			if (projectId === pinnedProjectId) return { ok: true };
+			if (typeof projectId !== "string") {
+				return { ok: false, message: refusal(projectId, false) };
+			}
+			let view: CrossAccessTargets;
+			try {
+				view = await targets();
+			} catch {
+				return { ok: false, message: refusal(projectId, false) };
+			}
+			// An unconstrained pinned project is not a site: it has no allow-list,
+			// so the pin means exactly what it meant before sites existed.
+			if (!view.constrained)
+				return { ok: false, message: refusal(projectId, false) };
+			if (view.targets.some((t) => t.project_id === projectId))
+				return { ok: true };
+			const named =
+				view.targets.length > 0
+					? view.targets.map((t) => `"${t.name}" (${t.project_id})`).join(", ")
+					: "none — the allow-list for this project is empty";
+			return {
+				ok: false,
+				message: `${refusal(projectId, true)}\nAllow-list: ${named}`,
+			};
+		},
+	};
+}
 
 /**
  * Creates and configures the Interstorm PRO MCP server.
@@ -93,6 +170,15 @@ export async function createServer(config: InterstormConfig): Promise<Server> {
 		},
 	);
 
+	// See createProjectPinGuard: the pinned project plus whatever its
+	// cross-project allow-list names. Undefined projectId means the caller runs
+	// unpinned and every call is free to name any project it has permission in.
+	const pin = config.projectId
+		? createProjectPinGuard(config.projectId, (projectId) =>
+				apiClient.getCrossAccessTargets(projectId),
+			)
+		: null;
+
 	// Handler for listing available tools (core + plugins)
 	server.setRequestHandler(ListToolsRequestSchema, async (_request) => {
 		const allCoreTools = getAllTools();
@@ -129,19 +215,16 @@ export async function createServer(config: InterstormConfig): Promise<Server> {
 	server.setRequestHandler(CallToolRequestSchema, async (request) => {
 		const { name, arguments: args } = request.params;
 
-		// Validate projectId in single-project mode
-		if (
-			config.projectId &&
-			args &&
-			typeof args === "object" &&
-			"projectId" in args
-		) {
-			if (args.projectId !== config.projectId) {
+		// Validate projectId in single-project mode: the pinned project, or one
+		// of the projects its cross-project allow-list names (sites only).
+		if (pin && args && typeof args === "object" && "projectId" in args) {
+			const verdict = await pin.check(args.projectId);
+			if (!verdict.ok) {
 				return {
 					content: [
 						{
 							type: "text",
-							text: `Error: projectId must be ${config.projectId} in single-project agent mode. Got ${args.projectId}`,
+							text: verdict.message,
 						},
 					],
 					isError: true,

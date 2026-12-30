@@ -199,6 +199,15 @@
 				"prefixTaken": "Tiền tố này đã được một dự án khác sử dụng.",
 				"prefixInvalid": "Tiền tố phải gồm 1–10 chữ in hoa/chữ số (vd: PACA).",
 				"generic": "Đã xảy ra lỗi. Vui lòng thử lại."
+			},
+			"typeLabel": "Loại",
+			"types": {
+				"standard": "Thông thường",
+				"site": "Trang web"
+			},
+			"typeHints": {
+				"standard": "Tác vụ, tài liệu và email.",
+				"site": "Sẽ bật module Trang web."
 			}
 		},
 		"legacyPluginsBanner": {

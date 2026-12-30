@@ -143,10 +143,12 @@ import {
 	mailboxesQueryOptions,
 } from "@/lib/mail-api";
 import { useMemberDirectory } from "@/lib/member-directory";
-import type {
-	CustomFieldDefinition,
-	TaskStatus,
-	TaskType,
+import {
+	type CustomFieldDefinition,
+	type ProjectCrossAccessTarget,
+	projectCrossAccessTargetsQueryOptions,
+	type TaskStatus,
+	type TaskType,
 } from "@/lib/project-api";
 import {
 	browserTimezone,
@@ -505,6 +507,20 @@ const FIELD_UPDATE_ORDER: UpdatableField[] = [
 const CREATE_FIELD_ORDER: UpdatableField[] = FIELD_UPDATE_ORDER.filter(
 	(k) => k !== "parent_task_id",
 );
+
+// Fields whose value names something that lives inside one project — a status, a
+// task type, a sprint, a member, a custom field definition. Every picker in this
+// panel lists the site's own project, so none of them can be carried to a foreign
+// create_task destination; the server checks the same thing on save
+// (assertStatusInProject / assertMemberInProject) and refuses the node.
+const DESTINATION_BOUND_FIELDS: UpdatableField[] = [
+	"task_type_id",
+	"status_id",
+	"sprint_id",
+	"assignee_ids",
+	"reporter_id",
+	"custom_fields",
+];
 
 // The description is stored as BlockNote JSON (one paragraph block per line);
 // the editor here is plain text, so convert both ways.
@@ -1819,6 +1835,13 @@ function TargetTaskPicker({
 				<span className="truncate text-left">
 					{selectedTask ? (
 						taskLabel(selectedTask)
+					) : value ? (
+						// A task this project cannot read — deleted, or one the node was
+						// pointed at from another project. Showing the placeholder over a
+						// saved id would tell the user their config is empty.
+						<span className="font-mono text-muted-foreground">
+							{value.slice(0, 8)}…
+						</span>
 					) : (
 						<span className="text-muted-foreground">
 							{placeholder ??
@@ -2021,6 +2044,7 @@ function TaskTargetSelector({
 	onChange,
 	canEdit,
 	kinds = TASK_TARGET_KINDS,
+	cross,
 }: {
 	projectId: string;
 	target: TaskTarget | undefined;
@@ -2028,9 +2052,18 @@ function TaskTargetSelector({
 	canEdit: boolean;
 	/** Restrict the choices (default: every kind). */
 	kinds?: TaskTargetKind[];
+	/** Projects this node may write in besides its own, from the super admin's
+	 * allow-list. Only a write action on a site project passes it. */
+	cross?: ProjectCrossAccessTarget[];
 }) {
 	const { t } = useTranslation("projects");
 	const kind = target?.kind ?? "self";
+	// Which project the "other task" is chosen in. The grant opens a write, not a
+	// read, so a foreign scope cannot browse: it takes the task id instead, and the
+	// server checks the grant again on save.
+	const [scope, setScope] = useState(projectId);
+	const foreignScope = kind === "other" && scope !== projectId;
+	useEffect(() => setScope(projectId), [projectId]);
 	return (
 		<div className="space-y-1.5">
 			<Select
@@ -2055,16 +2088,74 @@ function TaskTargetSelector({
 					))}
 				</SelectContent>
 			</Select>
-			{kind === "other" && (
-				<TargetTaskPicker
-					projectId={projectId}
-					value={target?.other_task_id ?? ""}
-					onChange={(taskId) =>
-						onChange({ kind: "other", other_task_id: taskId || undefined })
-					}
-					canEdit={canEdit}
-				/>
+			{kind === "other" && cross && cross.length > 0 && (
+				<Select
+					value={scope}
+					onValueChange={(v) => {
+						if (!v || v === scope) return;
+						setScope(v);
+						// The task belongs to the project it was picked in; carrying an id
+						// over would be a config the server has to refuse.
+						onChange({ kind: "other" });
+					}}
+					disabled={!canEdit}
+				>
+					<SelectTrigger
+						className="h-7 w-full text-xs"
+						aria-label={t("automation.nodeConfig.target.projectLabel")}
+					>
+						<SelectValue>
+							{scope === projectId
+								? t("automation.nodeConfig.target.ownProject")
+								: cross.find((d) => d.project_id === scope)?.name || scope}
+						</SelectValue>
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value={projectId}>
+							{t("automation.nodeConfig.target.ownProject")}
+						</SelectItem>
+						{cross.map((destination) => (
+							<SelectItem
+								key={destination.project_id}
+								value={destination.project_id}
+							>
+								{destination.name || destination.project_id}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
 			)}
+			{kind === "other" &&
+				(foreignScope ? (
+					<div className="space-y-1">
+						<Input
+							className="h-8 font-mono text-xs"
+							value={target?.other_task_id ?? ""}
+							disabled={!canEdit}
+							placeholder={t(
+								"automation.nodeConfig.target.foreignTaskPlaceholder",
+							)}
+							onChange={(e) =>
+								onChange({
+									kind: "other",
+									other_task_id: e.target.value.trim() || undefined,
+								})
+							}
+						/>
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.target.foreignTaskHint")}
+						</p>
+					</div>
+				) : (
+					<TargetTaskPicker
+						projectId={projectId}
+						value={target?.other_task_id ?? ""}
+						onChange={(taskId) =>
+							onChange({ kind: "other", other_task_id: taskId || undefined })
+						}
+						canEdit={canEdit}
+					/>
+				))}
 		</div>
 	);
 }
@@ -4009,6 +4100,11 @@ function ActionConfigForm({
 	// update_task's fields, each independently enabled — an unset field is
 	// left untouched on the task; only enabled fields are sent.
 	const isCreate = type === "create_task";
+	// The blocks whose target may name a task in another project — the same set the
+	// server checks (CrossProjectReachableActions). Conditions never ask: a grant
+	// says work may be sent there, not that anything there may be read.
+	const mayWriteAcross =
+		type === "create_task" || type === "update_task" || type === "add_comment";
 	const [memberId, setMemberId] = useState(config.member_id ?? "");
 	const [codeInterpreter, setCodeInterpreter] = useState(
 		config.code_interpreter ?? false,
@@ -4042,6 +4138,52 @@ function ActionConfigForm({
 	const [createLink, setCreateLink] = useState<string>(
 		config.create?.link ?? "",
 	);
+	// create_task's destination project. Only a site project is bound by a
+	// cross-project allow-list, so the read runs for this node type alone and a
+	// standard project never grows the control. A node saved with a destination
+	// the list no longer grants stays editable — the server refuses it on save
+	// with its own reason, and pretending otherwise would hide what is broken.
+	const [createProject, setCreateProject] = useState<string>(
+		config.create?.project_id ?? "",
+	);
+	const crossTargets = useQuery({
+		...projectCrossAccessTargetsQueryOptions(projectId),
+		enabled: mayWriteAcross,
+	});
+	// Only a site project is bound by the allow-list, so a standard project gets
+	// no control at all — `constrained` is false there and the node keeps saving
+	// exactly the payload it saved before this field existed.
+	const crossConstrained = crossTargets.data?.constrained === true;
+	const crossDestinations = (crossTargets.data?.targets ?? []).filter(
+		(destination) => destination.project_id !== projectId,
+	);
+	const foreignCreateProject =
+		isCreate && createProject !== "" && createProject !== projectId;
+
+	// Choosing a destination that isn't this project drops everything bound to the
+	// home project's board: leaving those rows in place would show the user a
+	// status they can see but the task cannot receive.
+	function pickCreateDestination(value: string | null) {
+		const next = !value || value === "__home__" ? "" : value;
+		setCreateProject(next);
+		if (next === "" || next === projectId) return;
+		setCreateLink("");
+		setRows((prev) => {
+			const kept = [...prev.enabled].filter(
+				(k) => !DESTINATION_BOUND_FIELDS.includes(k),
+			);
+			if (kept.length === prev.enabled.size) return prev;
+			const fields = { ...prev.fields };
+			const ops = { ...prev.ops };
+			const dyn = { ...prev.dyn };
+			for (const key of DESTINATION_BOUND_FIELDS) {
+				delete fields[key];
+				delete ops[key];
+				delete dyn[key];
+			}
+			return { fields, enabled: new Set(kept), ops, dyn };
+		});
+	}
 	const [commentText, setCommentText] = useState(config.comment?.text ?? "");
 	const [notifyRecipients, setNotifyRecipients] = useState<NotifyRecipient[]>(
 		config.notify?.recipients ?? [],
@@ -4189,6 +4331,7 @@ function ActionConfigForm({
 					target={target}
 					onChange={setTarget}
 					canEdit={canEdit}
+					cross={crossDestinations}
 				/>
 				{canEdit && (
 					<SaveButton
@@ -5632,7 +5775,11 @@ function ActionConfigForm({
 	// via the trash icon. Fields never added here are left untouched on
 	// the task (see TaskFieldUpdate — unset ≠ cleared).
 	const selectedCustomFieldKeys = Object.keys(fields.custom_fields ?? {});
-	const addableFields = fieldOrder.filter((k) => !enabled.has(k));
+	const addableFields = fieldOrder.filter(
+		(k) =>
+			!enabled.has(k) &&
+			!(foreignCreateProject && DESTINATION_BOUND_FIELDS.includes(k)),
+	);
 
 	function fieldLabel(key: UpdatableField): string {
 		if (key === "custom_fields") {
@@ -5991,7 +6138,72 @@ function ActionConfigForm({
 						</DynamicFieldRow>
 					);
 				})}
-			{isCreate && (
+			{isCreate && (crossConstrained || createProject !== "") && (
+				<div className="space-y-1.5">
+					<Label className="text-xs">
+						{t("automation.nodeConfig.action.createProjectLabel")}
+					</Label>
+					{createProject === "" &&
+					crossConstrained &&
+					crossDestinations.length === 0 ? (
+						<InlineNotice tone="info">
+							{t("automation.nodeConfig.action.createProjectNone")}
+						</InlineNotice>
+					) : (
+						<>
+							<Select
+								value={createProject || "__home__"}
+								onValueChange={pickCreateDestination}
+								disabled={!canEdit}
+							>
+								<SelectTrigger
+									className="h-7 w-full text-xs"
+									aria-label={t(
+										"automation.nodeConfig.action.createProjectLabel",
+									)}
+								>
+									<SelectValue>
+										{createProject
+											? crossDestinations.find(
+													(d) => d.project_id === createProject,
+												)?.name || createProject
+											: t("automation.nodeConfig.action.createProjectHome")}
+									</SelectValue>
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="__home__">
+										{t("automation.nodeConfig.action.createProjectHome")}
+									</SelectItem>
+									{crossDestinations.map((destination) => (
+										<SelectItem
+											key={destination.project_id}
+											value={destination.project_id}
+										>
+											{destination.name || destination.project_id}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							{foreignCreateProject &&
+								!crossDestinations.some(
+									(d) => d.project_id === createProject,
+								) && (
+									<InlineNotice tone="warning">
+										{t("automation.nodeConfig.action.createProjectRevoked")}
+									</InlineNotice>
+								)}
+							<p className="text-xs text-muted-foreground">
+								{t(
+									foreignCreateProject
+										? "automation.nodeConfig.action.createProjectForeignHint"
+										: "automation.nodeConfig.action.createProjectHint",
+								)}
+							</p>
+						</>
+					)}
+				</div>
+			)}
+			{isCreate && !foreignCreateProject && (
 				<div className="space-y-1.5">
 					<Label className="text-xs">
 						{t("automation.nodeConfig.action.createLinkLabel")}
@@ -6033,6 +6245,7 @@ function ActionConfigForm({
 				target={target}
 				onChange={setTarget}
 				canEdit={canEdit}
+				cross={crossDestinations}
 				labelKey={
 					isCreate
 						? "automation.nodeConfig.action.createParentLabel"
@@ -6056,7 +6269,10 @@ function ActionConfigForm({
 								create: {
 									...rest,
 									title: (fields.title ?? "").trim(),
-									link: createLink || undefined,
+									project_id: createProject || undefined,
+									link: foreignCreateProject
+										? undefined
+										: createLink || undefined,
 								},
 								target,
 							});
@@ -6300,12 +6516,16 @@ function ActionTargetField({
 	onChange,
 	canEdit,
 	labelKey = "automation.nodeConfig.target.label",
+	cross,
 }: {
 	projectId: string;
 	target: TaskTarget | undefined;
 	onChange: (target: TaskTarget | undefined) => void;
 	canEdit: boolean;
 	labelKey?: string;
+	/** Projects this action may write in besides its own; empty for a project the
+	 * cross-project allow-list does not bind. */
+	cross?: ProjectCrossAccessTarget[];
 }) {
 	const { t } = useTranslation("projects");
 	return (
@@ -6318,6 +6538,7 @@ function ActionTargetField({
 				target={target}
 				onChange={onChange}
 				canEdit={canEdit}
+				cross={cross}
 			/>
 		</div>
 	);

@@ -9,7 +9,9 @@ package sitesvc
 // [...rest] becomes *), the menu marking, the title/description extraction and
 // its data-title guard, the locale marking, and the write half's refusals — an
 // existing entry, a route an owner already answers, a bad route — plus what the
-// templates do about the site's primary form.
+// templates do about the site's primary form. The delete half owns the removal of
+// one page's file: the root kept, the kit's markup kept, everything else gone with
+// the route it stopped answering spelled the studio's way.
 
 import (
 	"encoding/base64"
@@ -99,6 +101,21 @@ func pageSourceFile(t *testing.T) (node, file string) {
 	}
 	if out, err := exec.Command(node, "--check", file).CombinedOutput(); err != nil {
 		t.Fatalf("page-source.mjs does not parse: %v\n%s", err, out)
+	}
+	return node, file
+}
+
+// pageDeleteFile writes pages-delete.mjs into a temp dir and syntax-checks it,
+// returning the node binary and the script path.
+func pageDeleteFile(t *testing.T) (node, file string) {
+	t.Helper()
+	node = nodeBin(t)
+	file = filepath.Join(t.TempDir(), "pages-delete.mjs")
+	if err := os.WriteFile(file, []byte(pagesDeleteScript), 0o600); err != nil {
+		t.Fatalf("write pages-delete.mjs: %v", err)
+	}
+	if out, err := exec.Command(node, "--check", file).CombinedOutput(); err != nil {
+		t.Fatalf("pages-delete.mjs does not parse: %v\n%s", err, out)
 	}
 	return node, file
 }
@@ -916,5 +933,183 @@ func TestPageSourceScriptRefusals(t *testing.T) {
 	report = execPages(t, node, file, dir, map[string]any{"op": "write", "file": "src/content/pages/broken.json"})
 	if report.OK || report.Reason != "staging-missing" {
 		t.Errorf("no staging = %+v, want the staging-missing refusal", report)
+	}
+}
+
+// -------------------------------------------------------------------------
+// Deleting one page
+// -------------------------------------------------------------------------
+
+// stillThere reports whether a workspace file survived a call. Every refusal
+// below is worth two assertions: the reason the script answered and the fact
+// that a refused page is still on disk.
+func stillThere(t *testing.T, dir, rel string) bool {
+	t.Helper()
+	_, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel)))
+	return err == nil
+}
+
+// A page is its own file, so deleting one is unlinking exactly the path the
+// inventory reported — the collection entry of a template page, the markup of a
+// custom one. Nothing else is touched: the header menu and the page's picture
+// folder outlive the file, and the owner is told about them rather than having
+// their settings edited behind the delete.
+func TestPagesDeleteRemovesTheFileAndReportsTheRoute(t *testing.T) {
+	node, file := pageDeleteFile(t)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/content/pages/about.json", "{\n  \"title\": \"About\"\n}\n")
+	writeKitFile(t, dir, "src/pages/old.astro", "<h1>Old</h1>\n")
+	writeKitFile(t, dir, "src/content/site/site.json", `{
+  "name": "Site",
+  "menu": [{"label": "About", "href": "/about"}],
+  "contacts": {}, "socials": []
+}
+`)
+	writeKitFile(t, dir, "public/images/pages/about/hero.svg", "<svg></svg>\n")
+
+	report := execPages(t, node, file, dir, map[string]any{"file": "src/content/pages/about.json"})
+	if report.Kind != "template" || report.Route != "/about" || report.File != "src/content/pages/about.json" {
+		t.Fatalf("report = %+v, want the entry at /about", report)
+	}
+	if stillThere(t, dir, "src/content/pages/about.json") {
+		t.Error("the entry was not removed")
+	}
+	if body := readFileString(t, dir, "src/content/site/site.json"); !strings.Contains(body, `"/about"`) {
+		t.Errorf("the menu entry vanished with the page:\n%s", body)
+	}
+	if !stillThere(t, dir, "public/images/pages/about/hero.svg") {
+		t.Error("the page's picture folder is not this delete's to remove")
+	}
+	// The site's own files and the other pages stand.
+	if !stillThere(t, dir, "src/pages/index.astro") || !stillThere(t, dir, "src/pages/old.astro") {
+		t.Error("deleting one page removed more than it")
+	}
+
+	report = execPages(t, node, file, dir, map[string]any{"file": "src/pages/old.astro"})
+	if report.Kind != "custom" || report.Route != "/old" {
+		t.Errorf("custom delete = %+v, want the custom page at /old", report)
+	}
+	if stillThere(t, dir, "src/pages/old.astro") {
+		t.Error("the custom page was not removed")
+	}
+}
+
+// The root is the one page a site must always answer, so both of the shapes that
+// serve it are refused — the kit's home entry and the index a hand-made workspace
+// uses — while a nested index stays deletable as the page of its own folder.
+func TestPagesDeleteProtectsTheHome(t *testing.T) {
+	node, file := pageDeleteFile(t)
+
+	for _, rel := range []string{
+		"src/content/pages/home.json",
+		"src/content/pages/index.json",
+		"src/pages/index.astro",
+		"src/pages/Index.astro",
+		"src/pages/index.md",
+	} {
+		dir := scaffoldKit(t)
+		if rel != "src/pages/index.astro" {
+			writeKitFile(t, dir, rel, "{\n  \"title\": \"Home\"\n}\n")
+		}
+		report := execPages(t, node, file, dir, map[string]any{"file": rel})
+		if report.OK || report.Reason != "home" {
+			t.Errorf("%s = %+v, want the home refusal", rel, report)
+		}
+		if !stillThere(t, dir, rel) {
+			t.Errorf("%s was deleted despite the protection", rel)
+		}
+	}
+
+	// A folder's own index answers that folder, not the site: it is a page like
+	// any other, and its route collapses the way the inventory spells it.
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/pages/blog/index.astro", "<h1>Blog</h1>\n")
+	writeKitFile(t, dir, "src/content/pages/news/index.json", "{\n  \"title\": \"News\"\n}\n")
+	report := execPages(t, node, file, dir, map[string]any{"file": "src/pages/blog/index.astro"})
+	if report.Route != "/blog" || report.Kind != "custom" {
+		t.Errorf("nested index = %+v, want the custom page at /blog", report)
+	}
+	report = execPages(t, node, file, dir, map[string]any{"file": "src/content/pages/news/index.json"})
+	if report.Route != "/news" || report.Kind != "template" {
+		t.Errorf("nested entry index = %+v, want the entry at /news", report)
+	}
+}
+
+// The path is re-checked here rather than trusted from the inventory, and a page
+// that is not a page — gone, or the kit's own markup the kit writes back — is
+// refused without the workspace losing anything.
+func TestPagesDeleteRefusals(t *testing.T) {
+	node, file := pageDeleteFile(t)
+	dir := scaffoldKit(t)
+	writeKitFile(t, dir, "src/pages/[...route].astro", "---\n// paca:site-kit\n---\n<SitePage />\n")
+	writeKitFile(t, dir, "src/content/pages/broken.json", "{not json")
+
+	// A delete of a path outside the two page shapes never reaches the file
+	// system: the same guard the code view reads under, plus the empty name.
+	for _, rel := range []string{
+		"", "../secret.astro", "src/pages/../../etc/passwd", "/etc/passwd",
+		"src/pages/a\\b.astro", "src/pages/.hidden.astro", "src/pages/x.js",
+		"src/content/pages/x.md", "src/content/pages/x.txt", "notes.txt",
+	} {
+		report := execPages(t, node, file, dir, map[string]any{"file": rel})
+		if report.OK || report.Reason != "bad-file" {
+			t.Errorf("path %q = %+v, want the bad-file refusal", rel, report)
+		}
+	}
+
+	report := execPages(t, node, file, dir, map[string]any{"file": "src/pages/ghost.astro"})
+	if report.OK || report.Reason != "missing" {
+		t.Errorf("absent file = %+v, want the missing refusal", report)
+	}
+	// A stale inventory may name a file the owner already removed; that is the
+	// same answer, not a crash.
+	report = execPages(t, node, file, dir, map[string]any{"file": "src/content/pages/ghost.json"})
+	if report.OK || report.Reason != "missing" {
+		t.Errorf("absent entry = %+v, want the missing refusal", report)
+	}
+	// The kit's route file answers every entry, so removing it would take the
+	// whole site's content offline.
+	report = execPages(t, node, file, dir, map[string]any{"file": "src/pages/[...route].astro"})
+	if report.OK || report.Reason != "kit" {
+		t.Errorf("kit file = %+v, want the kit refusal", report)
+	}
+	if !stillThere(t, dir, "src/pages/[...route].astro") {
+		t.Error("the kit's route file was removed")
+	}
+	// An entry the studio cannot parse is still a page: the delete is about the
+	// file, not the document inside it.
+	if report = execPages(t, node, file, dir, map[string]any{"file": "src/content/pages/broken.json"}); !report.OK {
+		t.Errorf("broken entry = %+v, want it removed", report)
+	}
+}
+
+// The route the studio jumps back to after a delete has to be the one the
+// inventory used for the same file, so the delete script spells dynamic segments
+// exactly the way pages.mjs does.
+func TestPagesDeleteSpellsTheRoute(t *testing.T) {
+	node, file := pageDeleteFile(t)
+
+	cases := []struct{ file, kind, route string }{
+		{"src/pages/blog/[slug].astro", "custom", "/blog/:slug"},
+		{"src/pages/docs/[...rest].md", "custom", "/docs/*"},
+		{"src/pages/deep/a/b.mdx", "custom", "/deep/a/b"},
+		{"src/pages/ru/contacts.astro", "custom", "/ru/contacts"},
+		{"src/content/pages/blog/post.json", "template", "/blog/post"},
+		{"src/content/pages/ru/team.json", "template", "/ru/team"},
+	}
+	for _, c := range cases {
+		dir := scaffoldKit(t)
+		body := "{\n  \"title\": \"X\"\n}\n"
+		if c.kind == "custom" {
+			body = "<h1>X</h1>\n"
+		}
+		writeKitFile(t, dir, c.file, body)
+		report := execPages(t, node, file, dir, map[string]any{"file": c.file})
+		if report.Kind != c.kind || report.Route != c.route {
+			t.Errorf("%s = %+v, want the %s page at %s", c.file, report, c.kind, c.route)
+		}
+		if stillThere(t, dir, c.file) {
+			t.Errorf("%s was not removed", c.file)
+		}
 	}
 }

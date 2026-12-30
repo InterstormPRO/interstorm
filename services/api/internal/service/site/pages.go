@@ -17,6 +17,12 @@ package sitesvc
 // page-source.mjs reads and saves one page's own file text for the studio's code
 // view — a template page's collection entry or a custom page's markup. Like the
 // chrome write it auto-commits, and a saved entry refreshes the schema dump.
+//
+// pages-delete.mjs unlinks one page's file for the code view's danger zone. It is
+// the same write posture in reverse: the file is re-validated inside the
+// environment, the workspace commits, and — deliberately — nothing else changes:
+// menu links, footer links and the page's picture folder outlive the page, and the
+// published site keeps serving it until the owner publishes again.
 
 import (
 	"context"
@@ -245,6 +251,52 @@ func (s *Service) SetSitePageChrome(ctx context.Context, projectID, siteID, acto
 	}, nil
 }
 
+// DeleteSitePage removes one page's own file — a 'pages' collection entry or a
+// custom file under src/pages — and commits the workspace the way a create does.
+// The page is named by the path the inventory reported, so the danger zone deletes
+// exactly the row it shows; the site's home page is refused here and again inside
+// the environment. Nothing else is tidied: the header menu, the footer links and
+// the page's picture folder outlive the file, and no publish runs — the live site
+// keeps serving what was published until the owner publishes again.
+func (s *Service) DeleteSitePage(ctx context.Context, projectID, siteID, actorID uuid.UUID, in sitedom.SitePageDeleteInput) (*sitedom.SitePageDeletion, error) {
+	if err := in.Validate(); err != nil {
+		return nil, err
+	}
+	file := in.CleanFile()
+	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	payload, err := json.Marshal(map[string]any{"file": file})
+	if err != nil {
+		return nil, err
+	}
+	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "pages-delete.mjs", base64.StdEncoding.EncodeToString(payload))
+	if err != nil {
+		return nil, err
+	}
+	if exitCode != 0 {
+		return nil, mapSitePageDeleteFailure(out)
+	}
+	var gone sitedom.SitePageDeletion
+	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &gone); err != nil {
+		return nil, fmt.Errorf("%w: malformed delete output: %v", sitedom.ErrContentExecFailed, err)
+	}
+	if gone.File == "" {
+		gone.File = file
+	}
+	if _, err := s.autoCommitContent(ctx, site, env, dir, "content: delete page "+gone.Route); err != nil {
+		return nil, err
+	}
+	if strings.HasPrefix(file, "src/content/pages/") {
+		// Best effort, like a saved entry: the file is gone either way, and a
+		// failed refresh only means the next read refreshes again.
+		_, _ = s.RefreshContentSchemas(ctx, projectID, siteID)
+	}
+	s.record(ctx, site, events.TopicSiteUpdated)
+	return &gone, nil
+}
+
 // sitePageLocale reports the site language a route belongs to: its first
 // segment when it names one of the site's languages, empty otherwise. The same
 // rule pages.mjs applies to the inventory.
@@ -421,6 +473,33 @@ func mapSitePageSourceFailure(out string) error {
 		}
 	}
 	return fmt.Errorf("%w: page source failed: %s", sitedom.ErrContentExecFailed, tailOutput(out))
+}
+
+// mapSitePageDeleteFailure turns pages-delete.mjs's refusal into the sentinel the
+// error surface knows: a file the workspace does not hold means the studio's
+// inventory was stale, the site's root page and the kit's own markup have their
+// own answers, and everything else is the unsafe path. The script only refuses
+// what the domain already validated, so a report that is not there at all is an
+// exec problem.
+func mapSitePageDeleteFailure(out string) error {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	var report struct {
+		OK     bool   `json:"ok"`
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &report); err == nil && !report.OK {
+		switch report.Reason {
+		case "home":
+			return sitedom.ErrSitePageHomeProtected
+		case "missing":
+			return sitedom.ErrSitePageMissing
+		case "kit":
+			return sitedom.ErrSitePageSourceKit
+		default:
+			return sitedom.ErrSitePageSourceInvalid
+		}
+	}
+	return fmt.Errorf("%w: deleting the page failed: %s", sitedom.ErrContentExecFailed, tailOutput(out))
 }
 
 // GetKitManifest reads the kit's editable-field contract out of the site's

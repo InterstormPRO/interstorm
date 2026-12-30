@@ -5,6 +5,8 @@ import type {
 	CreateSiteInput,
 	CreateSprintInput,
 	CreateTaskInput,
+	CrossAccessTarget,
+	CrossAccessTargets,
 	Document,
 	DuplicateSiteInput,
 	GitCredential,
@@ -171,6 +173,27 @@ export class InterstormAPIClient {
 
 	async deleteProject(projectId: string): Promise<void> {
 		await this.delete(`/api/v1/projects/${projectId}`);
+	}
+
+	/** The projects this one may work with across its own borders, and whether
+	 *  the allow-list binds it at all (only a site project is constrained).
+	 *  Readable with plain projects:read — it is the list a writing surface
+	 *  offers as choices, not the super-admin's edit view. */
+	async getCrossAccessTargets(projectId: string): Promise<CrossAccessTargets> {
+		const response = await this.get(
+			`/api/v1/projects/${projectId}/cross-access/targets`,
+		);
+		const targets: CrossAccessTarget[] = Array.isArray(response?.targets)
+			? response.targets
+			: [];
+		return {
+			constrained: response?.constrained === true,
+			targets: targets.map((t) => ({
+				project_id: String(t.project_id),
+				name: t.name ?? "",
+				op: t.op ?? "",
+			})),
+		};
 	}
 
 	// ==================== Site Methods ====================

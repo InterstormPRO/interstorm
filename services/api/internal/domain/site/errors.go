@@ -88,6 +88,10 @@ var (
 	// ErrLeadRoutingTargetForbidden rejects routing a site's leads into a
 	// project the caller is not a member of (slice H, decision 8).
 	ErrLeadRoutingTargetForbidden = errors.New("caller is not a member of the lead routing target project")
+	// ErrLeadRoutingTargetNotAllowed rejects routing a site project's leads into a
+	// target its cross-project allow-list does not name. Membership says the
+	// caller could do this by hand; only a super admin's grant says the site may.
+	ErrLeadRoutingTargetNotAllowed = errors.New("lead routing target is not on the project's cross-project allow-list")
 	// ErrLeadAssigneeInvalid rejects a default assignee who is not a member
 	// of the routing's target project — the task could never be assigned.
 	ErrLeadAssigneeInvalid = errors.New("lead assignee is not a member of the target project")

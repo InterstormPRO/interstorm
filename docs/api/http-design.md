@@ -136,10 +136,15 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `GET` | `/api/v1/roles/actions`, `/api/v1/roles/attribute-schema` | Access token (fresh) | Action catalogue and condition-attribute schema for the role editor. |
 | `POST` | `/api/v1/roles/validate`, `/api/v1/roles/simulate` | Access token (fresh); `simulate` naming a `principal` also needs `roles:read` | Validate a policy; evaluate a request against it. |
 | `GET` | `/api/v1/projects` | Access token (fresh) | List projects visible to the caller. |
-| `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create` | Create a new project. |
+| `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create` | Create a new project. An optional `type` of `site` additionally needs `projects.access:write`; anyone else gets `403 FORBIDDEN` rather than a silently standard project. |
 | `GET` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:read` | Get project details. |
 | `PATCH` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:write` | Update project name or description. |
 | `DELETE` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:delete` | Delete a project. |
+| `PATCH` | `/api/v1/projects/:projectId/access` | Access token (fresh) + `projects.access:write` (super admin) | Set what a project is: `type` (`standard` \| `site`) and `sites_enabled`, either or both. Assigning the `site` kind switches the sites module on once; afterwards the flag is independent. The ordinary `PATCH /projects/:projectId` never touches either field. |
+| `GET` | `/api/v1/projects/:projectId/cross-access` | Access token (fresh) + `projects.access:write` (super admin) | The allow-list of target projects this project may write tasks in, newest first: `{items: [{target_project_id, target_project_name, op, created_at}]}`. A target that has been deleted keeps its row with an empty name so the list still shows what needs cleaning up. |
+| `POST` | `/api/v1/projects/:projectId/cross-access` | Access token (fresh) + `projects.access:write` (super admin) | Add one grant: `target_project_id` (required), `op` (default `tasks`). Idempotent — granting the same triple twice leaves one row. `400 PROJECT_CROSS_ACCESS_INVALID` for a self-grant or unknown op, `404 PROJECT_NOT_FOUND` for a target that isn't there. |
+| `DELETE` | `/api/v1/projects/:projectId/cross-access/:targetProjectId` | Access token (fresh) + `projects.access:write` (super admin) | Remove one grant; `?op=` selects the operation (default `tasks`). `404 PROJECT_CROSS_ACCESS_NOT_FOUND` when there was nothing to remove. |
+| `GET` | `/api/v1/projects/:projectId/cross-access/targets` | Access token (fresh) + `projects:read` (project or workspace) | The same allow-list in the shape an ordinary member's picker needs: `{constrained, targets: [{project_id, name, op}]}`. `constrained` is true only for a project of the `site` kind — the list binds it — so a writing surface learns here whether to offer the short list or the ordinary project picker; for every other project `targets` is empty because nothing narrowed it. Target names are deliberately not filtered by what the caller can see: an automation writes with the graph's authority rather than its editor's, and a lead panel explaining a routing decision has to name the project it routed to. Read-only; it gates nothing. |
 | `POST` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | Queue an export of the project: tasks, task comments and activities as CSV files, and the documentation as Markdown files, zipped together. Answers `202` with the queued export; returns `409 PROJECT_EXPORT_IN_PROGRESS` while another is queued or running. See [Project Export Contracts](#project-export-contracts). |
 | `GET` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | List the project's exports, newest first, by page: `{items, page, page_size, total_count}` (`page` default 1, `page_size` default 20, max 100). |
 | `GET` | `/api/v1/projects/:projectId/exports/:exportId` | Access token (fresh) + `project:export` | Get one export's status and file metadata. |
@@ -208,6 +213,22 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `POST` | `/api/v1/github/webhook` | No (HMAC signature verified) | Receive GitHub webhook events (push, pull_request, check_run, etc.). Signature is verified with the per-repo HMAC-SHA256 secret. Always responds `204`. |
 
 > **"fresh" access token**: an access token whose `must_change_password` claim is `false`. If the claim is `true`, the request is rejected with `403 AUTH_PASSWORD_CHANGE_REQUIRED` and the user must call `PATCH /api/v1/users/me/password` first.
+
+> **Task writes carry a second barrier.** The routes that write a task or something hanging
+> off it — the task itself, its comments, attachments and links, board positions, its git
+> pointers, its meeting/mail bindings — run `require.CrossProjectTasks()` after their action
+> gate. The two answer different questions: IAM asks whether the caller may write tasks in the
+> project the URL addresses, the allow-list asks whether the project the request acts *for* may
+> send work there at all. The second question only exists for a request that arrives through a
+> project conversation — an agent carrying `X-Interstorm-Conversation-Id`, whose conversation's
+> project becomes the origin — so a human at the keyboard, a service account and a global chat
+> are untouched by it and keep the reach their own principal has. Only a project of the `site`
+> kind is bound by the list; every other origin gets the answer the code gave before the table
+> existed, and writing inside one's own project is never gated. Refusal is
+> `403 CROSS_PROJECT_ACCESS_DENIED`. Reads are deliberately not bounded this way — a grant says
+> work may be sent to a project, not that everything in it may be seen. An automation run has no
+> conversation to be acting for, so its blocks are checked inside the service instead, where the
+> grant (`CanCrossProject`) is the whole decision: see [Sites Studio](../architecture/sites-studio.md).
 
 ## Current Request and Response Contracts
 
@@ -354,7 +375,7 @@ Error codes:
 
 Function:
 
-- return the authenticated caller's effective platform-level IAM actions, exactly what the authorizer would allow them on the platform roots (`user/*`, `role/*`, `settings`, ...);
+- return the authenticated caller's effective platform-level IAM actions, exactly what the authorizer would allow them on the platform roots (`user/*`, `role/*`, `settings`, ...) or, for a platform action deliberately left without a root (`projects.access:write`), on `*`;
 - the list is not padded with defaults keyed on a role name, so the UI never offers what the API would refuse.
 
 Success response:

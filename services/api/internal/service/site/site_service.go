@@ -163,6 +163,10 @@ type Service struct {
 	leadsAutomations leadAutomations
 	leadsTasks       leadTasks
 	leadsMembers     leadMembers
+	// leadsCross is the super admin's cross-project allow-list (WithCrossProjectGate,
+	// migration 000155): it decides whether a site project may route its leads — and
+	// so provision an automation and tasks — inside another project at all.
+	leadsCross leadCrossGate
 
 	// The Interstorm hosting's deployment half (WithInterstormHosting, slice F variant A):
 	// the base domain subdomains are minted under, the shared volume published

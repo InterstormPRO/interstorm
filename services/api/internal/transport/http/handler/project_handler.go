@@ -49,6 +49,20 @@ type projectSectionsService interface {
 	UpdateSections(ctx context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error)
 }
 
+// projectAccessService is the super admin's surface over a project's kind, the
+// sites module flag and the cross-project allow-list (migration 000155). Same
+// narrow-interface convention as projectSectionsService: the methods are absent
+// from projectdom.Service on purpose, so its mocks stay untouched and bootstrap
+// wires the cached wrapper, which drops the project cache entry a type change
+// must not leave stale.
+type projectAccessService interface {
+	UpdateAccess(ctx context.Context, projectID uuid.UUID, in projectdom.UpdateAccessInput) (*projectdom.Project, error)
+	ListCrossAccess(ctx context.Context, projectID uuid.UUID) ([]*projectdom.CrossAccess, error)
+	GrantCrossAccess(ctx context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error)
+	RevokeCrossAccess(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error
+	CrossAccessTargets(ctx context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error)
+}
+
 // ProjectsScoper is the part of *iam.Authorizer a list spanning projects uses
 // to learn, per project, which resources of a kind the caller may act on (see
 // ListScoper, which answers for one project).
@@ -76,6 +90,9 @@ type ProjectHandler struct {
 	// sectionsSvc flips the soft section toggles (growth-plan slice E); nil
 	// disables the endpoint the same way jevConfigSvc nil disables Jev config.
 	sectionsSvc projectSectionsService
+	// accessSvc is the super admin's write over a project's kind, the sites
+	// module flag and its cross-project allow-list; nil disables those endpoints.
+	accessSvc projectAccessService
 	// taskScoper limits the workspace open-task count to the tasks the caller
 	// may read in each project. Nil leaves it unscoped.
 	taskScoper ProjectsScoper
@@ -173,6 +190,18 @@ func WithProjectSectionsService(svc projectSectionsService) ProjectHandlerOption
 	}
 }
 
+// WithProjectAccessService wires the super admin's access surface (migration
+// 000155): the project kind, the sites module flag and the cross-project
+// allow-list. Rides the same cached-wrapper assertion as
+// WithProjectSectionsService, because the sites gate answers from the cached
+// project entity — a write that skipped the invalidation would leave the module
+// switch stale for up to projectTTL.
+func WithProjectAccessService(svc projectAccessService) ProjectHandlerOption {
+	return func(h *ProjectHandler) {
+		h.accessSvc = svc
+	}
+}
+
 // NewProjectHandler returns a ProjectHandler wired to the service and authorizer.
 func NewProjectHandler(svc projectdom.Service, authorizer *iam.Authorizer, opts ...ProjectHandlerOption) *ProjectHandler {
 	h := &ProjectHandler{svc: svc}
@@ -253,6 +282,23 @@ func (h *ProjectHandler) hasPlatformProjectsRead(r *http.Request) (bool, error) 
 		return false, err
 	}
 	return iam.AllowedAll(r.Context(), h.authorizer, principal, "project", iam.ActionProjectsRead)
+}
+
+// hasProjectsAccessWrite reports whether the caller is a super admin in the sense
+// migration 000155 means: it holds projects.access:write, which has no platform
+// root and is therefore judged on "*" — only a "*" holder matches. CreateProject
+// consults it for the request's "type" field, because that route's own gate is
+// projects:create, which ordinary admins hold.
+func (h *ProjectHandler) hasProjectsAccessWrite(r *http.Request) (bool, error) {
+	if h.authorizer == nil {
+		return false, nil
+	}
+	principal, err := middleware.IAMPrincipalFrom(r)
+	if err != nil {
+		return false, err
+	}
+	return iam.AllowedAll(r.Context(), h.authorizer, principal,
+		iam.PlatformResource(iam.ActionProjectsAccessWrite), iam.ActionProjectsAccessWrite)
 }
 
 // GetWorkspaceStats handles GET /projects/workspace-stats.
@@ -392,6 +438,25 @@ func (h *ProjectHandler) CreateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A kind other than "standard" is the super admin's call (migration 000155).
+	// Refused rather than ignored: silently creating the ordinary project the
+	// caller didn't ask for would leave them believing the sites module was on.
+	if req.Type != "" && req.Type != projectdom.ProjectTypeStandard {
+		if req.Type != projectdom.ProjectTypeSite {
+			presenter.Error(w, r, projectdom.ErrTypeInvalid)
+			return
+		}
+		allowed, err := h.hasProjectsAccessWrite(r)
+		if err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		if !allowed {
+			presenter.Error(w, r, apierr.New(apierr.CodeForbidden, "only a super admin can create a site project"))
+			return
+		}
+	}
+
 	// The acting caller is the creator, whatever kind of account it is: an
 	// agent that creates a project does so with its own permissions and owns
 	// the result, unless it acts in a project-less conversation for a user —
@@ -407,6 +472,7 @@ func (h *ProjectHandler) CreateProject(w http.ResponseWriter, r *http.Request) {
 		TaskIDPrefix: req.TaskIDPrefix,
 		Settings:     req.Settings,
 		CreatedBy:    createdBy,
+		Type:         req.Type,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -476,6 +542,201 @@ func (h *ProjectHandler) UpdateSections(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	presenter.OK(w, r, h.toProjectResponse(r.Context(), p))
+}
+
+// UpdateAccess handles PATCH /projects/:projectId/access — the super admin's
+// write over the project's kind and the sites module flag (migration 000155).
+// Each half is optional and independently applied; taking the site kind switches
+// the module on once, and the ordinary PATCH /projects never reaches these two
+// columns. ROUTE GUARD: projects.access:write, which has no platform root, so
+// only a "*" holder (SUPER_ADMIN) passes — see iam.ActionProjectsAccessWrite.
+func (h *ProjectHandler) UpdateAccess(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if h.accessSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "project access is not available"))
+		return
+	}
+
+	var req dto.UpdateProjectAccessRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+
+	p, err := h.accessSvc.UpdateAccess(r.Context(), id, projectdom.UpdateAccessInput{
+		Type:         req.Type,
+		SitesEnabled: req.SitesEnabled,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toProjectResponse(r.Context(), p))
+}
+
+// ListCrossAccess handles GET /projects/:projectId/cross-access — the allow-list
+// of projects this one may write tasks in. Target names are resolved here so the
+// panel renders one request; a target the caller can no longer read keeps an
+// empty name rather than dropping the row, because the grant still exists.
+func (h *ProjectHandler) ListCrossAccess(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if h.accessSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "project access is not available"))
+		return
+	}
+
+	grants, err := h.accessSvc.ListCrossAccess(r.Context(), id)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	items := make([]dto.ProjectCrossAccessResponse, 0, len(grants))
+	for _, g := range grants {
+		name := ""
+		if target, err := h.svc.GetByID(r.Context(), g.TargetProjectID); err == nil && target != nil {
+			name = target.Name
+		}
+		items = append(items, dto.ProjectCrossAccessResponse{
+			TargetProjectID:   g.TargetProjectID,
+			TargetProjectName: name,
+			Op:                g.Op,
+			CreatedAt:         g.CreatedAt,
+		})
+	}
+	presenter.OK(w, r, dto.ProjectCrossAccessListResponse{Items: items})
+}
+
+// ListCrossAccessTargets handles GET /projects/:projectId/cross-access/targets —
+// the allow-list the super-admin routes above maintain, in the shape an ordinary
+// member's picker needs: whether the list binds this project at all, and which
+// projects it names. It is guarded by projects:read instead of
+// projects.access:write because its callers are ordinary surfaces — the lead panel
+// explaining where a request was routed, the create_task block choosing a destination,
+// the task dialog offering a project other than the current one.
+//
+// Target names are deliberately not narrowed to the projects the caller can see. A
+// picker that hides half of its options is worse than one that says nothing: an
+// automation block writes with the graph's authority rather than its editor's, so
+// filtering by the editor's rights would refuse to offer destinations the block is
+// granted, and a lead panel answering "some hidden project" could not explain a
+// routing decision to the person reviewing it. What the list does disclose to a
+// member of a site project is that its grants exist and what they are called — a
+// fact the site makes unavoidable the moment it files a task there.
+func (h *ProjectHandler) ListCrossAccessTargets(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if h.accessSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "project access is not available"))
+		return
+	}
+
+	view, err := h.accessSvc.CrossAccessTargets(r.Context(), id)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if view == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "project access is not available"))
+		return
+	}
+	items := make([]dto.CrossAccessTargetResponse, 0, len(view.Targets))
+	for _, t := range view.Targets {
+		items = append(items, dto.CrossAccessTargetResponse{
+			ProjectID: t.ProjectID,
+			Name:      t.Name,
+			Op:        t.Op,
+		})
+	}
+	presenter.OK(w, r, dto.CrossAccessTargetsResponse{Constrained: view.Constrained, Targets: items})
+}
+
+// GrantCrossAccess handles POST /projects/:projectId/cross-access — one entry
+// added to the allow-list. Granting the same pair twice is idempotent, so a
+// panel that saves the whole list needs no read-modify-write.
+func (h *ProjectHandler) GrantCrossAccess(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if h.accessSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "project access is not available"))
+		return
+	}
+
+	var req dto.GrantProjectCrossAccessRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	// BindJSON only decodes: the DTO's "binding" tags are documentation, so the
+	// required field is checked here. Letting uuid.Nil through would reach the
+	// service as a lookup for a project that was never named and answer 404
+	// about it instead of "you forgot the target".
+	if req.TargetProjectID == uuid.Nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "target_project_id is required"))
+		return
+	}
+
+	// The acting super admin is recorded on the grant: widening a project's
+	// reach is worth attributing, and the row outlives the session. Same
+	// principal source CreateProject uses for its created_by.
+	var createdBy *uuid.UUID
+	if p, ok := middleware.EffectivePrincipalFrom(r); ok {
+		createdBy = &p.AccountID
+	}
+
+	grant, err := h.accessSvc.GrantCrossAccess(r.Context(), &projectdom.CrossAccess{
+		ProjectID:       id,
+		TargetProjectID: req.TargetProjectID,
+		Op:              req.Op,
+		CreatedBy:       createdBy,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.ProjectCrossAccessResponse{
+		TargetProjectID: grant.TargetProjectID,
+		Op:              grant.Op,
+		CreatedAt:       grant.CreatedAt,
+	})
+}
+
+// RevokeCrossAccess handles DELETE /projects/:projectId/cross-access/:targetProjectId
+// — one entry taken back out of the allow-list. The operation comes from the
+// query ("op"), defaulting to "tasks", because the first cut names one operation
+// and the path stays stable when a later one is added.
+func (h *ProjectHandler) RevokeCrossAccess(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if h.accessSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "project access is not available"))
+		return
+	}
+	target, err := parseTargetProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	if err := h.accessSvc.RevokeCrossAccess(r.Context(), id, target, r.URL.Query().Get("op")); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.NoContent(w)
 }
 
 // UpdateJevConfig handles PATCH /projects/:projectId/jev-config — sets this
@@ -634,6 +895,16 @@ func parseProjectID(r *http.Request) (uuid.UUID, error) {
 	id, err := uuid.Parse(chi.URLParam(r, "projectId"))
 	if err != nil {
 		return uuid.Nil, apierr.New(apierr.CodeBadRequest, "invalid project id")
+	}
+	return id, nil
+}
+
+// parseTargetProjectID reads the target project of a cross-access grant, named in
+// the path of DELETE /projects/:projectId/cross-access/:targetProjectId.
+func parseTargetProjectID(r *http.Request) (uuid.UUID, error) {
+	id, err := uuid.Parse(chi.URLParam(r, "targetProjectId"))
+	if err != nil {
+		return uuid.Nil, apierr.New(apierr.CodeBadRequest, "invalid target project id")
 	}
 	return id, nil
 }

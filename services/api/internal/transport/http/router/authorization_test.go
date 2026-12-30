@@ -326,7 +326,10 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		// Registered so the Sites section's routes appear as gated routes;
 		// the handler is never called by these assertions, only its
 		// middleware chain is.
-		Site:          handler.NewSiteHandler(nil),
+		Site: handler.NewSiteHandler(nil),
+		// The module flag is asserted in site_module_guards_test.go; here it must
+		// simply not intercept, so these routes are walked as enabled ones.
+		SiteModules:   siteModuleOn{},
 		Git:           handler.NewGitHandler(nil),
 		ProjectExport: handler.NewProjectExportHandler(nil),
 		Annotation:    handler.NewAnnotationHandler(nil),

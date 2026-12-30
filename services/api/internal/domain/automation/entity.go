@@ -721,6 +721,25 @@ func (k TaskTargetKind) MultiValued() bool {
 	}
 }
 
+// CrossProjectReachableActions is the set of action nodes whose target may name a
+// task in another project, and therefore write there. This is the single source of
+// truth for two enforcement points that must agree: the automation service refuses
+// a node config that reaches outside without the allow-list's grant, and the worker
+// refuses the same write again at run time, by which time a grant may have been
+// revoked since the graph was activated.
+//
+// Only the blocks that write task content are listed: link_task's link joins two
+// tasks of one project (the task service itself rejects a cross-project pair),
+// notify resolves its receivers from this project's members, and trigger_ai_agent
+// starts a conversation inside this project — none of them is a task write in the
+// receiver. Conditions are absent by kind rather than by entry: a grant says work
+// may be sent to another project, not that anything there may be read.
+var CrossProjectReachableActions = map[ActionType]bool{
+	ActionUpdateTask: true,
+	ActionCreateTask: true,
+	ActionAddComment: true,
+}
+
 // TaskTarget lets a condition leaf or action node retarget itself onto a
 // task other than the walk's own bound task. Nil (or a zero-value Kind)
 // means "self" — the walk's task, unchanged from before this existed.
@@ -1058,8 +1077,9 @@ var ValidLinkActionTypes = map[string]bool{
 	"is_duplicated_by": true,
 }
 
-// TaskCreate is the payload for ActionCreateTask. The created task is always
-// a child of the action's resolved target task, in the same project. It
+// TaskCreate is the payload for ActionCreateTask. The created task is a child of
+// the action's resolved target task, in the same project — unless ProjectID
+// names another one, which is the whole point of the field. It
 // carries every field a task can be created with — the same set as
 // TaskFieldUpdate minus ParentTaskID (fixed to the target) — and only Title is
 // required; any field left unset falls back to the task service's own defaults
@@ -1067,7 +1087,20 @@ var ValidLinkActionTypes = map[string]bool{
 // template (e.g. "{{task.title}} - Review"); Description is BlockNote JSON,
 // stored verbatim like update_task's.
 type TaskCreate struct {
-	Title        string          `json:"title"`
+	Title string `json:"title"`
+	// ProjectID is the destination project of the new task: the receiver of a
+	// lead a site's automation files outside its own project. Nil (or the
+	// automation's own project) leaves every part of the node's behaviour
+	// exactly as it was. A foreign project binds the node twice over: the
+	// resolved target task is used as the parent only while it lives in that
+	// project, and a parentless task is created at the destination's top level —
+	// a task cannot be a child across projects.
+	//
+	// The allow-list is the only barrier on this write, at save time and again
+	// at run time: the walk carries the system's authority rather than a
+	// member's IAM rights, so nothing else stands between the node and the
+	// receiver's board.
+	ProjectID    *uuid.UUID      `json:"project_id,omitempty"`
 	TaskTypeID   *uuid.UUID      `json:"task_type_id,omitempty"`
 	StatusID     *uuid.UUID      `json:"status_id,omitempty"`
 	SprintID     *uuid.UUID      `json:"sprint_id,omitempty"`

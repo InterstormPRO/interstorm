@@ -20,7 +20,17 @@ var (
 	// project by construction.
 	ErrAgentNotInvitable = errors.New("project: only global agents can be invited into a project")
 	// ErrSectionsInvalid is returned when a section-toggle update names a
-	// section outside the supported set (sites, environments, mail) — see
-	// Service.UpdateSections.
+	// section outside the supported set (environments, mail) — see
+	// Service.UpdateSections. The sites section is not a soft toggle anymore
+	// (migration 000155): its module is gated by the super admin's
+	// sites_enabled flag, so naming "sites" here is unsupported.
 	ErrSectionsInvalid = errors.New("project: unsupported project section")
+	// ErrTypeInvalid is returned when a project kind outside ProjectTypeStandard
+	// and ProjectTypeSite is written (migration 000155).
+	ErrTypeInvalid = errors.New("project: unsupported project type")
+	// ErrCrossProjectNotAllowed refuses a cross-project write a site project was
+	// not granted: the target project is missing from its allow-list, which only
+	// a super admin fills. A project outside the site kind never answers with it
+	// — the allow-list does not bind its members' work.
+	ErrCrossProjectNotAllowed = errors.New("project: cross-project access is not granted")
 )

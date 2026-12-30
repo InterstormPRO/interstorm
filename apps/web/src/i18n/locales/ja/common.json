@@ -80,6 +80,7 @@
 				"memberRoles": "メンバーのロール",
 				"memberDescription": "メンバーの説明",
 				"site": "サイト",
+				"page": "ページ",
 				"generic": "項目",
 				"attachmentLimits": "添付ファイルの制限"
 			}

@@ -199,6 +199,15 @@
 				"prefixTaken": "다른 프로젝트에서 이미 사용 중인 접두사입니다.",
 				"prefixInvalid": "접두사는 1~10자의 대문자/숫자여야 합니다(예: PACA).",
 				"generic": "문제가 발생했습니다. 다시 시도해 주세요."
+			},
+			"typeLabel": "유형",
+			"types": {
+				"standard": "일반",
+				"site": "사이트"
+			},
+			"typeHints": {
+				"standard": "태스크, 문서, 메일.",
+				"site": "사이트 모듈이 켜집니다."
 			}
 		},
 		"legacyPluginsBanner": {

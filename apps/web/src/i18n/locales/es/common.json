@@ -80,6 +80,7 @@
 				"memberRoles": "Roles del miembro",
 				"memberDescription": "Descripción del miembro",
 				"site": "Sitio",
+				"page": "Página",
 				"generic": "Elemento",
 				"attachmentLimits": "Límites de adjuntos"
 			}

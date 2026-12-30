@@ -1,14 +1,16 @@
 package sitedom
 
-// Pages (slice 3, studio stage 3): the site's route inventory and one new
-// page's write. Unlike the named forms there is nothing to persist — the
-// inventory is a live dump of the workspace, so a route an owner added by hand,
-// an agent generated or the studio created appears without a row to keep in
-// sync. The dump reads two halves: the kit's 'pages' collection under
+// Pages (slice 3, studio stage 3): the site's route inventory, one new page's
+// write and one page's removal. Unlike the named forms there is nothing to
+// persist — the inventory is a live dump of the workspace, so a route an owner
+// added by hand, an agent generated or the studio created appears without a row
+// to keep in sync. The dump reads two halves: the kit's 'pages' collection under
 // src/content/pages, whose entries are inline-editable template pages, and the
 // .astro files under src/pages that the kit does not own, which are listed as
-// custom. The only write is a new entry, and the route is its address: the same
-// URL-safe alphabet the site's slug follows, one segment per folder.
+// custom. A page is addressed by its file — the create writes a new entry (the
+// route is its address: the same URL-safe alphabet the site's slug follows, one
+// segment per folder) and the delete unlinks exactly the file the inventory
+// reported, except the one answering the site's root.
 
 import (
 	"encoding/json"
@@ -311,6 +313,68 @@ func (in SitePageSourceInput) Validate() error {
 	return nil
 }
 
+// SitePageDeleteInput names the page to remove. It is the workspace path the
+// inventory reported — a 'pages' collection entry or a custom file under
+// src/pages — so the delete addresses exactly the row the studio shows instead
+// of re-deriving a path from a route the site may answer twice.
+type SitePageDeleteInput struct {
+	File string
+}
+
+// CleanFile trims the path the way the source write trims its own; the shape is
+// checked by Validate, not here.
+func (in SitePageDeleteInput) CleanFile() string {
+	return strings.TrimSpace(in.File)
+}
+
+// Validate refuses anything the source surface would not hand out either: an
+// unsafe or unknown path shape, and the site's own home page — a site without a
+// root has nothing left to open, and the studio cannot offer to walk a visitor
+// into a 404.
+func (in SitePageDeleteInput) Validate() error {
+	file := in.CleanFile()
+	if err := ValidateSitePageSourceFile(file); err != nil {
+		return err
+	}
+	if IsSiteHomePageFile(file) {
+		return ErrSitePageHomeProtected
+	}
+	return nil
+}
+
+// IsSiteHomePageFile reports whether a page file answers the site's root route.
+// Two shapes do: the kit's root entry (home.json, or the index.json a hand-made
+// workspace uses) and the top-level src/pages/index.* — a nested index answers
+// its own folder, not the root, so it stays deletable. The inventory's own
+// routeOfEntry and routeOf rules are what this follows.
+func IsSiteHomePageFile(file string) bool {
+	file = strings.TrimSpace(file)
+	switch {
+	case strings.HasPrefix(file, "src/content/pages/"):
+		id := strings.TrimSuffix(strings.TrimPrefix(file, "src/content/pages/"), ".json")
+		return id == "home" || id == "index"
+	case strings.HasPrefix(file, "src/pages/"):
+		rest := strings.TrimPrefix(file, "src/pages/")
+		if strings.Contains(rest, "/") {
+			return false
+		}
+		ext := path.Ext(rest)
+		return sitePageSourceExts[strings.ToLower(ext)] &&
+			strings.EqualFold(strings.TrimSuffix(rest, ext), "index")
+	default:
+		return false
+	}
+}
+
+// SitePageDeletion is what one removed page leaves behind for the studio to
+// report: which file went, what kind of page it was and the route that stopped
+// answering. The json tags are the delete script's own.
+type SitePageDeletion struct {
+	File  string `json:"file"`
+	Kind  string `json:"kind"`
+	Route string `json:"route"`
+}
+
 // Page errors (slice 3).
 var (
 	// ErrSitePageRouteInvalid refuses a route that is not a relative path of
@@ -341,4 +405,8 @@ var (
 	// there would be overwritten; and a created page must not claim to be kit
 	// output it is not.
 	ErrSitePageSourceKit = errors.New("the kit's own page files are not editable here")
+	// ErrSitePageHomeProtected refuses to delete the page answering the site's
+	// root route: a site without a home has nothing left to open, so the danger
+	// zone names the route instead of offering the action.
+	ErrSitePageHomeProtected = errors.New("the site's home page cannot be deleted")
 )

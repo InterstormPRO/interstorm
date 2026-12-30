@@ -573,6 +573,14 @@ export type TaskCreate = Omit<
 	"title" | "parent_task_id" | "tags_mode" | "assignees_mode" | "clear"
 > & {
 	title: string;
+	/** Destination project of the new task — a site's automation filing a lead
+	 *  into another project. Omitted or the automation's own project keeps the
+	 *  node's behaviour exactly as it was. A foreign one needs the super admin's
+	 *  cross-project grant for this project, and it re-reads the node: the
+	 *  resolved parent task is used only while it lives in the destination, so
+	 *  the task lands at the destination's top level otherwise, and `link`
+	 *  below has nothing to link. */
+	project_id?: string;
 	/** Link the new task to its parent right after creating it; the type
 	 * reads from the new task's side (blocks, relates_to, ...). */
 	link?: LinkType;

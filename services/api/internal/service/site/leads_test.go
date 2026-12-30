@@ -176,6 +176,25 @@ func (f *fakeLeadMembers) FindMember(_ context.Context, projectID, accountID uui
 	return nil, projectdom.ErrMemberNotFound
 }
 
+// fakeLeadCross is the cross-project allow-list the routing consults. A test that
+// wants the refusal replaces svc.leadsCross; the harness wires an allowing one so
+// the lead tests keep testing leads.
+type fakeLeadCross struct {
+	// deny answers ErrCrossProjectNotAllowed for a target instead of granting it.
+	deny bool
+	// asked records the (project, target) pairs the routing checked, so a test can
+	// prove the same-project write never reaches the list.
+	asked [][2]uuid.UUID
+}
+
+func (f *fakeLeadCross) EnsureCrossProject(_ context.Context, projectID, targetProjectID uuid.UUID, _ string) error {
+	f.asked = append(f.asked, [2]uuid.UUID{projectID, targetProjectID})
+	if f.deny {
+		return projectdom.ErrCrossProjectNotAllowed
+	}
+	return nil
+}
+
 // firstSiteID returns the single site's ID from the fake repo — every test
 // above builds its service with exactly one site.
 func firstSiteID(repo *fakeSiteRepo) uuid.UUID {
@@ -204,7 +223,9 @@ func newLeadsService(t *testing.T) (*Service, *fakeSiteRepo, *fakeLeadAutomation
 	auto := &fakeLeadAutomations{mintedToken: "raw-token"}
 	tasks := &fakeLeadTasks{}
 	members := &fakeLeadMembers{members: map[memberKey]*projectdom.ProjectMember{}}
-	svc := New(repo, nil).WithLeads(auto, tasks, members)
+	// The allow-list is wired allowing: routing to another project is what the
+	// gate is for, and the tests that check the gate replace it.
+	svc := New(repo, nil).WithLeads(auto, tasks, members).WithCrossProjectGate(&fakeLeadCross{})
 	site := &sitedom.Site{
 		ID:        uuid.New(),
 		ProjectID: uuid.New(),

@@ -28,6 +28,14 @@ const (
 	ActionProjectsCreate Action = "projects:create"
 	ActionProjectsDelete Action = "projects:delete"
 
+	// ActionProjectsAccessWrite is the super admin's gate over what a project
+	// is and how far it reaches: its kind (standard/site), the sites module
+	// flag and the cross-project allow-list (migration 000155). It deliberately
+	// has no platform root, so iam.PlatformResource answers "*" and only a "*"
+	// holder passes — assigning a kind or opening a route into another
+	// project's tasks must never come from a workspace role's "projects:*".
+	ActionProjectsAccessWrite Action = "projects.access:write"
+
 	ActionProjectMembersRead  Action = "project.members:read"
 	ActionProjectMembersWrite Action = "project.members:write"
 
@@ -174,7 +182,7 @@ func BuiltinActions() []Action {
 		ActionUsersRead, ActionUsersWrite, ActionUsersDelete,
 		ActionServiceAccountsRead, ActionServiceAccountsWrite,
 		ActionRolesRead, ActionRolesWrite, ActionRolesAssign,
-		ActionProjectsRead, ActionProjectsWrite, ActionProjectsCreate, ActionProjectsDelete,
+		ActionProjectsRead, ActionProjectsWrite, ActionProjectsCreate, ActionProjectsDelete, ActionProjectsAccessWrite,
 		ActionProjectMembersRead, ActionProjectMembersWrite,
 		ActionProjectActivitiesRead, ActionProjectExport,
 		ActionTasksRead, ActionTasksWrite, ActionMeetingsWrite,

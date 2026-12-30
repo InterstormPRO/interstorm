@@ -448,6 +448,12 @@ export function SiteStudio({
 								activeRoute={activeRoute}
 								canWrite={canWrite}
 								onSaved={onInlineSaved}
+								onDeleted={() => {
+									// The page has no file to edit any more, so the editor
+									// falls back to the home page it must always answer.
+									inline.clear();
+									setActiveRoute("/");
+								}}
 							/>
 						) : src ? (
 							<iframe

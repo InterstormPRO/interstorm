@@ -1332,3 +1332,145 @@ describe("mail blocks", () => {
 		expect(onSave).toHaveBeenCalledTimes(1);
 	});
 });
+
+// ── Cross-project destinations (a6.8) ────────────────────────────────────────
+
+// The allow-list read is the only new request these nodes make; every other
+// listing stays empty, so a test states the grants and nothing else.
+function mockCrossAccess(view: {
+	constrained: boolean;
+	targets?: { project_id: string; name: string; op?: string }[];
+}) {
+	return vi.spyOn(apiClient.instance, "get").mockImplementation((async (
+		url: string,
+	) => {
+		if (url === "/projects/p1/cross-access/targets") {
+			return { data: { data: view } };
+		}
+		return { data: { data: { items: [] } } };
+	}) as never);
+}
+
+describe("create_task destination project", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("stays out of the way while the allow-list does not bind the project", async () => {
+		mockCrossAccess({ constrained: false, targets: [] });
+		const onSave = renderAction("create_task", { create: { title: "T" } });
+
+		await waitFor(() =>
+			expect(screen.queryByText(/no receiving project is allowed/i)).toBeNull(),
+		);
+		expect(
+			screen.queryByRole("combobox", { name: "Receiving project" }),
+		).toBeNull();
+
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		const saved = onSave.mock.calls[0][0] as {
+			create: Record<string, unknown>;
+		};
+		expect(saved.create.project_id).toBeUndefined();
+	});
+
+	it("offers the granted project, files there and drops what the board owns", async () => {
+		mockCrossAccess({
+			constrained: true,
+			targets: [{ project_id: "p9", name: "CRM", op: "tasks" }],
+		});
+		const onSave = renderAction("create_task", {
+			create: { title: "T", status_id: "s1", link: "blocks" },
+		});
+
+		const trigger = await screen.findByRole("combobox", {
+			name: "Receiving project",
+		});
+		await userEvent.click(trigger);
+		await userEvent.click(
+			within(await screen.findByRole("listbox")).getByRole("option", {
+				name: "CRM",
+			}),
+		);
+
+		// A foreign destination invalidates the home board: the status row, the
+		// parent link and the hint that says why.
+		expect(
+			await screen.findByText(/filed in the receiving project/i),
+		).toBeInTheDocument();
+		expect(screen.queryByText("Link to parent")).toBeNull();
+
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		const saved = onSave.mock.calls[0][0] as {
+			create: Record<string, unknown>;
+		};
+		expect(saved.create.project_id).toBe("p9");
+		expect(saved.create.status_id).toBeUndefined();
+		expect(saved.create.link).toBeUndefined();
+		expect(saved.create.title).toBe("T");
+	});
+
+	it("keeps a revoked destination visible and says the save will be refused", async () => {
+		mockCrossAccess({
+			constrained: true,
+			targets: [{ project_id: "p9", name: "CRM", op: "tasks" }],
+		});
+		renderAction("create_task", {
+			create: { title: "T", project_id: "p7" },
+		});
+
+		const trigger = await screen.findByRole("combobox", {
+			name: "Receiving project",
+		});
+		expect(trigger.textContent).toContain("p7");
+		expect(
+			screen.getByText(/no longer on the site's access list/i),
+		).toBeInTheDocument();
+	});
+
+	it("says leads stay home when the list grants nothing", async () => {
+		mockCrossAccess({ constrained: true, targets: [] });
+		renderAction("create_task", { create: { title: "T" } });
+
+		expect(
+			await screen.findByText(/no receiving project is allowed/i),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("combobox", { name: "Receiving project" }),
+		).toBeNull();
+	});
+
+	it("takes a task id instead of a picker for a foreign target project", async () => {
+		mockCrossAccess({
+			constrained: true,
+			targets: [{ project_id: "p9", name: "CRM", op: "tasks" }],
+		});
+		const onSave = renderAction("update_task", {
+			update: { tags: ["x"] },
+			target: { kind: "other" },
+		});
+
+		// The write actions name a task in another project, and only a site project
+		// with a grant is asked which one that task lives in.
+		const scope = await screen.findByRole("combobox", {
+			name: "Target project",
+		});
+		await userEvent.click(scope);
+		await userEvent.click(
+			within(await screen.findByRole("listbox")).getByRole("option", {
+				name: "CRM",
+			}),
+		);
+
+		// The grant is a write, not a read: no browse list, and the reason shown.
+		const input = await screen.findByPlaceholderText(
+			"Task id in the receiving project",
+		);
+		expect(screen.getByText(/opens a write, not a read/i)).toBeInTheDocument();
+		fireEvent.change(input, { target: { value: "  9d2b-1  " } });
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		expect(onSave.mock.calls[0][0]).toMatchObject({
+			target: { kind: "other", other_task_id: "9d2b-1" },
+		});
+	});
+});

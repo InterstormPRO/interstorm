@@ -199,6 +199,15 @@
 				"prefixTaken": "このプレフィックスは別のプロジェクトですでに使用されています。",
 				"prefixInvalid": "プレフィックスは1〜10文字の大文字英数字で入力してください（例: PACA）。",
 				"generic": "問題が発生しました。もう一度お試しください。"
+			},
+			"typeLabel": "タイプ",
+			"types": {
+				"standard": "標準",
+				"site": "サイト"
+			},
+			"typeHints": {
+				"standard": "タスク・ドキュメント・メール。",
+				"site": "サイトモジュールがオンになります。"
 			}
 		},
 		"legacyPluginsBanner": {

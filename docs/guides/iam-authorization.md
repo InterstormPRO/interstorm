@@ -113,6 +113,7 @@ A few consequences worth knowing:
 | | `projects:write` | Edit project settings. |
 | | `projects:create` | Create projects. |
 | | `projects:delete` | Delete projects. |
+| | `projects.access:write` | Say what a project is: its kind (standard / site), the sites module and the projects it may write tasks in. **Reachable by a super admin only**: the action has no platform resource, so a check runs on `*` and no role built from `projects:*` can satisfy it. `GET /users/me/global-permissions` lists it exactly when that check passes, which is how the web decides whether to show a project's access settings. |
 | `project.members` | `project.members:read` | View a project's team. |
 | | `project.members:write` | Add, remove and update members and project agents. Changing a member's roles is `roles:assign`, not this. |
 | `project.activities` | `project.activities:read` | Read the project activity log. |
@@ -134,7 +135,7 @@ A few consequences worth knowing:
 | `environments` | `environments:read` | View environments. |
 | | `environments:write` | Create and edit environments. |
 | | `environments:connect` | Open an interactive shell or manage SSH keys on an environment. |
-| `sites` | `sites:read` | View the project's Astro sites, their content and deploy history. |
+| `sites` | `sites:read` | View the project's Astro sites, their content and deploy history. Neither sites action is enough on its own: the project's sites module must also be switched on, see the note after the table. |
 | | `sites:write` | Create, edit and delete sites and save their content. Publishing deploys through the project's connections (`connections:read`/`connections:write`). |
 | `connections` | `connections:read` | See the knowledge bases, SQL databases, 1C publications and HTTP secrets a project can use, probe a connection, and read an outbound call's stored answer. |
 | | `connections:write` | Create, edit and delete the project's own knowledge bases, databases, 1C publications and HTTP secret values. A stored secret can be replaced, never read back. Workspace-wide rows stay read-only here. |
@@ -149,6 +150,8 @@ A few consequences worth knowing:
 | _plugin namespace_ | `<namespace>:<verb>` | Declared by an installed plugin, for example `time_logging:manage_all`. The namespace is the last segment of the plugin id with `-` replaced by `_`. Listed while the plugin is installed. |
 
 "Root-equivalent" means whoever holds the action can give themselves everything, so hold it only where you would hold `*`. Only `SUPER_ADMIN` is seeded with them.
+
+**The sites module is not a permission.** Every `/sites` and `/publish-targets` route runs its IAM check and then reads `projects.sites_enabled`, answering 403 `SITE_MODULE_DISABLED` while the flag is off — its state for every project, including one whose `type` is `site`, until a super admin switches it through `projects.access:write`. The flag can only refuse, never allow: a caller without `sites:read` still fails with `FORBIDDEN` first, and the flag is not even read. Already-published pages and their form intake ride other routes and stay reachable with the module off.
 
 ## Resources reference
 
@@ -253,6 +256,7 @@ Exactly one platform role is the **default**; it cannot be deleted and cannot be
 - **Built-in roles** can be edited, not deleted.
 - **Privileged operations have their own routes.** A user's roles change only through `PUT /admin/users/{id}/roles` (`roles:assign` on each role added or removed), a global agent's through `PUT /admin/agents/{id}/roles` (the same, plus `agents:write` on the agent); create/update of users and agents reject a role field.
 - **Agents and service accounts are judged as themselves.** A request authenticated with an agent's or a service account's API key is evaluated against that account's own attachments, and only those. An agent never borrows the permissions of the person it is chatting with.
+- **A cross-project grant is not a permission.** Writing a task in another project needs two independent yeses: the caller's IAM (`tasks:write` on the project the URL names) and, when the request acts *for* a project of the `site` kind, that project's allow-list naming the target (`project_cross_access`, maintained only by a holder of `projects.access:write` through `POST/DELETE /projects/{id}/cross-access`, the same action that sets a project's `type`). Neither implies the other — a member of the target with no grant is refused, a granted pair whose caller lacks the action is refused — and reads are never bounded by the list: it says work may be sent there, not that everything there may be seen. [Sites Studio](../architecture/sites-studio.md#a-site-files-its-leads-where-it-is-allowed-not-wherever-it-likes).
 
 ## List scoping
 
@@ -328,6 +332,7 @@ Upgrading from the old flat-permission model is a breaking release with one-way 
 | `409 ROLE_IS_SYSTEM` / `ROLE_IS_DEFAULT` | Built-in roles and the default role cannot be deleted. Make another role the default first. |
 | `400 ROLE_REQUIRED` | A project member or project agent needs at least one role. |
 | `403 PROJECT_MEMBERSHIP_REQUIRED` | You hold the action's permission (for example through a workspace-wide role such as `SUPER_ADMIN`) but your account is not an active member of the project, and the action records a member identity: chat sessions, conversations, task and doc comments, assignees. Add yourself to the project, then retry. |
+| `403 CROSS_PROJECT_ACCESS_DENIED` on a task write, a lead destination or an MCP tool call | The project acting is of the `site` kind and the target is not on its cross-project allow-list. No role fixes this — a super admin adds the pair with `POST /projects/{id}/cross-access` (`projects.access:write`). The same code answers a site form whose saved receiver has since been revoked. |
 | A member sees an empty project | No role is attached to them in that project, or only `Deny` roles. |
 | A `Deny` seems ignored | It must be attached to *that* principal and its resources must name the thing (`project/<id>/agent/<agentId>`). |
 | A task-limited role cannot create tasks | Creates are judged on the request's attributes; the request must carry a value the condition accepts (for a sprint-limited role, the sprint). |

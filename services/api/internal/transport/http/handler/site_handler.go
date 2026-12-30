@@ -1876,13 +1876,14 @@ func (h *SiteHandler) ListFormDestinations(w http.ResponseWriter, r *http.Reques
 //
 // The inventory and the writes behind it: a site's routes, read live from the
 // workspace, a new page over the site kit's layout (or from an existing source
-// file), the chrome toggles and the code view that reads and saves one page's
-// own file text. There is no delete of a route here on purpose — a page's
-// structure belongs to whoever wrote it, and reshaping one is the AI panel's
-// job ("Править с ИИ"). What the studio edits inline is a template page's
-// content, through the content-entry routes; the code view edits the file
-// text itself; and the kit's manifest below is what tells the editor which
-// fields a page has.
+// file), the chrome toggles, the code view that reads and saves one page's own
+// file text, and the removal of one page. A page's structure belongs to whoever
+// wrote it, so nothing here reshapes a page's content — that stays the AI panel's
+// job ("Править с ИИ") — and the delete is a danger-zone action rather than a row
+// menu: it unlinks exactly the file the inventory reported and never the site's
+// home page. What the studio edits inline is a template page's content, through
+// the content-entry routes; the code view edits the file text itself; and the
+// kit's manifest below is what tells the editor which fields a page has.
 
 // ListSitePages handles GET /projects/:projectId/sites/:siteId/pages — the
 // site's routes, sorted: the kit's 'pages' collection entries (kind template,
@@ -2003,6 +2004,31 @@ func (h *SiteHandler) SaveSitePageSource(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	presenter.OK(w, r, dto.SitePageSourceFromEntity(src))
+}
+
+// DeleteSitePage handles DELETE /projects/:projectId/sites/:siteId/pages?file=…
+// — the danger zone's removal of one page. The path is the workspace file the
+// inventory reported (a 'pages' collection entry or a custom page under
+// src/pages), so the action deletes exactly the row the studio shows. An unsafe
+// or unknown path answers SITE_PAGE_SOURCE_INVALID, a file the workspace no
+// longer holds SITE_PAGE_NOT_FOUND, the kit's own markup SITE_PAGE_SOURCE_KIT,
+// and the page answering the site's root SITE_PAGE_HOME_PROTECTED. The removal
+// commits like every other page write and publishes nothing: the live site keeps
+// serving the old page until the owner publishes again.
+func (h *SiteHandler) DeleteSitePage(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	gone, err := h.svc.DeleteSitePage(r.Context(), projectID, siteID, callerID,
+		sitedom.SitePageDeleteInput{File: r.URL.Query().Get("file")})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SitePageDeletionFromEntity(gone))
 }
 
 // GetKitManifest handles GET /projects/:projectId/sites/:siteId/kit/manifest —

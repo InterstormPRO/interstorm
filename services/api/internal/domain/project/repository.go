@@ -13,6 +13,7 @@ import (
 type Repository interface {
 	ProjectRepository
 	MemberRepository
+	CrossAccessRepository
 }
 
 // SetupRole is a role owned by a project, written when the project is
@@ -52,4 +53,8 @@ type ProjectRepository interface {
 	// Update, since it needs its own encrypt-before-write handling
 	// (service/project's encryptJevKey) that plain Update fields don't.
 	UpdateJevConfig(ctx context.Context, projectID uuid.UUID, apiKeySecret, baseURL, model string) error
+	// UpdateAccess writes the super-admin half of the row: the project's kind
+	// and the sites module flag. A nil half leaves that column untouched, so
+	// one route can change either without the other.
+	UpdateAccess(ctx context.Context, projectID uuid.UUID, projectType *string, sitesEnabled *bool) error
 }

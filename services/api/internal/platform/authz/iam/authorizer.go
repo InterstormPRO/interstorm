@@ -306,8 +306,8 @@ func (a *Authorizer) ListScopes(ctx context.Context, p Principal, action string,
 
 // EffectiveActions returns the registered actions the principal may perform
 // on project/<projectID>, or, when projectID is "", the platform actions
-// (those with a PlatformRootFor) on their platform root resource and each
-// plugin's own actions on plugin/<pluginID>.
+// (those with a PlatformRootFor or listed in starScopedPlatformActions) on
+// their platform resource and each plugin's own actions on plugin/<pluginID>.
 func (a *Authorizer) EffectiveActions(ctx context.Context, p Principal, projectID string) ([]string, error) {
 	if !p.valid() {
 		return nil, nil
@@ -325,10 +325,16 @@ func (a *Authorizer) EffectiveActions(ctx context.Context, p Principal, projectI
 				// of it targets the plugin's resource (as requireActions and
 				// permission_check do), so a "*" holder is not left out.
 				owner := a.reg.PluginOwner(action)
-				if owner == "" {
+				switch {
+				case owner != "":
+					resource = "plugin/" + owner
+				case isStarScopedPlatformAction(action):
+					// Judged on "*", exactly as the route gate judges it.
+					resource = PlatformResource(Action(action))
+				default:
+					// A project-scoped action says nothing at platform level.
 					continue
 				}
-				resource = "plugin/" + owner
 			}
 		}
 		r, err := a.evaluate(ctx, grants, p, action, resource, nil)
@@ -368,6 +374,23 @@ func PlatformRootFor(action string) string {
 		return "git_identity/*"
 	}
 	return ""
+}
+
+// starScopedPlatformActions are the platform actions deliberately given no
+// PlatformRootFor, so that a platform-level check of them runs on "*" (see
+// PlatformResource) and only a "*" grant on "*" satisfies it — no role built
+// from a domain root carries them. EffectiveActions must be told about them
+// explicitly, or the web could never gate its super-admin UI on the list
+// GET /users/me/global-permissions returns.
+var starScopedPlatformActions = []Action{ActionProjectsAccessWrite}
+
+func isStarScopedPlatformAction(action string) bool {
+	for _, a := range starScopedPlatformActions {
+		if string(a) == action {
+			return true
+		}
+	}
+	return false
 }
 
 // projectChildKinds are the resource kinds a project's own entities take, which

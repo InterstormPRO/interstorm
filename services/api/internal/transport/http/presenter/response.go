@@ -371,6 +371,19 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeProjectPrefixInvalid
 	case errors.Is(err, projectdom.ErrSectionsInvalid):
 		return http.StatusBadRequest, apierr.CodeProjectSectionsInvalid
+	case errors.Is(err, projectdom.ErrTypeInvalid):
+		return http.StatusBadRequest, apierr.CodeProjectTypeInvalid
+	case errors.Is(err, projectdom.ErrCrossAccessOpInvalid), errors.Is(err, projectdom.ErrCrossAccessSelf):
+		return http.StatusBadRequest, apierr.CodeProjectCrossAccessInvalid
+	case errors.Is(err, projectdom.ErrCrossAccessTargetMissing):
+		return http.StatusNotFound, apierr.CodeProjectNotFound
+	case errors.Is(err, projectdom.ErrCrossAccessNotFound):
+		return http.StatusNotFound, apierr.CodeProjectCrossAccessNotFound
+	// The allow-list is a super admin's decision, so a site project that reaches
+	// past it is refused rather than told to request a permission: nothing the
+	// caller can do inside the project changes the answer.
+	case errors.Is(err, projectdom.ErrCrossProjectNotAllowed):
+		return http.StatusForbidden, apierr.CodeCrossProjectAccessDenied
 	case errors.Is(err, ssodom.ErrProviderNotFound):
 		return http.StatusNotFound, apierr.CodeSSOProviderNotFound
 	case errors.Is(err, ssodom.ErrSlugTaken):
@@ -835,6 +848,11 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusServiceUnavailable, apierr.CodeSiteLeadsUnavailable
 	case errors.Is(err, sitedom.ErrLeadRoutingTargetForbidden):
 		return http.StatusForbidden, apierr.CodeLeadRoutingTargetForbidden
+	// Routing past the allow-list is the project's refusal, not the caller's: the
+	// same code an agent's cross-project task write answers with, so one screen
+	// message covers both.
+	case errors.Is(err, sitedom.ErrLeadRoutingTargetNotAllowed):
+		return http.StatusForbidden, apierr.CodeCrossProjectAccessDenied
 	case errors.Is(err, sitedom.ErrLeadAssigneeInvalid):
 		return http.StatusUnprocessableEntity, apierr.CodeLeadAssigneeInvalid
 	case errors.Is(err, sitedom.ErrContentCollectionNotFound):
@@ -957,6 +975,10 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusRequestEntityTooLarge, apierr.CodeSitePageSourceTooLarge
 	case errors.Is(err, sitedom.ErrSitePageSourceKit):
 		return http.StatusBadRequest, apierr.CodeSitePageSourceKit
+	case errors.Is(err, sitedom.ErrSitePageHomeProtected):
+		// The same posture as the site's main form: the object exists and is
+		// perfectly removable in principle, this one route is simply protected.
+		return http.StatusConflict, apierr.CodeSitePageHomeProtected
 	// --- Automation errors -----------------------------------------------------
 	case errors.Is(err, automationdom.ErrNotFound):
 		return http.StatusNotFound, apierr.CodeAutomationNotFound
@@ -1267,14 +1289,27 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusConflict
 	case apierr.CodeProjectNameInvalid,
 		apierr.CodeProjectPrefixInvalid,
-		apierr.CodeProjectSectionsInvalid:
+		apierr.CodeProjectSectionsInvalid,
+		apierr.CodeProjectTypeInvalid,
+		apierr.CodeProjectCrossAccessInvalid:
 		return http.StatusBadRequest
+	case apierr.CodeProjectCrossAccessNotFound:
+		return http.StatusNotFound
 	case apierr.CodeProjectMemberNotFound:
 		return http.StatusNotFound
 	case apierr.CodeProjectMemberAlreadyAdded,
 		apierr.CodeProjectAgentNotInvitable:
 		return http.StatusConflict
 	case apierr.CodeProjectMembershipRequired:
+		return http.StatusForbidden
+	// The sites module being switched off is a refusal rather than a missing
+	// permission: the caller may hold sites:write and still be told to wait, so
+	// the screen shows it as "the section is off" instead of "you lack rights".
+	case apierr.CodeSiteModuleDisabled:
+		return http.StatusForbidden
+	// Reaching past the allow-list is the same shape of refusal: the caller may
+	// hold every permission and still be told the project cannot write there.
+	case apierr.CodeCrossProjectAccessDenied:
 		return http.StatusForbidden
 	case apierr.CodeTaskNotFound,
 		apierr.CodeTaskTypeNotFound,

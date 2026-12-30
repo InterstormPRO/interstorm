@@ -39,6 +39,27 @@ export interface E2EPublishStatus {
 
 const TRANSITIONAL_SITE_STATUSES = ["creating", "provisioning"];
 
+/**
+ * Switches the project's sites module on. `projects.sites_enabled` starts false
+ * for every project and only a super admin moves it (migration 000155), so a
+ * spec that wants a site has to ask for the module first: with it off, every
+ * `/sites` route answers 403 SITE_MODULE_DISABLED. Idempotent — the e2e account
+ * re-runs this on a project that already has the module.
+ */
+export async function enableSitesModule(
+	request: APIRequestContext,
+	projectId: string,
+): Promise<void> {
+	const response = await request.patch(
+		`${API_URL}/projects/${projectId}/access`,
+		{ data: { sites_enabled: true } },
+	);
+	expect(
+		response.ok(),
+		`enable sites module: ${response.status()} ${(await response.text()).slice(0, 200)}`,
+	).toBeTruthy();
+}
+
 export async function createSite(
 	request: APIRequestContext,
 	projectId: string,

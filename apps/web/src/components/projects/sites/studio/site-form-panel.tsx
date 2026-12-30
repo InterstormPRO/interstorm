@@ -610,6 +610,12 @@ function FormDestination({
 				...(kind === "automation" && automationId
 					? { automation_id: automationId }
 					: {}),
+				// This panel switches the destination kind only; the lead routing set up
+				// on the leads tab belongs to the form, so re-saving a lead_task
+				// destination carries it instead of silently pulling the leads home.
+				...(kind === "lead_task" && form.lead_project_id
+					? { project_id: form.lead_project_id }
+					: {}),
 			}),
 		onSuccess: () => {
 			void queryClient.invalidateQueries({

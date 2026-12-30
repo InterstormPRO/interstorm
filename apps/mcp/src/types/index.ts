@@ -23,6 +23,10 @@ export interface InterstormConfig {
 	 * global-scope agent (agentId set, no fixed project) or a personal API
 	 * key — either runs "unpinned": each tool call may target any project
 	 * the caller has permission in, passed explicitly per call.
+	 *
+	 * A pinned project that is a site widens the pin by its cross-project
+	 * allow-list: tool calls may also name one of the projects a super-admin
+	 * granted, which is how a site's agent routes leads into another project.
 	 */
 	projectId?: string;
 	/**
@@ -88,6 +92,25 @@ export interface UpdateProjectInput {
 	name?: string;
 	description?: string;
 	task_id_prefix?: string;
+}
+
+// Cross-project allow-list, as an ordinary member's surface sees it. Mirrors
+// CrossAccessTargetsResponse in
+// services/api/internal/transport/http/dto/project_dto.go. Only a site project
+// is constrained: for any other project `constrained` is false and `targets`
+// is empty, which is a statement about the project kind rather than a refusal.
+// The list is the *reach*, not a licence — every call named by it is still
+// authorized against the target project on its own merits.
+
+export interface CrossAccessTarget {
+	project_id: string;
+	name: string;
+	op: string;
+}
+
+export interface CrossAccessTargets {
+	constrained: boolean;
+	targets: CrossAccessTarget[];
 }
 
 // ==================== Site ====================

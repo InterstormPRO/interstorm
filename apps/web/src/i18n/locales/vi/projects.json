@@ -6,6 +6,7 @@
 			"subtitle": "Cấu hình cài đặt dự án, vai trò và quyền hạn",
 			"nav": {
 				"general": "Chung",
+				"access": "Truy cập",
 				"sections": "Phần",
 				"roles": "Vai trò",
 				"taskStatuses": "Trạng thái nhiệm vụ",
@@ -1542,7 +1543,12 @@
 					"node": "Node webhook",
 					"createNode": "Tạo node webhook (khuyến nghị)",
 					"nodeHint": "Node api_trigger hiện có gửi dữ liệu vào đồ thị của chính nó; tạo node mới sẽ cho mẫu này một điểm vào và token riêng.",
-					"noAutomation": "Dự án này chưa có automation — hãy tạo một cái để hướng mẫu tới đó."
+					"noAutomation": "Dự án này chưa có automation — hãy tạo một cái để hướng mẫu tới đó.",
+					"projectHint": "Chỉ các dự án trong danh sách truy cập của site được đề xuất; superadmin cấp trong phần Truy cập.",
+					"projectNone": "Danh sách truy cập của site không có dự án nhận — lead chỉ có thể nằm trong dự án của chính site.",
+					"projectRevoked": "Quyền cho dự án nhận này đã bị thu hồi: submission mới sẽ bị từ chối cho tới khi superadmin khôi phục.",
+					"runsTarget": "Lead từ biểu mẫu này được tạo trong {{project}}.",
+					"openTask": "Task"
 				},
 				"code": {
 					"title": "Mã mẫu",
@@ -1599,7 +1605,6 @@
 					"empty": "Tệp trống.",
 					"readFailed": "Không đọc được tệp."
 				}
-
 			},
 			"hosting": {
 				"title": "Địa chỉ công khai",
@@ -2179,7 +2184,15 @@
 					"empty": "Mã nguồn không được để trống.",
 					"tooLarge": "Mã nguồn lớn hơn 256 KB.",
 					"badJson": "Mục phải là một đối tượng JSON."
-				}
+				},
+				"delete": "Xóa trang",
+				"deleting": "Đang xóa…",
+				"deleteConfirmTitle": "Xóa {{route}}?",
+				"deleteConfirmDescription": "Tệp bị xóa và thay đổi được commit vào kho của site. Không có gì được xuất bản: site đang chạy vẫn tiếp tục phản hồi {{route}} cho đến khi bạn xuất bản lại. Menu, các liên kết footer và thư mục ảnh của trang giữ nguyên.",
+				"deleteHint": "Tệp của trang: {{file}}",
+				"deleteProtected": "Không thể xóa trang chủ: site luôn phải phản hồi /.",
+				"deleteCancel": "Hủy",
+				"deleteConfirm": "Xóa"
 			},
 			"preview": {
 				"label": "Xem trước",
@@ -2512,6 +2525,38 @@
 		}
 	},
 	"settings": {
+		"access": {
+			"kindTitle": "Loại dự án và module",
+			"kindDescription": "Những gì dự án này được làm bên ngoài phạm vi của nó. Chỉ superadmin thấy khối này.",
+			"kindLabel": "Loại dự án",
+			"types": {
+				"standard": "Thông thường",
+				"site": "Trang web"
+			},
+			"kindHints": {
+				"standard": "Tác vụ, tài liệu và email, không có trình tạo trang.",
+				"site": "Dự án đối ngoại: trang riêng và biểu mẫu khách hàng."
+			},
+			"moduleLabel": "Module Trang web",
+			"moduleHint": "Khi đang tắt, mọi trang trong mục Trang web trả về 403 và mục này ẩn khỏi menu. Trang đã xuất bản và việc nhận biểu mẫu vẫn hoạt động.",
+			"crossTitle": "Truy cập dự án khác",
+			"crossDescription": "Danh sách các dự án mà dự án này được tạo và sửa tác vụ. Quyền ghi vẫn lấy từ chính thành viên ở dự án đích: danh sách chỉ mở cửa, không mạo danh ai.",
+			"crossNeedsSite": "Chỉ có tác dụng khi dự án được đánh dấu là trang web; danh sách vẫn được giữ.",
+			"crossEmpty": "Chưa cho phép dự án nào.",
+			"addTarget": "Thêm dự án",
+			"noCandidates": "Không còn dự án khác",
+			"removeTarget": "Bỏ quyền truy cập",
+			"targetGone": "dự án đã xóa",
+			"ops": {
+				"tasks": "Tác vụ"
+			},
+			"noPermission": "Chỉ superadmin mới thay đổi được điều này.",
+			"errors": {
+				"updateFailed": "Không thay đổi được quyền truy cập.",
+				"grantFailed": "Không thêm được dự án.",
+				"revokeFailed": "Không bỏ được dự án."
+			}
+		},
 		"sections": {
 			"title": "Phần",
 			"description": "Chọn các phần mà dự án này hiển thị trong thanh điều hướng. Các phần bị ẩn vẫn hoạt động: trang vẫn truy cập được qua liên kết trực tiếp, việc triển khai và biểu mẫu lead không bị ảnh hưởng.",
@@ -2520,12 +2565,10 @@
 				"updateFailed": "Không thể cập nhật các phần. Vui lòng thử lại."
 			},
 			"items": {
-				"sites": "Trang web",
 				"environments": "Môi trường",
 				"mail": "Thư"
 			},
 			"descriptions": {
-				"sites": "Trang web được tạo trong dự án này.",
 				"environments": "Môi trường triển khai cho các trang web của dự án.",
 				"mail": "Hộp thư bàn dịch vụ của dự án."
 			}
@@ -4637,7 +4680,13 @@
 				"mailHandleReplied": "đã phản hồi",
 				"mailHandleRepliedHint": "có thư từ ngoài nhóm",
 				"mailHandleTimeout": "hết hạn",
-				"mailHandleTimeoutHint": "hết hạn mà không có phản hồi"
+				"mailHandleTimeoutHint": "hết hạn mà không có phản hồi",
+				"createProjectLabel": "Dự án nhận",
+				"createProjectHome": "Dự án này (mặc định)",
+				"createProjectHint": "Task được tạo trong dự án này.",
+				"createProjectNone": "Không có dự án nào được cho phép cho site này — superadmin cấp trong phần Truy cập của cấu hình dự án — nên task vẫn nằm trong dự án này.",
+				"createProjectForeignHint": "Task được tạo trong dự án nhận: cha bị bỏ (một task không thể là con xuyên dự án) và các trường của bảng này — trạng thái, người xử lý, trường tuỳ chỉnh — không được chuyển sang.",
+				"createProjectRevoked": "Dự án này không còn trong danh sách truy cập của site; khối bị từ chối khi lưu cho tới khi superadmin cấp lại."
 			},
 			"target": {
 				"label": "Áp dụng cho",
@@ -4656,7 +4705,11 @@
 				"matchMode": {
 					"any": "Khớp bất kỳ",
 					"all": "Khớp tất cả"
-				}
+				},
+				"ownProject": "Dự án này",
+				"foreignTaskPlaceholder": "ID task trong dự án nhận",
+				"foreignTaskHint": "Danh sách truy cập mở quyền ghi, không mở quyền đọc: hãy nhập ID task — trình dựng không liệt kê task của dự án khác.",
+				"projectLabel": "Dự án đích"
 			},
 			"description": {
 				"dueDateAt": "Đúng hạn chót",

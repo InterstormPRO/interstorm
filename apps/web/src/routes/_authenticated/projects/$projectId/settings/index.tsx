@@ -7,6 +7,7 @@ import {
 	FileSearch,
 	FileText,
 	GitBranch,
+	Globe2,
 	LayoutList,
 	LayoutTemplate,
 	Plus,
@@ -25,6 +26,7 @@ import { ExportSettings } from "@/components/projects/settings/ExportSettings";
 import { GeneralSettings } from "@/components/projects/settings/GeneralSettings";
 import { GitSettings } from "@/components/projects/settings/GitSettings";
 import { JevSettings } from "@/components/projects/settings/JevSettings";
+import { ProjectAccessSettings } from "@/components/projects/settings/ProjectAccessSettings";
 import { ProtocolTemplatesSettings } from "@/components/projects/settings/ProtocolTemplatesSettings";
 import { RolesSettings } from "@/components/projects/settings/RolesSettings";
 import { SectionsSettings } from "@/components/projects/settings/SectionsSettings";
@@ -76,6 +78,11 @@ const NAV_ITEMS = [
 		id: "sections",
 		labelKey: "project.settingsPage.nav.sections",
 		icon: LayoutTemplate,
+	},
+	{
+		id: "access",
+		labelKey: "project.settingsPage.nav.access",
+		icon: Globe2,
 	},
 	{ id: "roles", labelKey: "project.settingsPage.nav.roles", icon: Shield },
 	{
@@ -142,6 +149,14 @@ function SettingsPage() {
 		hasProjectPermission("projects:write"),
 	);
 	const canManageRoles = hasProjectPermission("roles:write");
+	// What a project is (its kind, its sites module, the projects it may write
+	// tasks in) belongs to a super admin alone. The action is deliberately
+	// granted on "*" only — no platform root, so no projects:* covers it — which
+	// is why only the workspace-wide check can answer here, never the project's
+	// own role; GET /users/me/global-permissions lists the action exactly for the
+	// callers the access routes then accept. Hiding the tab is cosmetics: the
+	// routes refuse the same caller.
+	const canManageAccess = hasPermission("projects.access:write");
 	// Each schema area has its own write permission, independent of
 	// tasks.write (which only governs editing a task's own content) — see
 	// authz.PermissionProjectSettingsTaskTypesWrite's doc comment on the Go
@@ -216,6 +231,7 @@ function SettingsPage() {
 	);
 
 	const visibleNavItems = NAV_ITEMS.filter((i) => {
+		if (i.id === "access") return canManageAccess;
 		if (i.id === "danger") return canDelete;
 		if (i.id === "export") return canExport;
 		if (i.id === "roles") return canReadRoles;
@@ -228,6 +244,7 @@ function SettingsPage() {
 	const [activeSection, setActiveSection] = useState<
 		| "general"
 		| "sections"
+		| "access"
 		| "roles"
 		| "task-statuses"
 		| "task-types"
@@ -376,6 +393,12 @@ function SettingsPage() {
 							<SectionsSettings
 								projectId={projectId}
 								canEdit={canEditProject}
+							/>
+						)}
+						{activeSection === "access" && canManageAccess && (
+							<ProjectAccessSettings
+								projectId={projectId}
+								canEdit={canManageAccess}
 							/>
 						)}
 						{activeSection === "roles" && (

@@ -105,6 +105,24 @@ func (m *memberServiceRepoMock) RemoveMemberByMemberID(_ context.Context, _ uuid
 	return nil
 }
 
+// The super-admin access half of the repository: the member tests never drive
+// it, so it stays inert and only keeps the interface satisfied.
+func (m *memberServiceRepoMock) UpdateAccess(_ context.Context, _ uuid.UUID, _ *string, _ *bool) error {
+	return nil
+}
+func (m *memberServiceRepoMock) ListCrossAccess(_ context.Context, _ uuid.UUID) ([]*projectdom.CrossAccess, error) {
+	return nil, nil
+}
+func (m *memberServiceRepoMock) GrantCrossAccess(_ context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error) {
+	return grant, nil
+}
+func (m *memberServiceRepoMock) RevokeCrossAccess(_ context.Context, _, _ uuid.UUID, _ string) error {
+	return nil
+}
+func (m *memberServiceRepoMock) HasCrossAccess(_ context.Context, _, _ uuid.UUID, _ string) (bool, error) {
+	return false, nil
+}
+
 var _ projectdom.Repository = (*memberServiceRepoMock)(nil)
 
 // memberServiceAgentLookupMock implements the agentLookup interface AddMember

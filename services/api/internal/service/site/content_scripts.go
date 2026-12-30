@@ -4162,6 +4162,108 @@ console.log(JSON.stringify({
 
 `
 
+// pagesDeleteScript removes one page's own file: a 'pages' collection entry or a
+// custom file under src/pages. It re-checks the path exactly the way
+// page-source.mjs does, because the script is the last gate before the workspace
+// loses a file — and it adds the two refusals the studio's danger zone leans on:
+// the page answering the site's root ('home') and the kit's own generated markup
+// ('kit'), which the kit would write back on the next apply anyway. Nothing else
+// is cleaned up on purpose: the header menu, the footer links and the page's
+// picture folder outlive the file, and the owner is told so rather than having
+// their settings edited behind the write.
+const pagesDeleteScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const FAIL = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+let input;
+try {
+  input = JSON.parse(Buffer.from(process.argv[2] || '', 'base64').toString('utf8'));
+} catch {
+  FAIL('bad-input');
+}
+if (!input || typeof input !== 'object') FAIL('bad-input');
+
+const KIT_MARK = 'paca:site-kit';
+const PAGE_EXTS = ['.astro', '.md', '.mdx', '.html'];
+
+const file = typeof input.file === 'string' ? input.file.trim() : '';
+if (!file || file.length > 240 || file.startsWith('/') || file.indexOf('\\') >= 0) FAIL('bad-file');
+for (let i = 0; i < file.length; i++) {
+  const c = file.charCodeAt(i);
+  if (c < 32 || c === 127) FAIL('bad-file');
+}
+const segs = file.split('/');
+for (const s of segs) {
+  if (!s || s === '.' || s === '..' || s.charAt(0) === '.') FAIL('bad-file');
+}
+const last = segs[segs.length - 1];
+const dot = last.lastIndexOf('.');
+if (dot <= 0) FAIL('bad-file');
+const ext = last.slice(dot).toLowerCase();
+const ENTRY_DIR = 'src/content/pages/';
+const OWNER_DIR = 'src/pages/';
+const isEntry = file.indexOf(ENTRY_DIR) === 0;
+if (isEntry) {
+  if (ext !== '.json') FAIL('bad-file');
+} else if (file.indexOf(OWNER_DIR) === 0) {
+  if (PAGE_EXTS.indexOf(ext) < 0) FAIL('bad-file');
+} else {
+  FAIL('bad-file');
+}
+
+const root = path.resolve(process.cwd());
+const full = path.resolve(root, file);
+if (full.indexOf(root + path.sep) !== 0) FAIL('bad-file');
+
+const entryId = isEntry ? file.slice(ENTRY_DIR.length, file.length - 5) : '';
+const ownerRel = isEntry ? '' : file.slice(OWNER_DIR.length);
+
+// The root route is answered by the kit's home entry (or the index a hand-made
+// workspace uses) and by a top-level index file — and by nothing else: a nested
+// index belongs to its own folder and stays deletable.
+const isHome = isEntry
+  ? (entryId === 'home' || entryId === 'index')
+  : (ownerRel.indexOf('/') < 0 && ownerRel.slice(0, ownerRel.length - ext.length).toLowerCase() === 'index');
+if (isHome) FAIL('home');
+
+if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) FAIL('missing');
+
+if (!isEntry) {
+  let head = '';
+  try {
+    head = fs.readFileSync(full, 'utf8').slice(0, 400);
+  } catch {
+    FAIL('missing');
+  }
+  if (head.indexOf(KIT_MARK) >= 0) FAIL('kit');
+}
+
+fs.unlinkSync(full);
+
+// The route the workspace stopped answering, spelled the way pages.mjs reports
+// it: an index segment collapses into its folder, a dynamic one keeps the studio's
+// own notation.
+function routeFrom(parts) {
+  const mapped = parts
+    .filter((s) => s !== '' && s !== 'index')
+    .map((s) => {
+      if (/^\[\.\.\..+\]$/.test(s)) return '*';
+      if (/^\[.+\]$/.test(s)) return ':' + s.slice(1, -1);
+      return s;
+    });
+  return '/' + mapped.join('/');
+}
+const kind = isEntry ? 'template' : 'custom';
+let route = isEntry ? routeFrom(entryId.split('/')) : routeFrom(ownerRel.slice(0, ownerRel.length - ext.length).split('/'));
+if (route !== '/' && route.endsWith('/')) route = route.slice(0, -1);
+console.log(JSON.stringify({ ok: true, file, kind, route }));
+
+`
+
 // pageSourceScript reads and writes one page's own file text for the studio's
 // code view: a template page's 'pages' collection entry (a JSON document) or a
 // custom page's markup under src/pages. The path arrives as the inventory
@@ -4313,6 +4415,7 @@ func contentScriptFiles() map[string]string {
 		"pages.mjs":          pagesScript,
 		"pages-write.mjs":    pagesWriteScript,
 		"pages-chrome.mjs":   pagesChromeScript,
+		"pages-delete.mjs":   pagesDeleteScript,
 		"page-source.mjs":    pageSourceScript,
 	}
 }

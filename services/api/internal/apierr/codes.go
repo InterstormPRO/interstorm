@@ -105,8 +105,25 @@ const (
 	// CodeProjectPrefixInvalid indicates the task ID prefix is not valid.
 	CodeProjectPrefixInvalid Code = "PROJECT_PREFIX_INVALID"
 	// CodeProjectSectionsInvalid indicates a section-toggle update named a
-	// section outside the supported set (sites, environments, mail).
+	// section outside the supported set (environments, mail). The sites module
+	// is not a soft toggle: it is gated by the super admin's sites_enabled flag
+	// (migration 000155), so naming "sites" here is unsupported.
 	CodeProjectSectionsInvalid Code = "PROJECT_SECTIONS_INVALID"
+	// CodeProjectTypeInvalid indicates a project-kind update named a kind
+	// outside the supported set (standard, site).
+	CodeProjectTypeInvalid Code = "PROJECT_TYPE_INVALID"
+	// CodeProjectCrossAccessInvalid indicates a cross-project grant the
+	// allow-list cannot hold: an operation no grant names, or the project as
+	// its own target.
+	CodeProjectCrossAccessInvalid Code = "PROJECT_CROSS_ACCESS_INVALID"
+	// CodeProjectCrossAccessNotFound indicates a revoke named a grant the
+	// project does not hold.
+	CodeProjectCrossAccessNotFound Code = "PROJECT_CROSS_ACCESS_NOT_FOUND"
+	// CodeCrossProjectAccessDenied indicates a project of the site kind wrote in a
+	// target its allow-list does not name: a lead routed to another project, an
+	// automation block, or an agent's task tool. Only a super admin grants the
+	// reach, so the answer is a refusal to read rather than a permission to ask for.
+	CodeCrossProjectAccessDenied Code = "CROSS_PROJECT_ACCESS_DENIED"
 
 	// CodeProjectMemberNotFound indicates the membership record was not found.
 	CodeProjectMemberNotFound Code = "PROJECT_MEMBER_NOT_FOUND"
@@ -718,6 +735,11 @@ const (
 	// --- Site errors (the Sites section — Astro sites of a project, see
 	// migration 000132_sites.sql) ----------------------------------------------
 
+	// CodeSiteModuleDisabled indicates the project's sites module is switched off
+	// (projects.sites_enabled, migration 000155): a super admin turns it on, and
+	// until then every project-scoped sites route refuses this — published sites
+	// and their form intake keep working, because they are not this API.
+	CodeSiteModuleDisabled Code = "SITE_MODULE_DISABLED"
 	// CodeSiteNotFound indicates the requested site does not exist in this project.
 	CodeSiteNotFound Code = "SITE_NOT_FOUND"
 	// CodeSiteSlugTaken indicates another live site of the instance already uses
@@ -933,6 +955,9 @@ const (
 	// CodeSitePageSourceKit indicates the kit's own generated markup is not
 	// editable through the code view.
 	CodeSitePageSourceKit Code = "SITE_PAGE_SOURCE_KIT"
+	// CodeSitePageHomeProtected indicates the page answering the site's root
+	// route: the danger zone removes any other page, never the home one.
+	CodeSitePageHomeProtected Code = "SITE_PAGE_HOME_PROTECTED"
 
 	// --- Project export errors -------------------------------------------------
 

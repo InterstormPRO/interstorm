@@ -576,6 +576,70 @@ func TestCreateProject_NameTaken(t *testing.T) {
 	}
 }
 
+// superAdminPermStore answers the way SUPER_ADMIN does: "*" on "*", which is the
+// only grant that matches projects.access:write — an action deliberately left
+// without a platform root, so it is judged on "*" (see iam.PlatformResource).
+type superAdminPermStore struct{}
+
+func (superAdminPermStore) ListGrants(context.Context, iam.Principal) ([]iam.Grant, error) {
+	return []iam.Grant{{RoleID: "super", Policy: &iam.Policy{Statements: []iam.Statement{{
+		Effect:    iam.EffectAllow,
+		Actions:   []string{"*"},
+		Resources: []string{"*"},
+	}}}}}, nil
+}
+
+func TestCreateProject_SiteKindRequiresSuperAdmin(t *testing.T) {
+	r := newProjectRouter(&mockProjectSvc{
+		create: func(_ context.Context, _ projectdom.CreateProjectInput) (*projectdom.Project, error) {
+			t.Error("a refused kind must not reach the service")
+			return nil, nil
+		},
+	})
+
+	w := do(t, r, http.MethodPost, "/admin/projects",
+		jsonBody(t, map[string]any{"name": "beta", "type": "site"}))
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestCreateProject_SiteKindForSuperAdmin(t *testing.T) {
+	var got projectdom.CreateProjectInput
+	authorizer := iam.NewAuthorizer(superAdminPermStore{}, iam.NewRegistry(), iam.NewAttributeSchema())
+	r := chi.NewRouter()
+	r.Use(adminClaimsMiddleware())
+	h := handler.NewProjectHandler(&mockProjectSvc{
+		create: func(_ context.Context, in projectdom.CreateProjectInput) (*projectdom.Project, error) {
+			got = in
+			return &projectdom.Project{ID: uuid.New(), Name: in.Name, Type: in.Type, SitesEnabled: true}, nil
+		},
+	}, authorizer)
+	r.Post("/admin/projects", h.CreateProject)
+
+	w := do(t, r, http.MethodPost, "/admin/projects",
+		jsonBody(t, map[string]any{"name": "beta", "type": "site"}))
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	if got.Type != projectdom.ProjectTypeSite {
+		t.Fatalf("type = %q, want site", got.Type)
+	}
+}
+
+func TestCreateProject_UnknownKindIsBadRequest(t *testing.T) {
+	r := newProjectRouter(&mockProjectSvc{})
+
+	w := do(t, r, http.MethodPost, "/admin/projects",
+		jsonBody(t, map[string]any{"name": "beta", "type": "blog"}))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "PROJECT_TYPE_INVALID" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}
+
 func TestUpdateProject_Success(t *testing.T) {
 	projID := uuid.New()
 	r := newProjectRouter(&mockProjectSvc{
@@ -695,12 +759,12 @@ func TestUpdateSections_Success(t *testing.T) {
 	r := newSectionsRouter(svc)
 
 	w := do(t, r, http.MethodPatch, fmt.Sprintf("/projects/%s/sections", id),
-		jsonBody(t, map[string]any{"sections": map[string]any{"sites": false}}))
+		jsonBody(t, map[string]any{"sections": map[string]any{"mail": false}}))
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
-	if got["sites"] != false {
-		t.Errorf("expected sections[sites]=false forwarded to service, got %v", got)
+	if got["mail"] != false {
+		t.Errorf("expected sections[mail]=false forwarded to service, got %v", got)
 	}
 }
 
@@ -727,7 +791,7 @@ func TestUpdateSections_BadID(t *testing.T) {
 	r := newSectionsRouter(&fakeSectionsSvc{})
 
 	w := do(t, r, http.MethodPatch, "/projects/not-a-uuid/sections",
-		jsonBody(t, map[string]any{"sections": map[string]any{"sites": false}}))
+		jsonBody(t, map[string]any{"sections": map[string]any{"mail": false}}))
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", w.Code)
 	}
@@ -757,7 +821,392 @@ func TestUpdateSections_UnavailableWhenServiceNotWired(t *testing.T) {
 	r.Patch("/projects/{projectId}/sections", h.UpdateSections)
 
 	w := do(t, r, http.MethodPatch, fmt.Sprintf("/projects/%s/sections", id),
-		jsonBody(t, map[string]any{"sections": map[string]any{"sites": false}}))
+		jsonBody(t, map[string]any{"sections": map[string]any{"mail": false}}))
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", w.Code)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Super-admin access: project kind, sites module, cross-project allow-list
+// (migration 000155)
+// ---------------------------------------------------------------------------
+
+// fakeAccessSvc stands in for the narrow projectAccessService the handler takes
+// via WithProjectAccessService — the cached wrapper in production, a double here.
+type fakeAccessSvc struct {
+	updateAccess       func(ctx context.Context, projectID uuid.UUID, in projectdom.UpdateAccessInput) (*projectdom.Project, error)
+	listCrossAccess    func(ctx context.Context, projectID uuid.UUID) ([]*projectdom.CrossAccess, error)
+	grantCross         func(ctx context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error)
+	revokeCross        func(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error
+	crossAccessTargets func(ctx context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error)
+}
+
+func (f *fakeAccessSvc) UpdateAccess(ctx context.Context, projectID uuid.UUID, in projectdom.UpdateAccessInput) (*projectdom.Project, error) {
+	if f.updateAccess != nil {
+		return f.updateAccess(ctx, projectID, in)
+	}
+	return nil, projectdom.ErrNotFound
+}
+
+func (f *fakeAccessSvc) ListCrossAccess(ctx context.Context, projectID uuid.UUID) ([]*projectdom.CrossAccess, error) {
+	if f.listCrossAccess != nil {
+		return f.listCrossAccess(ctx, projectID)
+	}
+	return nil, nil
+}
+
+func (f *fakeAccessSvc) GrantCrossAccess(ctx context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error) {
+	if f.grantCross != nil {
+		return f.grantCross(ctx, grant)
+	}
+	return grant, nil
+}
+
+func (f *fakeAccessSvc) RevokeCrossAccess(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error {
+	if f.revokeCross != nil {
+		return f.revokeCross(ctx, projectID, targetProjectID, op)
+	}
+	return projectdom.ErrCrossAccessNotFound
+}
+
+func (f *fakeAccessSvc) CrossAccessTargets(ctx context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error) {
+	if f.crossAccessTargets != nil {
+		return f.crossAccessTargets(ctx, projectID)
+	}
+	return &projectdom.CrossAccessView{}, nil
+}
+
+// newAccessRouter mounts the access routes exactly as the project router does, so a
+// path or parameter rename breaks the test the same way it breaks the API.
+func newAccessRouter(svc projectAccessFixture) chi.Router {
+	r := chi.NewRouter()
+	r.Use(adminClaimsMiddleware())
+	h := handler.NewProjectHandler(&mockProjectSvc{}, adminAuthorizer(),
+		handler.WithProjectAccessService(svc))
+	r.Patch("/projects/{projectId}/access", h.UpdateAccess)
+	r.Get("/projects/{projectId}/cross-access", h.ListCrossAccess)
+	r.Post("/projects/{projectId}/cross-access", h.GrantCrossAccess)
+	r.Get("/projects/{projectId}/cross-access/targets", h.ListCrossAccessTargets)
+	r.Delete("/projects/{projectId}/cross-access/{targetProjectId}", h.RevokeCrossAccess)
+	return r
+}
+
+type projectAccessFixture = interface {
+	UpdateAccess(ctx context.Context, projectID uuid.UUID, in projectdom.UpdateAccessInput) (*projectdom.Project, error)
+	ListCrossAccess(ctx context.Context, projectID uuid.UUID) ([]*projectdom.CrossAccess, error)
+	GrantCrossAccess(ctx context.Context, grant *projectdom.CrossAccess) (*projectdom.CrossAccess, error)
+	RevokeCrossAccess(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) error
+	CrossAccessTargets(ctx context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error)
+}
+
+func TestUpdateAccess_ForwardsEachHalf(t *testing.T) {
+	id := uuid.New()
+	var got projectdom.UpdateAccessInput
+	svc := &fakeAccessSvc{
+		updateAccess: func(_ context.Context, projectID uuid.UUID, in projectdom.UpdateAccessInput) (*projectdom.Project, error) {
+			if projectID != id {
+				t.Errorf("expected project %s, got %s", id, projectID)
+			}
+			got = in
+			return &projectdom.Project{ID: projectID, Name: "P", Type: projectdom.ProjectTypeSite, SitesEnabled: true}, nil
+		},
+	}
+	r := newAccessRouter(svc)
+
+	w := do(t, r, http.MethodPatch, fmt.Sprintf("/projects/%s/access", id),
+		jsonBody(t, map[string]any{"type": "site", "sites_enabled": true}))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if got.Type == nil || *got.Type != "site" || got.SitesEnabled == nil || !*got.SitesEnabled {
+		t.Fatalf("input not forwarded: %+v", got)
+	}
+
+	var envelope struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Data["type"] != "site" || envelope.Data["sites_enabled"] != true {
+		t.Fatalf("expected the access fields in the response, got %v", envelope.Data)
+	}
+}
+
+func TestUpdateAccess_InvalidKind(t *testing.T) {
+	id := uuid.New()
+	svc := &fakeAccessSvc{
+		updateAccess: func(_ context.Context, _ uuid.UUID, _ projectdom.UpdateAccessInput) (*projectdom.Project, error) {
+			return nil, projectdom.ErrTypeInvalid
+		},
+	}
+	r := newAccessRouter(svc)
+
+	w := do(t, r, http.MethodPatch, fmt.Sprintf("/projects/%s/access", id),
+		jsonBody(t, map[string]any{"type": "blog"}))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "PROJECT_TYPE_INVALID" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}
+
+func TestUpdateAccess_UnavailableWhenServiceNotWired(t *testing.T) {
+	id := uuid.New()
+	r := chi.NewRouter()
+	r.Use(adminClaimsMiddleware())
+	h := handler.NewProjectHandler(&mockProjectSvc{}, adminAuthorizer())
+	r.Patch("/projects/{projectId}/access", h.UpdateAccess)
+
+	w := do(t, r, http.MethodPatch, fmt.Sprintf("/projects/%s/access", id),
+		jsonBody(t, map[string]any{"sites_enabled": false}))
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", w.Code)
+	}
+}
+
+func TestListCrossAccess_ResolvesTargetNames(t *testing.T) {
+	id, target := uuid.New(), uuid.New()
+	svc := &fakeAccessSvc{
+		listCrossAccess: func(_ context.Context, projectID uuid.UUID) ([]*projectdom.CrossAccess, error) {
+			if projectID != id {
+				t.Errorf("expected project %s, got %s", id, projectID)
+			}
+			return []*projectdom.CrossAccess{{
+				ProjectID:       projectID,
+				TargetProjectID: target,
+				Op:              projectdom.CrossOpTasks,
+			}}, nil
+		},
+	}
+	// Names come from the ordinary read path. A target that has gone keeps an
+	// empty name rather than dropping the row the admin still has to clean up.
+	r := chi.NewRouter()
+	r.Use(adminClaimsMiddleware())
+	h := handler.NewProjectHandler(
+		&mockProjectSvc{
+			getByID: func(_ context.Context, pid uuid.UUID) (*projectdom.Project, error) {
+				if pid != target {
+					return nil, projectdom.ErrNotFound
+				}
+				return &projectdom.Project{ID: target, Name: "Target"}, nil
+			},
+		},
+		adminAuthorizer(),
+		handler.WithProjectAccessService(svc),
+	)
+	r.Get("/projects/{projectId}/cross-access", h.ListCrossAccess)
+
+	w := do(t, r, http.MethodGet, fmt.Sprintf("/projects/%s/cross-access", id), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var envelope struct {
+		Data struct {
+			Items []map[string]any `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if len(envelope.Data.Items) != 1 {
+		t.Fatalf("expected 1 grant, got %s", w.Body.String())
+	}
+	got := envelope.Data.Items[0]
+	if got["target_project_name"] != "Target" || got["op"] != projectdom.CrossOpTasks {
+		t.Fatalf("unexpected grant row: %v", got)
+	}
+	if got["target_project_id"] != target.String() {
+		t.Fatalf("expected the target id, got %v", got["target_project_id"])
+	}
+}
+
+func TestGrantCrossAccess_TargetMissingMapsToNotFound(t *testing.T) {
+	id := uuid.New()
+	svc := &fakeAccessSvc{
+		grantCross: func(_ context.Context, _ *projectdom.CrossAccess) (*projectdom.CrossAccess, error) {
+			return nil, projectdom.ErrCrossAccessTargetMissing
+		},
+	}
+	r := newAccessRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/cross-access", id),
+		jsonBody(t, map[string]any{"target_project_id": uuid.New().String()}))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "PROJECT_NOT_FOUND" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}
+
+func TestGrantCrossAccess_RequiresTarget(t *testing.T) {
+	id := uuid.New()
+	r := newAccessRouter(&fakeAccessSvc{})
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/cross-access", id),
+		jsonBody(t, map[string]any{}))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for a missing target_project_id, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestRevokeCrossAccess_SuccessAndMissingGrant(t *testing.T) {
+	id, target := uuid.New(), uuid.New()
+	var revokedOp string
+	svc := &fakeAccessSvc{
+		revokeCross: func(_ context.Context, projectID, targetProjectID uuid.UUID, op string) error {
+			if projectID != id || targetProjectID != target {
+				t.Errorf("revoked %s -> %s, want %s -> %s", projectID, targetProjectID, id, target)
+			}
+			revokedOp = op
+			return nil
+		},
+	}
+	r := newAccessRouter(svc)
+
+	w := do(t, r, http.MethodDelete, fmt.Sprintf("/projects/%s/cross-access/%s", id, target), nil)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+	if revokedOp != "" {
+		t.Fatalf("expected the empty op to reach the service default, got %q", revokedOp)
+	}
+
+	missing := newAccessRouter(&fakeAccessSvc{})
+	w = do(t, missing, http.MethodDelete, fmt.Sprintf("/projects/%s/cross-access/%s", id, target), nil)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "PROJECT_CROSS_ACCESS_NOT_FOUND" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}
+
+func TestRevokeCrossAccess_BadTargetID(t *testing.T) {
+	id := uuid.New()
+	r := newAccessRouter(&fakeAccessSvc{})
+
+	w := do(t, r, http.MethodDelete, fmt.Sprintf("/projects/%s/cross-access/not-a-uuid", id), nil)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", w.Code)
+	}
+}
+
+// The picker's shape for a site: the list binds it, and every grant arrives named,
+// because the surface has to show a person where the super admin lets work go.
+func TestListCrossAccessTargets_NamesTheGrantedProjects(t *testing.T) {
+	site, first, second := uuid.New(), uuid.New(), uuid.New()
+	svc := &fakeAccessSvc{
+		crossAccessTargets: func(_ context.Context, projectID uuid.UUID) (*projectdom.CrossAccessView, error) {
+			if projectID != site {
+				t.Errorf("asked about %s, want %s", projectID, site)
+			}
+			return &projectdom.CrossAccessView{
+				Constrained: true,
+				Targets: []projectdom.CrossProjectTarget{
+					{ProjectID: first, Name: "Контур", Op: projectdom.CrossOpTasks},
+					{ProjectID: second, Name: "Склад", Op: projectdom.CrossOpTasks},
+				},
+			}, nil
+		},
+	}
+
+	w := do(t, newAccessRouter(svc), http.MethodGet, fmt.Sprintf("/projects/%s/cross-access/targets", site), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var envelope struct {
+		Data struct {
+			Constrained bool             `json:"constrained"`
+			Targets     []map[string]any `json:"targets"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if !envelope.Data.Constrained {
+		t.Fatalf("constrained = false, want a site project answered as bound: %s", w.Body.String())
+	}
+	if len(envelope.Data.Targets) != 2 {
+		t.Fatalf("targets = %s, want both grants", w.Body.String())
+	}
+	if envelope.Data.Targets[0]["project_id"] != first.String() || envelope.Data.Targets[0]["name"] != "Контур" ||
+		envelope.Data.Targets[0]["op"] != projectdom.CrossOpTasks {
+		t.Fatalf("first target = %v, want the id, name and op the service resolved", envelope.Data.Targets[0])
+	}
+}
+
+// A project outside the site kind is not bound by the list. The answer is "nothing
+// narrowed you" rather than an empty list, and targets stays an array so a picker
+// never has to branch on null.
+func TestListCrossAccessTargets_UnconstrainedProject(t *testing.T) {
+	id := uuid.New()
+	svc := &fakeAccessSvc{
+		crossAccessTargets: func(_ context.Context, _ uuid.UUID) (*projectdom.CrossAccessView, error) {
+			return &projectdom.CrossAccessView{}, nil
+		},
+	}
+
+	w := do(t, newAccessRouter(svc), http.MethodGet, fmt.Sprintf("/projects/%s/cross-access/targets", id), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	data := body["data"].(map[string]any)
+	if data["constrained"] != false {
+		t.Fatalf("constrained = %v, want false", data["constrained"])
+	}
+	targets, ok := data["targets"].([]any)
+	if !ok || len(targets) != 0 {
+		t.Fatalf("targets = %v, want an empty array", data["targets"])
+	}
+}
+
+// An unknown project is the service's 404, not an empty list: a picker offered "no
+// destinations" would read as a super admin who granted nothing.
+func TestListCrossAccessTargets_UnknownProjectMapsToNotFound(t *testing.T) {
+	svc := &fakeAccessSvc{
+		crossAccessTargets: func(_ context.Context, _ uuid.UUID) (*projectdom.CrossAccessView, error) {
+			return nil, projectdom.ErrNotFound
+		},
+	}
+
+	w := do(t, newAccessRouter(svc), http.MethodGet, fmt.Sprintf("/projects/%s/cross-access/targets", uuid.New()), nil)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// "targets" is a static path, not a project id: without the route order the project
+// router keeps, the request would fall into DELETE /cross-access/{targetProjectId}.
+func TestListCrossAccessTargets_StaticPathAheadOfTheGrantRoute(t *testing.T) {
+	called := false
+	svc := &fakeAccessSvc{
+		crossAccessTargets: func(_ context.Context, _ uuid.UUID) (*projectdom.CrossAccessView, error) {
+			called = true
+			return &projectdom.CrossAccessView{}, nil
+		},
+	}
+
+	w := do(t, newAccessRouter(svc), http.MethodGet, "/projects/"+uuid.NewString()+"/cross-access/targets", nil)
+	if w.Code != http.StatusOK || !called {
+		t.Fatalf("got %d (service called=%v) %s, want 200 from the targets handler", w.Code, called, w.Body.String())
+	}
+}
+
+func TestListCrossAccessTargets_UnavailableWhenServiceNotWired(t *testing.T) {
+	r := chi.NewRouter()
+	r.Use(adminClaimsMiddleware())
+	h := handler.NewProjectHandler(&mockProjectSvc{}, adminAuthorizer())
+	r.Get("/projects/{projectId}/cross-access/targets", h.ListCrossAccessTargets)
+
+	w := do(t, r, http.MethodGet, "/projects/"+uuid.NewString()+"/cross-access/targets", nil)
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", w.Code)
 	}

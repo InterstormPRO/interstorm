@@ -160,6 +160,25 @@ through `paca-kit/README.md`.
 `PACA_PREVIEW=1` switches the runtime on, so the published site never carries
 it. On narrow screens the preview and the chat are tabs rather than columns.
 
+### The page's own file
+
+The preview's Code view holds the active page's own file: the `pages` collection
+entry as JSON for a template page, the markup under `src/pages` for a custom one.
+Read, write and removal ride the workspace rather than a table (`GET`/`PUT
+/pages/source`, `DELETE /pages`, gate `sites:write`), and every one of the two
+writes ends in a commit — the same way the inline editor and the create dialog
+change the site.
+
+Removing a page unlinks its file and nothing else: the menu, the footer links and
+`public/images/pages/<slug>/` outlive it, and no publish is queued, so the live
+site keeps answering the route until the owner publishes again. The page that
+answers `/` is the one exception — a site with no home is a site that answers
+nothing — so `DELETE` refuses it with `SITE_PAGE_HOME_PROTECTED` (409) and the
+panel explains the protection instead of offering the call. The rule is the
+domain's (`IsSiteHomePageFile`) and the delete script re-checks it, so no client
+removes the root by accident; a nested `index` belongs to its own folder and stays
+deletable.
+
 ### Forms in the page
 
 A form rendered by the kit carries `data-paca-form="<slug>"`; clicking it opens
@@ -213,6 +232,71 @@ Deliberately out of scope: changing a site's `slug` or the domain logic,
 collaborative editing, translating every locale inline (the studio edits the
 locale of the open page), dropping GitHub entirely, and editing custom sections
 that carry no markers.
+
+### The switch sits in front of the routes, not behind them
+
+Every `/sites` and `/publish-targets` route of the project API asks IAM first and
+then reads `projects.sites_enabled` (migration 000155), which only a super admin
+moves through `PATCH /projects/:projectId/access`. The gate is composed into the
+two guards those routes use — `require.Sites` and `require.SiteEntity` — so a new
+site route inherits it, and `route_coverage`-style tests walk the router to prove
+none escape. Off, the answer is 403 `SITE_MODULE_DISABLED` on the editor only:
+published pages, their assets and lead-form intake are served by other code and
+keep working, which is what makes switching a project back to `standard` safe.
+MCP needs nothing of its own — its site tools call these same routes.
+
+### A site files its leads where it is allowed, not wherever it likes
+
+A form's destination has always been able to name a project other than the site's own
+(`lead_project_id`), so the receiver used to be any project the owner could browse. It is now
+one a super admin named in the site's cross-project allow-list (`project_cross_access`, op
+`tasks`), and the write answers in a fixed order so each refusal says whose no it is: the
+caller must be a member of the receiver (`403 LEAD_ROUTING_TARGET_FORBIDDEN`), the receiver must
+be on the site's list (`403 CROSS_PROJECT_ACCESS_DENIED` — the same code an agent's
+cross-project task write gets, since to anyone allowed to see either it is one fact about a
+project pair), and the default assignee must exist inside the receiver
+(`422 LEAD_ASSIGNEE_INVALID`). Only a project of the `site` kind is
+bound; a standard project's forms route exactly as they did before the table existed.
+
+Membership and the grant are different questions and both are asked: the first is the caller's
+right, the second is the site's. A site that loses its grant mid-flight keeps the row it has —
+`lead_project_id` stays, the form still points there — while every new submission is refused. The
+panel therefore shows the revoked receiver under its name with a warning instead of falling back
+to «own project», and the runs ledger names the receiver project so the owner can see where the
+leads were going. The form row carries both halves: `lead_project_id` (null means the site's own
+project) and `target_project_id`, the project the intake actually files into.
+
+### The same list bounds the automation blocks and a pinned agent
+
+Cross-project reach is a property of the acting project, so every writing surface of a site
+project reads the same answer:
+
+- The automation's `create_task` block takes an optional `project_id`, and `update_task` /
+  `add_comment` can point at a task in another project (`target.kind = "other"`). A run has no
+  conversation to be acting for, so the graph is checked against `CanCrossProject` inside the
+  service — there the grant is the whole decision, and the person editing the graph is not a
+  principal whose IAM could answer it. Outside the `site` kind that answer is always no, which is
+  precisely the reach such a graph had before the table existed: the list opens a door for a site,
+  it never hands one to a project that cannot have a list. The same set of blocks
+  (`CrossProjectReachableActions`) is the source of truth for both enforcement points: the
+  service refuses a node config that reaches outside without the grant, and the worker refuses
+  the same write again when the node runs, by which time a grant may have been revoked since the
+  graph was activated.
+- Status, task type, sprint, assignee, reporter and custom fields belong to the destination
+  project, so choosing a foreign destination in the editor drops those rows rather than carrying
+  home-project ids into a board that does not have them, and the service re-checks each of them
+  inside the destination. `link` joins the new task to the target task the block was written
+  against, so it is refused once the destination is not the project that parent lives in — and a
+  `project_id` different from the target task's project is refused outright: the block files where
+  its parent is, or nowhere.
+- A foreign target is a write, not a read: the editor cannot list another project's tasks, so it
+  takes the task's id. Only `update_task`, `create_task` and `add_comment` can reach across; a
+  condition or a trigger never does, because a grant authorises sending work, not seeing it.
+- The MCP bridge pins every tool's `projectId` to the pinned project. The pin releases a foreign
+  id only while the allow-list names it, reading the same `GET /cross-access/targets` the web
+  pickers use — lazily, on the first call that leaves home, so an ordinary pinned agent pays no
+  extra request. A lookup that fails refuses: the pin has no business guessing about a question
+  it could not ask.
 
 ## Known risks
 
@@ -371,24 +455,30 @@ most of it waiting on `astro build`.
 5. **Inline edit.** Click a headline or paragraph in the preview, change the
    text, save. The frame repaints with the new value, a commit lands in the
    workspace's git, and the public address serves the new text within a minute.
-6. **The assistant.** Ask for a change in the composer: the thread opens in the
+6. **The page's own file.** The preview's Code tab shows the active page's file —
+   the entry JSON for a template page, the markup for a custom one. Saving edits
+   it in the workspace and commits; the danger zone under it removes the file, and
+   the header goes to `Unpublished changes` without the live site losing the
+   route. The home page shows the explanation instead of the button, and the strip
+   drops the page once the list refetches.
+7. **The assistant.** Ask for a change in the composer: the thread opens in the
    same column — the preview never leaves the screen — and the header tracks the
    turn. «New chat» has to return the composer even when the site already has
    conversations, because a URL that names none falls back to the newest thread.
-7. **A form.** Click a field inside a `data-paca-form` block: the popover opens
+8. **A form.** Click a field inside a `data-paca-form` block: the popover opens
    with that form's fields grouped, not the whole page's.
-8. **Version history → Roll back.** The sheet lists the ledger with the trigger
+9. **Version history → Roll back.** The sheet lists the ledger with the trigger
    of every pass (`manual`, `auto`, `push`, `rollback`). Rolling back creates a
    new row rather than erasing the old one, the public address serves the older
    commit again, and the workspace still has its newer commits — only the live
    site moved.
-9. **Settings and Developer tabs.** Brand, domain and repository live in
+10. **Settings and Developer tabs.** Brand, domain and repository live in
    Settings; the raw file tree, the environment and the diagnostics live in
    Developer. Neither duplicates the studio.
-10. **Narrow window (≤ 1024 px).** Preview and assistant become the
+11. **Narrow window (≤ 1024 px).** Preview and assistant become the
    `Preview` / `Assistant` switch, and the document has no horizontal
    scrollbar.
-11. **Second site in the same project.** Its studio opens with an empty chat:
+12. **Second site in the same project.** Its studio opens with an empty chat:
     conversations are scoped to the site's environment.
 
 ## Where the code lives
@@ -397,7 +487,7 @@ most of it waiting on `astro build`.
 | --- | --- |
 | Publish status | `services/api/internal/service/site/status.go`, `domain/site/publish_status.go` |
 | Workspace git, publish queue | `services/api/internal/service/site/workspace_git.go`, `autopublish.go` |
-| Page inventory | `services/api/internal/service/site/pages.go`, `domain/site/pages.go` |
+| Page inventory and removal | `services/api/internal/service/site/pages.go`, `domain/site/pages.go` |
 | Kit + manifest, preview runtime | `services/api/internal/service/site/kit.go`, `content_scripts.go`, `preview.go` |
 | Preview/site gateway routes | `services/api/internal/platform/caddy/preview.go`, `sites.go` |
 | Routes and gates | `services/api/internal/transport/http/router/router.go` |

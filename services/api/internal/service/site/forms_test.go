@@ -431,6 +431,78 @@ func TestSetFormDestinationLeadTaskRefusesAForeignTarget(t *testing.T) {
 	}
 }
 
+// A member of the receiver is not enough: the site's project has to hold the
+// grant, and a refusal must not provision the graph in the target either.
+func TestSetFormDestinationLeadTaskRefusesAnUngrantedTarget(t *testing.T) {
+	svc, repo, auto, tasks, members := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	target := uuid.New()
+	actor := uuid.New()
+	members.addMember(target, actor)
+	svc.leadsCross = &fakeLeadCross{deny: true}
+	formID := createForm(t, svc, projectID, siteID, "callback")
+
+	_, _, err := svc.SetFormDestination(context.Background(), projectID, siteID, actor, formID, sitedom.SiteFormDestinationInput{
+		Kind:      sitedom.DestinationLeadTask,
+		ProjectID: &target,
+	})
+	if !errors.Is(err, sitedom.ErrLeadRoutingTargetNotAllowed) {
+		t.Fatalf("err = %v, want ErrLeadRoutingTargetNotAllowed", err)
+	}
+	if len(auto.createdAutos) != 0 || len(tasks.created) != 0 {
+		t.Fatalf("the refusal still provisioned: autos=%+v tasks=%+v", auto.createdAutos, tasks.created)
+	}
+	if got := repo.forms[formID]; got.LeadProjectID != nil {
+		t.Errorf("stored routing = %v, want the refusal to leave it unset", got.LeadProjectID)
+	}
+}
+
+// Without the gate wired the service cannot tell an allowed target from a
+// forbidden one, so it refuses rather than trusting the caller's membership.
+func TestSetFormDestinationLeadTaskRefusesWithoutTheGate(t *testing.T) {
+	svc, repo, auto, _, members := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	target := uuid.New()
+	actor := uuid.New()
+	members.addMember(target, actor)
+	svc.leadsCross = nil
+	formID := createForm(t, svc, projectID, siteID, "callback")
+
+	_, _, err := svc.SetFormDestination(context.Background(), projectID, siteID, actor, formID, sitedom.SiteFormDestinationInput{
+		Kind:      sitedom.DestinationLeadTask,
+		ProjectID: &target,
+	})
+	if !errors.Is(err, sitedom.ErrLeadRoutingTargetNotAllowed) {
+		t.Fatalf("err = %v, want ErrLeadRoutingTargetNotAllowed", err)
+	}
+	if len(auto.createdAutos) != 0 {
+		t.Fatalf("automations = %+v, want none provisioned", auto.createdAutos)
+	}
+}
+
+// Routing into the site's own project is not a cross-project write, so the list
+// is never consulted and the form keeps working with no grants at all.
+func TestSetFormDestinationLeadTaskAsksTheGateOnlyForAnotherProject(t *testing.T) {
+	svc, repo, _, _, members := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+	actor := uuid.New()
+	members.addMember(projectID, actor)
+	cross := svc.leadsCross.(*fakeLeadCross)
+	formID := createForm(t, svc, projectID, siteID, "callback")
+
+	if _, _, err := svc.SetFormDestination(context.Background(), projectID, siteID, actor, formID, sitedom.SiteFormDestinationInput{
+		Kind: sitedom.DestinationLeadTask,
+	}); err != nil {
+		t.Fatalf("SetFormDestination(home): %v", err)
+	}
+	if len(cross.asked) != 0 {
+		t.Fatalf("gate calls = %v, want none for the site's own project", cross.asked)
+	}
+}
+
 func TestSetFormDestinationLeadTaskRefusesAnUnknownAssignee(t *testing.T) {
 	svc, repo, _, _, _ := newLeadsService(t)
 	siteID := firstSiteID(repo)

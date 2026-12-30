@@ -254,6 +254,19 @@ describe("getSiteTools", () => {
 		expect(tool.inputSchema.required).toEqual(["projectId", "siteId"]);
 	});
 
+	it("tells the model a lead destination is bounded by the allow-list", () => {
+		// The refusal codes are all an agent can act on: naming them is what stops
+		// it retrying a routing nobody granted, and telling it the grant is not a
+		// read keeps it from going looking in the receiver.
+		const tool = siteTool("set_site_form_destination");
+		expect(tool.description).toContain("cross-project allow-list");
+		expect(tool.description).toContain("CROSS_PROJECT_ACCESS_DENIED");
+		expect(tool.description).toContain("LEAD_ASSIGNEE_INVALID");
+		expect(
+			(tool.inputSchema as any).properties.leadProjectId.description,
+		).toContain("allow-list");
+	});
+
 	it("exposes generate_site_image with a required prompt", () => {
 		expect(siteTool("generate_site_image").name).toBe("generate_site_image");
 		expect(siteTool("generate_site_image").inputSchema.required).toEqual([

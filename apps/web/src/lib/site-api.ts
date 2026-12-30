@@ -2324,6 +2324,59 @@ export async function saveSitePageSource(
 	return data.data;
 }
 
+// Mirrors dto.SitePageDeletionResponse: the file the workspace lost, the kind of
+// page it was and the route that stopped answering — the route the studio leaves.
+export interface SitePageDeletion {
+	file: string;
+	kind: SitePageKind;
+	route: string;
+}
+
+const SITE_PAGE_ENTRY_DIR = "src/content/pages/";
+const SITE_PAGE_OWNER_DIR = "src/pages/";
+
+/** Whether one page file answers the site's root, which the service refuses to
+ * delete (409 SITE_PAGE_HOME_PROTECTED). Mirrors the domain's own rule: the kit's
+ * `home`/`index` entry, or a top-level index file in src/pages — while a nested
+ * index belongs to its own folder and stays deletable. The studio reads it to
+ * explain a missing danger zone instead of offering a call that must fail. */
+export function isSiteHomePageFile(file: string): boolean {
+	const clean = file.trim();
+	if (clean.startsWith(SITE_PAGE_ENTRY_DIR)) {
+		const id = clean.slice(SITE_PAGE_ENTRY_DIR.length);
+		const entry = id.endsWith(".json") ? id.slice(0, -".json".length) : id;
+		return entry === "home" || entry === "index";
+	}
+	if (clean.startsWith(SITE_PAGE_OWNER_DIR)) {
+		const rest = clean.slice(SITE_PAGE_OWNER_DIR.length);
+		if (rest.includes("/")) return false;
+		const dot = rest.lastIndexOf(".");
+		if (dot <= 0) return false;
+		const ext = rest.slice(dot).toLowerCase();
+		if (!(SITE_PAGE_SOURCE_EXTENSIONS as readonly string[]).includes(ext)) {
+			return false;
+		}
+		return rest.slice(0, dot).toLowerCase() === "index";
+	}
+	return false;
+}
+
+/** Removes one page's own file from the site's workspace. The removal commits
+ * like every other page write and publishes nothing: the live site keeps serving
+ * the old page until the owner publishes again. */
+export async function deleteSitePage(
+	projectId: string,
+	siteId: string,
+	file: string,
+): Promise<SitePageDeletion> {
+	const { data } = await apiClient.instance.delete<
+		SuccessEnvelope<SitePageDeletion>
+	>(`/projects/${projectId}/sites/${siteId}/pages`, {
+		params: { file },
+	});
+	return data.data;
+}
+
 export const sitePageSourceQueryOptions = (
 	projectId: string,
 	siteId: string,

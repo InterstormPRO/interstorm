@@ -199,6 +199,15 @@
 				"prefixTaken": "Este prefixo já é usado por outro projeto.",
 				"prefixInvalid": "O prefixo deve ter de 1 a 10 letras maiúsculas/dígitos (ex.: PACA).",
 				"generic": "Algo deu errado. Tente novamente."
+			},
+			"typeLabel": "Tipo",
+			"types": {
+				"standard": "Padrão",
+				"site": "Site"
+			},
+			"typeHints": {
+				"standard": "Tarefas, documentos e e-mail.",
+				"site": "Ligará o módulo de sites."
 			}
 		},
 		"legacyPluginsBanner": {

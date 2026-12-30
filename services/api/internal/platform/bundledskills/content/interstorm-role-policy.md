@@ -47,7 +47,7 @@ Form `domain:verb`. Wildcards: `*` (every action) and `domain:*` (every action o
 - users: `users:read` `users:write` `users:delete`
 - service accounts: `service_accounts:read` `service_accounts:write` (`write` includes minting the account's API keys, so it is root-equivalent over what that account may do)
 - roles: `roles:read` `roles:write` `roles:assign`
-- projects: `projects:read` `projects:write` `projects:create` `projects:delete`
+- projects: `projects:read` `projects:write` `projects:create` `projects:delete` `projects.access:write` (the last one is the super admin's own: it sets a project's kind (`standard`/`site`), switches its sites module on or off and edits the allow-list of projects it may write tasks in. It has no platform root, so only `*` on `*` carries it — `projects:*` never does)
 - project team and log: `project.members:read` `project.members:write` `project.activities:read` `project:export`
 - meetings: `meetings:write` (create and manage meetings, recording, invitations and protocol attachments)
 - tasks: `tasks:read` `tasks:write` (tasks, comments, task links)

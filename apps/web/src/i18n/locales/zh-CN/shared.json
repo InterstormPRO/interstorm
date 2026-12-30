@@ -199,6 +199,15 @@
 				"prefixTaken": "此前缀已被其他项目使用。",
 				"prefixInvalid": "前缀必须为 1–10 个大写字母/数字（例如 PACA）。",
 				"generic": "出现错误，请重试。"
+			},
+			"typeLabel": "类型",
+			"types": {
+				"standard": "普通",
+				"site": "网站"
+			},
+			"typeHints": {
+				"standard": "任务、文档和邮件。",
+				"site": "将开启网站模块。"
 			}
 		},
 		"legacyPluginsBanner": {

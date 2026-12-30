@@ -284,6 +284,19 @@ The shipped project roles carry them: `Admin` (everything), `Editor`
 `internal/bootstrap/defaultroles`. Projects that existed before the IAM
 migration (`000064_iam_roles.sql`) kept the grants their old project roles had.
 
+A graph that writes in *another* project is bounded by something else entirely. `create_task` may
+name a destination `project_id`, and `update_task` / `add_comment` may point their target at a task
+somewhere else, but only while the automation's own project holds a grant naming that project
+(`project_cross_access`, op `tasks`; only a project of the `site` kind is bound by the list). That
+check is not `workflows:write` and not the editor's IAM either: a run acts with the graph's
+authority, so the node config is refused when it is validated, and the worker refuses the same
+write again when the node runs — by then a grant may have been revoked since activation. Reaching
+across is a write in one direction only: `link_task`, `notify` and `trigger_ai_agent` stay inside
+the project, and no condition or trigger may name another project, because a grant says work may
+be sent there, not that anything there may be read.
+[Sites Studio](sites-studio.md#the-same-list-bounds-the-automation-blocks-and-a-pinned-agent)
+describes the site-facing shape of the same rule.
+
 ## AI agent integration
 
 Workflow management is exposed to AI agents as ordinary MCP tools in the

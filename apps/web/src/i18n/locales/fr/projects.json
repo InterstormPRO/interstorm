@@ -6,6 +6,7 @@
 			"subtitle": "Configurez les paramètres, rôles et permissions du projet",
 			"nav": {
 				"general": "Général",
+				"access": "Accès",
 				"sections": "Sections",
 				"roles": "Rôles",
 				"taskStatuses": "Statuts de tâche",
@@ -1544,7 +1545,12 @@
 					"node": "Nœud webhook",
 					"createNode": "Créer un nœud webhook (recommandé)",
 					"nodeHint": "Un nœud api_trigger existant publie dans son propre graphe ; en créer un donne à ce formulaire sa propre entrée et son propre jeton.",
-					"noAutomation": "Ce projet n'a pas encore d'automatisation : créez-en une pour y diriger le formulaire."
+					"noAutomation": "Ce projet n'a pas encore d'automatisation : créez-en une pour y diriger le formulaire.",
+					"projectHint": "Seuls les projets de la liste d'accès du site sont proposés ; un superadministrateur les accorde dans les paramètres d'Accès.",
+					"projectNone": "La liste d'accès de ce site n'a aucun projet destinataire : les leads ne peuvent atterrir que dans le projet du site.",
+					"projectRevoked": "L'autorisation de ce destinataire a été révoquée : les nouvelles soumissions y sont refusées tant qu'un superadministrateur ne la rétablit pas.",
+					"runsTarget": "Les leads de ce formulaire sont créés dans {{project}}.",
+					"openTask": "Tâche"
 				},
 				"code": {
 					"title": "Code du formulaire",
@@ -1601,7 +1607,6 @@
 					"empty": "Le fichier est vide.",
 					"readFailed": "Impossible de lire le fichier."
 				}
-
 			},
 			"hosting": {
 				"title": "Adresse publique",
@@ -2181,7 +2186,15 @@
 					"empty": "Le code ne peut pas être vide.",
 					"tooLarge": "Le code dépasse 256 Ko.",
 					"badJson": "L'entrée doit être un objet JSON."
-				}
+				},
+				"delete": "Supprimer la page",
+				"deleting": "Suppression…",
+				"deleteConfirmTitle": "Supprimer {{route}} ?",
+				"deleteConfirmDescription": "Le fichier est supprimé et committé dans le dépôt du site. Rien n'est publié : le site en ligne continue de répondre sur {{route}} tant que vous ne publiez pas de nouveau. Le menu, les liens du pied de page et le dossier d'images de la page restent inchangés.",
+				"deleteHint": "Le fichier de la page : {{file}}",
+				"deleteProtected": "Impossible de supprimer la page d'accueil : le site doit toujours répondre sur /.",
+				"deleteCancel": "Annuler",
+				"deleteConfirm": "Supprimer"
 			},
 			"preview": {
 				"label": "Aperçu",
@@ -2514,6 +2527,38 @@
 		}
 	},
 	"settings": {
+		"access": {
+			"kindTitle": "Type du projet et modules",
+			"kindDescription": "Ce que ce projet peut faire au-delà de ses limites. Seul le super-administrateur voit ce bloc.",
+			"kindLabel": "Type de projet",
+			"types": {
+				"standard": "Standard",
+				"site": "Site"
+			},
+			"kindHints": {
+				"standard": "Tâches, documents et e-mail, sans constructeur de sites.",
+				"site": "Un projet vitrine : ses pages et ses formulaires de contact."
+			},
+			"moduleLabel": "Module Sites",
+			"moduleHint": "Tant qu'il est éteint, chaque page Sites répond 403 et la section disparaît du menu. Les pages publiées et la réception des formulaires continuent de fonctionner.",
+			"crossTitle": "Accès aux autres projets",
+			"crossDescription": "Les projets où celui-ci peut créer et modifier des tâches. Écrire une tâche exige toujours le droit propre du membre dans le projet cible : la liste ouvre la porte, elle ne se substitue à personne.",
+			"crossNeedsSite": "N'a d'effet que tant que le projet est marqué comme site ; la liste est conservée.",
+			"crossEmpty": "Aucun projet autorisé.",
+			"addTarget": "Ajouter un projet",
+			"noCandidates": "Aucun autre projet",
+			"removeTarget": "Retirer l'accès",
+			"targetGone": "projet supprimé",
+			"ops": {
+				"tasks": "Tâches"
+			},
+			"noPermission": "Seul un super-administrateur peut modifier cela.",
+			"errors": {
+				"updateFailed": "Impossible de modifier l'accès.",
+				"grantFailed": "Impossible d'ajouter le projet.",
+				"revokeFailed": "Impossible de retirer le projet."
+			}
+		},
 		"sections": {
 			"title": "Sections",
 			"description": "Choisissez les sections que ce projet affiche dans la navigation. Les sections masquées continuent de fonctionner : les pages restent accessibles par lien direct, et les déploiements et les formulaires de prospects ne sont pas affectés.",
@@ -2522,12 +2567,10 @@
 				"updateFailed": "Échec de la mise à jour des sections. Veuillez réessayer."
 			},
 			"items": {
-				"sites": "Sites",
 				"environments": "Environnements",
 				"mail": "Messagerie"
 			},
 			"descriptions": {
-				"sites": "Sites web créés dans ce projet.",
 				"environments": "Environnements de déploiement des sites du projet.",
 				"mail": "Boîtes aux lettres du guichet de service du projet."
 			}
@@ -4639,7 +4682,13 @@
 				"mailHandleReplied": "répondu",
 				"mailHandleRepliedHint": "un message est arrivé de l'extérieur de l'équipe",
 				"mailHandleTimeout": "expiré",
-				"mailHandleTimeoutHint": "le délai est écoulé sans réponse"
+				"mailHandleTimeoutHint": "le délai est écoulé sans réponse",
+				"createProjectLabel": "Projet destinataire",
+				"createProjectHome": "Ce projet (par défaut)",
+				"createProjectHint": "La tâche est créée dans ce projet.",
+				"createProjectNone": "Aucun projet n'est autorisé pour ce site — un superadministrateur les accorde dans les paramètres d'Accès du projet — la tâche reste donc dans ce projet.",
+				"createProjectForeignHint": "La tâche est créée dans le projet destinataire : le parent est abandonné (une tâche ne peut pas être l'enfant d'un autre projet) et les champs de ce tableau — statut, responsables, champs personnalisés — ne sont pas repris.",
+				"createProjectRevoked": "Ce projet n'est plus dans la liste d'accès du site ; le bloc est refusé à l'enregistrement tant qu'un superadministrateur ne l'autorise pas de nouveau."
 			},
 			"target": {
 				"label": "S'applique à",
@@ -4658,7 +4707,11 @@
 				"matchMode": {
 					"any": "Au moins une correspondance",
 					"all": "Toutes correspondent"
-				}
+				},
+				"ownProject": "Ce projet",
+				"foreignTaskPlaceholder": "Identifiant de la tâche dans le projet destinataire",
+				"foreignTaskHint": "La liste d'accès ouvre l'écriture, pas la lecture : saisissez l'identifiant de la tâche — le constructeur ne peut pas lister les tâches d'un autre projet.",
+				"projectLabel": "Projet de destination"
 			},
 			"description": {
 				"dueDateAt": "À l'échéance",

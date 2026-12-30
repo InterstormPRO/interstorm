@@ -638,17 +638,17 @@ func (f *fakeTaskLookup) FindTaskStatusByID(context.Context, uuid.UUID) (*taskdo
 
 func TestValidateTaskTarget_NilOrSelf_NoError(t *testing.T) {
 	svc := &Service{}
-	if err := svc.validateTaskTarget(context.Background(), uuid.New(), nil, true); err != nil {
+	if _, err := svc.validateTaskTarget(context.Background(), uuid.New(), nil, true, false); err != nil {
 		t.Fatalf("expected nil target to be valid, got %v", err)
 	}
-	if err := svc.validateTaskTarget(context.Background(), uuid.New(), &automationdom.TaskTarget{}, true); err != nil {
+	if _, err := svc.validateTaskTarget(context.Background(), uuid.New(), &automationdom.TaskTarget{}, true, false); err != nil {
 		t.Fatalf("expected an empty-kind target to be valid, got %v", err)
 	}
 }
 
 func TestValidateTaskTarget_UnknownKind_Rejected(t *testing.T) {
 	svc := &Service{}
-	err := svc.validateTaskTarget(context.Background(), uuid.New(), &automationdom.TaskTarget{Kind: "bogus"}, true)
+	_, err := svc.validateTaskTarget(context.Background(), uuid.New(), &automationdom.TaskTarget{Kind: "bogus"}, true, false)
 	if err == nil {
 		t.Fatal("expected an unknown target kind to be rejected")
 	}
@@ -657,7 +657,7 @@ func TestValidateTaskTarget_UnknownKind_Rejected(t *testing.T) {
 func TestValidateTaskTarget_ParentAndChildren_NoTaskLookupNeeded(t *testing.T) {
 	svc := &Service{}
 	for _, kind := range []automationdom.TaskTargetKind{automationdom.TaskTargetParent, automationdom.TaskTargetChildren, automationdom.TaskTargetBlocks} {
-		if err := svc.validateTaskTarget(context.Background(), uuid.New(), &automationdom.TaskTarget{Kind: kind}, true); err != nil {
+		if _, err := svc.validateTaskTarget(context.Background(), uuid.New(), &automationdom.TaskTarget{Kind: kind}, true, false); err != nil {
 			t.Errorf("expected target kind %q to need no further config, got %v", kind, err)
 		}
 	}
@@ -665,10 +665,10 @@ func TestValidateTaskTarget_ParentAndChildren_NoTaskLookupNeeded(t *testing.T) {
 
 func TestValidateTaskTarget_Other_StrictRequiresOtherTaskID(t *testing.T) {
 	svc := &Service{}
-	if err := svc.validateTaskTarget(context.Background(), uuid.New(), &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther}, true); err == nil {
+	if _, err := svc.validateTaskTarget(context.Background(), uuid.New(), &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther}, true, false); err == nil {
 		t.Fatal("expected strict validation to require other_task_id for target kind \"other\"")
 	}
-	if err := svc.validateTaskTarget(context.Background(), uuid.New(), &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther}, false); err != nil {
+	if _, err := svc.validateTaskTarget(context.Background(), uuid.New(), &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther}, false, false); err != nil {
 		t.Fatalf("expected non-strict validation to allow an unset other_task_id, got %v", err)
 	}
 }
@@ -679,7 +679,7 @@ func TestValidateTaskTarget_Other_CrossProjectRejected(t *testing.T) {
 	svc := &Service{taskRepo: &fakeTaskLookup{tasks: map[uuid.UUID]*taskdom.Task{
 		otherTaskID: {ID: otherTaskID, ProjectID: uuid.New()}, // different project
 	}}}
-	err := svc.validateTaskTarget(context.Background(), projectID, &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther, OtherTaskID: &otherTaskID}, true)
+	_, err := svc.validateTaskTarget(context.Background(), projectID, &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther, OtherTaskID: &otherTaskID}, true, false)
 	if err == nil {
 		t.Fatal("expected a cross-project other_task_id to be rejected")
 	}
@@ -691,9 +691,12 @@ func TestValidateTaskTarget_Other_SameProjectAccepted(t *testing.T) {
 	svc := &Service{taskRepo: &fakeTaskLookup{tasks: map[uuid.UUID]*taskdom.Task{
 		otherTaskID: {ID: otherTaskID, ProjectID: projectID},
 	}}}
-	err := svc.validateTaskTarget(context.Background(), projectID, &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther, OtherTaskID: &otherTaskID}, true)
+	dest, err := svc.validateTaskTarget(context.Background(), projectID, &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther, OtherTaskID: &otherTaskID}, true, false)
 	if err != nil {
 		t.Fatalf("expected a same-project other_task_id to be valid, got %v", err)
+	}
+	if dest != projectID {
+		t.Fatalf("dest = %s, want the automation's own project %s", dest, projectID)
 	}
 }
 

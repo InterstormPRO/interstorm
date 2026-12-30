@@ -6,6 +6,7 @@
 			"subtitle": "Configure as opções, papéis e permissões do projeto",
 			"nav": {
 				"general": "Geral",
+				"access": "Acesso",
 				"sections": "Seções",
 				"roles": "Papéis",
 				"taskStatuses": "Status de tarefas",
@@ -1542,7 +1543,12 @@
 					"node": "Nó de webhook",
 					"createNode": "Criar um nó de webhook (recomendado)",
 					"nodeHint": "Um nó api_trigger existente publica no próprio grafo; criar um dá a este formulário sua própria entrada e token.",
-					"noAutomation": "Este projeto ainda não tem automações: crie uma para apontar o formulário."
+					"noAutomation": "Este projeto ainda não tem automações: crie uma para apontar o formulário.",
+					"projectHint": "Apenas projetos da lista de acesso do site são oferecidos; um superadmin os concede na seção Acesso.",
+					"projectNone": "A lista de acesso deste site não tem projeto receptor — os leads só podem ser criados no próprio projeto do site.",
+					"projectRevoked": "A permissão deste receptor foi revogada: novos envios são recusados até um superadmin restaurá-la.",
+					"runsTarget": "Os leads deste formulário são arquivados em {{project}}.",
+					"openTask": "Tarefa"
 				},
 				"code": {
 					"title": "Código do formulário",
@@ -1599,7 +1605,6 @@
 					"empty": "O arquivo está vazio.",
 					"readFailed": "Não foi possível ler o arquivo."
 				}
-
 			},
 			"hosting": {
 				"title": "Endereço público",
@@ -2179,7 +2184,15 @@
 					"empty": "O código não pode ficar vazio.",
 					"tooLarge": "O código tem mais de 256 KB.",
 					"badJson": "A entrada precisa ser um objeto JSON."
-				}
+				},
+				"delete": "Excluir página",
+				"deleting": "Excluindo…",
+				"deleteConfirmTitle": "Excluir {{route}}?",
+				"deleteConfirmDescription": "O arquivo é removido e a mudança é confirmada no repositório do site. Nada é publicado: o site no ar continua respondendo a {{route}} até você publicar novamente. O menu, os links do rodapé e a pasta de imagens da página permanecem como estão.",
+				"deleteHint": "O arquivo da página: {{file}}",
+				"deleteProtected": "A página inicial não pode ser excluída: o site deve sempre responder a /.",
+				"deleteCancel": "Cancelar",
+				"deleteConfirm": "Excluir"
 			},
 			"preview": {
 				"label": "Pré-visualização",
@@ -2512,6 +2525,38 @@
 		}
 	},
 	"settings": {
+		"access": {
+			"kindTitle": "Tipo do projeto e módulos",
+			"kindDescription": "O que este projeto pode fazer fora dos próprios limites. Só o superadmin vê este bloco.",
+			"kindLabel": "Tipo de projeto",
+			"types": {
+				"standard": "Padrão",
+				"site": "Site"
+			},
+			"kindHints": {
+				"standard": "Tarefas, documentos e e-mail, sem construtor de sites.",
+				"site": "Um projeto voltado ao público: suas páginas e formulários."
+			},
+			"moduleLabel": "Módulo de sites",
+			"moduleHint": "Enquanto estiver desligado, cada página de Sites responde 403 e a seção some do menu. Páginas publicadas e a recepção de formulários continuam funcionando.",
+			"crossTitle": "Acesso a outros projetos",
+			"crossDescription": "Os projetos onde este pode criar e atualizar tarefas. Escrever uma tarefa ainda exige a permissão do próprio membro no destino: a lista abre a porta, não substitui ninguém.",
+			"crossNeedsSite": "Só tem efeito enquanto o projeto estiver marcado como site; a lista é mantida.",
+			"crossEmpty": "Nenhum projeto permitido.",
+			"addTarget": "Adicionar projeto",
+			"noCandidates": "Não há outros projetos",
+			"removeTarget": "Remover acesso",
+			"targetGone": "projeto excluído",
+			"ops": {
+				"tasks": "Tarefas"
+			},
+			"noPermission": "Apenas um superadmin pode mudar isso.",
+			"errors": {
+				"updateFailed": "Não foi possível alterar o acesso.",
+				"grantFailed": "Não foi possível adicionar o projeto.",
+				"revokeFailed": "Não foi possível remover o projeto."
+			}
+		},
 		"sections": {
 			"title": "Seções",
 			"description": "Escolha quais seções este projeto mostra na navegação. Seções ocultas continuam funcionando: as páginas permanecem acessíveis por link direto, e deploys e formulários de leads não são afetados.",
@@ -2520,12 +2565,10 @@
 				"updateFailed": "Falha ao atualizar as seções. Tente novamente."
 			},
 			"items": {
-				"sites": "Sites",
 				"environments": "Ambientes",
 				"mail": "Correio"
 			},
 			"descriptions": {
-				"sites": "Sites criados neste projeto.",
 				"environments": "Ambientes de deploy dos sites do projeto.",
 				"mail": "Caixas postais da mesa de serviço do projeto."
 			}
@@ -4637,7 +4680,13 @@
 				"mailHandleReplied": "respondida",
 				"mailHandleRepliedHint": "uma mensagem chegou de fora da equipe",
 				"mailHandleTimeout": "expirado",
-				"mailHandleTimeoutHint": "o prazo expirou sem resposta"
+				"mailHandleTimeoutHint": "o prazo expirou sem resposta",
+				"createProjectLabel": "Projeto receptor",
+				"createProjectHome": "Este projeto (padrão)",
+				"createProjectHint": "A tarefa é criada neste projeto.",
+				"createProjectNone": "Nenhum projeto é permitido para este site — um superadmin concede na seção Acesso das configurações do projeto — então a tarefa fica neste projeto.",
+				"createProjectForeignHint": "A tarefa é arquivada no projeto receptor: o pai é descartado (uma tarefa não pode ser subtarefa entre projetos) e os campos deste quadro — status, responsáveis, campos personalizados — não são transferidos.",
+				"createProjectRevoked": "Este projeto não está mais na lista de acesso do site; o bloco é recusado ao salvar até um superadmin conceder de novo."
 			},
 			"target": {
 				"label": "Aplica-se a",
@@ -4656,7 +4705,11 @@
 				"matchMode": {
 					"any": "Qualquer correspondência",
 					"all": "Todas correspondem"
-				}
+				},
+				"ownProject": "Este projeto",
+				"foreignTaskPlaceholder": "ID da tarefa no projeto receptor",
+				"foreignTaskHint": "A lista de acesso abre a escrita, não a leitura: informe o ID da tarefa — o construtor não lista tarefas de outro projeto.",
+				"projectLabel": "Projeto de destino"
 			},
 			"description": {
 				"dueDateAt": "No prazo",

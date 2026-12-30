@@ -199,6 +199,15 @@
 				"prefixTaken": "Otro proyecto ya utiliza este prefijo.",
 				"prefixInvalid": "El prefijo debe tener entre 1 y 10 letras mayúsculas/dígitos (p. ej. PACA).",
 				"generic": "Algo salió mal. Inténtalo de nuevo."
+			},
+			"typeLabel": "Tipo",
+			"types": {
+				"standard": "Estándar",
+				"site": "Sitio"
+			},
+			"typeHints": {
+				"standard": "Tareas, documentos y correo.",
+				"site": "Encenderá el módulo de sitios."
 			}
 		},
 		"legacyPluginsBanner": {

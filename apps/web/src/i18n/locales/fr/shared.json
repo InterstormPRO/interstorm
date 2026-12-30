@@ -199,6 +199,15 @@
 				"prefixTaken": "Ce préfixe est déjà utilisé par un autre projet.",
 				"prefixInvalid": "Le préfixe doit comporter entre 1 et 10 lettres majuscules/chiffres (ex. PACA).",
 				"generic": "Une erreur s'est produite. Veuillez réessayer."
+			},
+			"typeLabel": "Type",
+			"types": {
+				"standard": "Standard",
+				"site": "Site"
+			},
+			"typeHints": {
+				"standard": "Tâches, documents et e-mail.",
+				"site": "Activera le module Sites."
 			}
 		},
 		"legacyPluginsBanner": {

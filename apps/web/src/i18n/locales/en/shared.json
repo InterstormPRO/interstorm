@@ -199,6 +199,15 @@
 				"prefixTaken": "This prefix is already used by another project.",
 				"prefixInvalid": "Prefix must be 1–10 uppercase letters/digits (e.g. PACA).",
 				"generic": "Something went wrong. Please try again."
+			},
+			"typeLabel": "Type",
+			"types": {
+				"standard": "Standard",
+				"site": "Site"
+			},
+			"typeHints": {
+				"standard": "Tasks, documents, mail.",
+				"site": "Turns the Sites module on."
 			}
 		},
 		"legacyPluginsBanner": {

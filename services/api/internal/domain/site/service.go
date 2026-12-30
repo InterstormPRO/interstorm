@@ -278,6 +278,14 @@ type Service interface {
 	// must not carry the kit's marker; an existing page is edited, never
 	// created here.
 	SaveSitePageSource(ctx context.Context, projectID, siteID, actorID uuid.UUID, in SitePageSourceInput) (*SitePageSource, error)
+	// DeleteSitePage unlinks one page's own file — the code view's danger zone.
+	// The path is the one the inventory reported; the page answering the site's
+	// root is refused (ErrSitePageHomeProtected), as is the kit's own markup. The
+	// removal auto-commits when the site has a Git repository linked and publishes
+	// nothing: menu links, footer links and the page's picture folder are left as
+	// they were, and the live site keeps serving the old page until the owner
+	// publishes again.
+	DeleteSitePage(ctx context.Context, projectID, siteID, actorID uuid.UUID, in SitePageDeleteInput) (*SitePageDeletion, error)
 	// GetKitManifest reads the kit's editable-field contract from
 	// src/paca-kit/kit.manifest.json inside the site's environment. A workspace
 	// whose kit carries no manifest answers an empty one rather than an error —

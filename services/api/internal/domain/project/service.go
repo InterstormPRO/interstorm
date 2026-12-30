@@ -15,6 +15,10 @@ type CreateProjectInput struct {
 	TaskIDPrefix string
 	Settings     map[string]any
 	CreatedBy    *uuid.UUID
+	// Type is the requested project kind; empty means ProjectTypeStandard. Only
+	// a super admin may ask for ProjectTypeSite (the handler enforces it), and
+	// that kind switches the sites module on for the new project.
+	Type string
 }
 
 // UpdateProjectInput carries mutable project fields.
@@ -23,6 +27,13 @@ type UpdateProjectInput struct {
 	Description  string
 	TaskIDPrefix string
 	Settings     map[string]any
+}
+
+// UpdateAccessInput is the super-admin write over a project's kind and the
+// sites module flag. A nil half leaves that column as it is.
+type UpdateAccessInput struct {
+	Type         *string
+	SitesEnabled *bool
 }
 
 // Service is the combined project management service contract.
@@ -41,6 +52,14 @@ type ProjectService interface {
 	Create(ctx context.Context, in CreateProjectInput) (*Project, error)
 	Update(ctx context.Context, id uuid.UUID, in UpdateProjectInput) (*Project, error)
 	Delete(ctx context.Context, id uuid.UUID) error
+
+	// The super-admin half of the surface — UpdateAccess (the project's kind and
+	// the sites module flag) and the cross-project allow-list — deliberately
+	// stays off this interface, following the WithProjectJevConfigService and
+	// WithProjectSectionsService precedent: the handler and the gates name the
+	// methods they need through narrow interfaces, so the cached wrapper and the
+	// mocks of projectdom.Service are unaffected. See service/project for the
+	// implementations.
 
 	// InitiateAvatarUpload starts an avatar upload for the project and
 	// returns a presigned upload session.

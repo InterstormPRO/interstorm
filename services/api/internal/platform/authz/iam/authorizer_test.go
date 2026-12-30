@@ -446,7 +446,7 @@ func TestEffectiveActions(t *testing.T) {
 	got, _ = a2.EffectiveActions(context.Background(), u1, "")
 	var wantPlat []string
 	for _, act := range NewRegistry().Actions() {
-		if PlatformRootFor(act) != "" {
+		if PlatformRootFor(act) != "" || isStarScopedPlatformAction(act) {
 			wantPlat = append(wantPlat, act)
 		}
 	}
@@ -485,6 +485,41 @@ func TestEffectiveActions(t *testing.T) {
 	st.err = errors.New("x")
 	if _, err := a3.EffectiveActions(context.Background(), u1, "p1"); err == nil {
 		t.Fatal("want error")
+	}
+}
+
+// The action that says what a project is must be invisible to everything short
+// of a super admin, both in the route gate and in the platform action list the
+// web reads: a projects:* role on the projects root must not report it.
+func TestEffectiveActionsStarScopedPlatformAction(t *testing.T) {
+	const act = "projects.access:write"
+	super, _ := newTestAuthorizer([]Grant{{RoleID: "r", Policy: pol(allow("*", "*", nil))}})
+	got, err := super.EffectiveActions(context.Background(), u1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, act) {
+		t.Fatalf("super admin missing %s: %v", act, got)
+	}
+	for _, tc := range []struct {
+		name   string
+		grants []Grant
+		want   bool
+	}{
+		{"projects:* on the projects root", []Grant{{RoleID: "r", Policy: pol(allow("projects:*", "project", nil))}}, false},
+		{"the action on the projects root", []Grant{{RoleID: "r", Policy: pol(allow(act, "project", nil))}}, false},
+		// A "*" resource grant is what the route gate itself accepts, so the
+		// list has to agree with it.
+		{"the action on the platform root", []Grant{{RoleID: "r", Policy: pol(allow(act, "*", nil))}}, true},
+	} {
+		a, _ := newTestAuthorizer(tc.grants)
+		got, err := a.EffectiveActions(context.Background(), u1, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if holds := slices.Contains(got, act); holds != tc.want {
+			t.Fatalf("%s: holds %s = %v, want %v: %v", tc.name, act, holds, tc.want, got)
+		}
 	}
 }
 

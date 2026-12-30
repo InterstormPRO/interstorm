@@ -461,6 +461,19 @@ func (s *Service) setLeadTaskDestination(ctx context.Context, site *sitedom.Site
 			}
 			return nil, nil, err
 		}
+		// The allow-list is the second, independent half: a member of the receiver
+		// may file a task there by hand, which says nothing about this site being
+		// allowed to file them on its own. Only a super admin's grant says that, and
+		// an unwired gate refuses rather than asking nobody.
+		if s.leadsCross == nil {
+			return nil, nil, sitedom.ErrLeadRoutingTargetNotAllowed
+		}
+		if err := s.leadsCross.EnsureCrossProject(ctx, site.ProjectID, target, projectdom.CrossOpTasks); err != nil {
+			if errors.Is(err, projectdom.ErrCrossProjectNotAllowed) {
+				return nil, nil, sitedom.ErrLeadRoutingTargetNotAllowed
+			}
+			return nil, nil, err
+		}
 	}
 	// The assignee must exist in the receiver too, or the lead task could never
 	// be assigned there.

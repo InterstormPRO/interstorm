@@ -132,6 +132,7 @@ export const SUCCESS_SUBJECTS = [
 	"profile",
 	"automation",
 	"site",
+	"page",
 	"teamMember",
 	"memberRoles",
 	"memberDescription",

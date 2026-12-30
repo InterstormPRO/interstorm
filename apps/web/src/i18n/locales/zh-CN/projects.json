@@ -6,6 +6,7 @@
 			"subtitle": "配置项目设置、角色和权限",
 			"nav": {
 				"general": "通用",
+				"access": "访问",
 				"sections": "分区",
 				"roles": "角色",
 				"taskStatuses": "任务状态",
@@ -1542,7 +1543,12 @@
 					"node": "Webhook 节点",
 					"createNode": "创建 webhook 节点（推荐）",
 					"nodeHint": "已有的 api_trigger 节点会提交到它自己的图；新建节点会给这个表单自己的入口和令牌。",
-					"noAutomation": "这个项目还没有自动化——先创建一个，才能把表单指向它。"
+					"noAutomation": "这个项目还没有自动化——先创建一个，才能把表单指向它。",
+					"projectHint": "只提供此站点访问白名单中的项目；由超级管理员在项目的访问设置中授予。",
+					"projectNone": "此站点的访问白名单没有接收项目——线索只能落在站点自身的项目。",
+					"projectRevoked": "该接收项目的授权已被撤销；在超级管理员恢复前，新的提交会被拒绝。",
+					"runsTarget": "此表单的线索将创建在 {{project}}。",
+					"openTask": "任务"
 				},
 				"code": {
 					"title": "表单代码",
@@ -1599,7 +1605,6 @@
 					"empty": "文件为空。",
 					"readFailed": "无法读取文件。"
 				}
-
 			},
 			"hosting": {
 				"title": "公开地址",
@@ -2179,7 +2184,15 @@
 					"empty": "源代码不能为空。",
 					"tooLarge": "源代码超过 256 KB。",
 					"badJson": "条目必须是 JSON 对象。"
-				}
+				},
+				"delete": "删除页面",
+				"deleting": "正在删除…",
+				"deleteConfirmTitle": "删除 {{route}}？",
+				"deleteConfirmDescription": "该文件会被删除，改动会提交到站点仓库。不会自动发布：在您再次发布之前，线上站点仍会响应 {{route}}。菜单、页脚链接和该页面的图片文件夹保持不变。",
+				"deleteHint": "页面自身的文件：{{file}}",
+				"deleteProtected": "首页无法删除：站点必须始终响应 /。",
+				"deleteCancel": "取消",
+				"deleteConfirm": "删除"
 			},
 			"preview": {
 				"label": "预览",
@@ -2512,6 +2525,38 @@
 		}
 	},
 	"settings": {
+		"access": {
+			"kindTitle": "项目类型与模块",
+			"kindDescription": "这个项目在自身边界之外能做什么。只有超级管理员能看到此区块。",
+			"kindLabel": "项目类型",
+			"types": {
+				"standard": "普通",
+				"site": "网站"
+			},
+			"kindHints": {
+				"standard": "任务、文档和邮件，没有网站构建器。",
+				"site": "面向外部的项目：自己的页面和线索表单。"
+			},
+			"moduleLabel": "网站模块",
+			"moduleHint": "关闭时，网站分区下的每个页面都返回 403，菜单里也会隐藏该分区。已发布的页面和表单接收不受影响。",
+			"crossTitle": "访问其他项目",
+			"crossDescription": "允许这个项目创建和修改任务的项目清单。写入仍然依赖成员在目标项目自身的权限——白名单只是开门，不冒充任何人。",
+			"crossNeedsSite": "仅在项目被标记为网站时生效；清单本身会保留。",
+			"crossEmpty": "尚未允许任何项目。",
+			"addTarget": "添加项目",
+			"noCandidates": "没有其他项目",
+			"removeTarget": "移除访问",
+			"targetGone": "项目已删除",
+			"ops": {
+				"tasks": "任务"
+			},
+			"noPermission": "只有超级管理员能修改这些设置。",
+			"errors": {
+				"updateFailed": "无法修改访问设置。",
+				"grantFailed": "无法添加项目。",
+				"revokeFailed": "无法移除项目。"
+			}
+		},
 		"sections": {
 			"title": "分区",
 			"description": "选择此项目在导航中显示的分区。隐藏的分区仍会正常工作：页面仍可通过直接链接访问，部署和线索表单不受影响。",
@@ -2520,12 +2565,10 @@
 				"updateFailed": "更新分区失败，请重试。"
 			},
 			"items": {
-				"sites": "网站",
 				"environments": "环境",
 				"mail": "邮件"
 			},
 			"descriptions": {
-				"sites": "在此项目中创建的网站。",
 				"environments": "项目网站的部署环境。",
 				"mail": "项目服务台的邮箱。"
 			}
@@ -4637,7 +4680,13 @@
 				"mailHandleReplied": "已回复",
 				"mailHandleRepliedHint": "团队外部有邮件到达",
 				"mailHandleTimeout": "超时",
-				"mailHandleTimeoutHint": "截止时仍未收到回复"
+				"mailHandleTimeoutHint": "截止时仍未收到回复",
+				"createProjectLabel": "接收项目",
+				"createProjectHome": "当前项目（默认）",
+				"createProjectHint": "任务将在当前项目创建。",
+				"createProjectNone": "此站点没有被授权的接收项目——由超级管理员在项目的访问设置中授予——因此任务仍创建在当前项目。",
+				"createProjectForeignHint": "任务创建在接收项目中：父任务会被丢弃（任务不能跨项目成为子任务），当前看板的字段——状态、负责人、自定义字段——不会带过去。",
+				"createProjectRevoked": "该项目已不在此站点的访问白名单中；在超级管理员重新授权前，保存该节点会被拒绝。"
 			},
 			"target": {
 				"label": "作用对象",
@@ -4656,7 +4705,11 @@
 				"matchMode": {
 					"any": "任意匹配",
 					"all": "全部匹配"
-				}
+				},
+				"ownProject": "当前项目",
+				"foreignTaskPlaceholder": "接收项目中的任务 ID",
+				"foreignTaskHint": "白名单只开放写入，不开放读取：请粘贴任务 ID——配置器无法列出其他项目的任务。",
+				"projectLabel": "目标项目"
 			},
 			"description": {
 				"dueDateAt": "截止日期当天",

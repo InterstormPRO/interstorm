@@ -42,6 +42,7 @@ import {
 	createSite,
 	type E2EPublishStatus,
 	type E2ESite,
+	enableSitesModule,
 	listDeploys,
 	listSitePages,
 	publishStatus,
@@ -168,6 +169,9 @@ test.beforeAll(async ({ request }) => {
 	await cleanupSitesInProjectsByPrefix(request, PREFIX);
 	await cleanupProjectsByPrefix(request, PREFIX);
 	projectId = await createProject(request, `${PREFIX}${RUN_ID}`);
+	// The studio's routes sit behind the super admin's module switch, which no
+	// project is born with. Without it every call below answers 403.
+	await enableSitesModule(request, projectId);
 	site = await createSite(request, projectId, SITE_NAME, SITE_SLUG);
 	const settled = await waitForSiteSettled(request, projectId, site.id);
 	if (!settled || settled.status !== "ready") {

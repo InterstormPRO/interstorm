@@ -44,12 +44,19 @@ type guards struct {
 	taskNumbers httpmw.TaskNumberLookup
 	// conversations resolves a conversation addressed by id alone to where it lives.
 	conversations httpmw.ConversationLookup
+	// siteModules tells whether a project's sites module is switched on, which
+	// the Sites/SiteEntity gates read after their IAM check.
+	siteModules httpmw.SiteModuleLookup
+	// crossProjects bounds an agent's task writes by the project its conversation
+	// lives in (see CrossProjectTasks).
+	crossProjects httpmw.CrossProjectGate
 }
 
 func newGuards(deps Deps) guards {
 	return guards{
 		iam: deps.IAM, agentEnvs: deps.AgentEnvironments, agentScopes: deps.AgentScopes,
 		sessionEnv: deps.SessionEnvironments, roleAttachments: deps.RoleAttachments, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations,
+		siteModules: deps.SiteModules, crossProjects: deps.CrossAccess,
 	}
 }
 
@@ -103,6 +110,12 @@ const (
 	resEnvironment       = "project/{projectId}/environment/{environmentId}"
 	resSite              = "project/{projectId}/site/{siteId}"
 	resPlatform          = "platform-root"
+
+	// resCrossProject marks the gate that bounds an agent's writes by the project
+	// its conversation lives in. It authorizes no resource of its own: the
+	// allow-list is a property of the acting project, and the route's action gate
+	// still decides the target project on its own merits.
+	resCrossProject = "cross-project allow-list of the acting project"
 	// resChatEnvironment / resSessionEnvironment name the environment a chat
 	// runs in, resolved from the request (see ChatEnvironment/SessionEnvironment).
 	resChatEnvironment    = "project/{projectId}/environment/{environmentId from body, else the agent's default}"
@@ -193,6 +206,18 @@ func (g guards) MeetingAttachTask() func(http.Handler) http.Handler {
 	return markGate(resMeetingAttachTask, httpmw.RequireBodyTask(g.iam, iam.ActionTasksWrite, "projectId"))
 }
 
+// CrossProjectTasks is the second barrier on a task write: an agent acting in a
+// conversation of project A may write tasks in project B only while A's
+// cross-project allow-list names B. Declare it after the route's action gate, so
+// a caller who fails IAM learns nothing more than the ordinary 403.
+//
+// Only writes are bounded this way. Reading another project stays the action
+// gate's business: a grant says work may be sent there, not that everything
+// there may be seen, and reads worked this way before the list existed.
+func (g guards) CrossProjectTasks() func(http.Handler) http.Handler {
+	return markGate(resCrossProject, httpmw.RequireCrossProjectTasks(g.crossProjects, "projectId"))
+}
+
 // TaskLinkTarget authorizes tasks:read on the task a new link points at, so a
 // member cannot link to (or read the summary of) a task their role hides.
 // Declare it after the route's action gate.
@@ -247,6 +272,32 @@ func (g guards) TaskByNumber(actions ...iam.Action) func(http.Handler) http.Hand
 // environment-scoped roles apply to all of them.
 func (g guards) Environment(actions ...iam.Action) func(http.Handler) http.Handler {
 	return markGate(resEnvironment, g.actions(httpmw.ProjectChildResource("projectId", "environment", "environmentId"), actions))
+}
+
+// Sites is Project for the routes of the project's sites module: the actions on
+// project/{projectId}, and then the project's sites_enabled flag (403
+// SITE_MODULE_DISABLED while it is off). The flag rides the gate instead of the
+// handler because every one of the module's routes needs it — a handler-side
+// check would be a check to remember, and the gate is visible in the route table
+// and to the coverage walk.
+func (g guards) Sites(actions ...iam.Action) func(http.Handler) http.Handler {
+	auth := g.actions(httpmw.ProjectResource("projectId"), actions)
+	module := httpmw.RequireSiteModule(g.siteModules, "projectId")
+	return markGate(resProject, func(next http.Handler) http.Handler {
+		return auth(module(next))
+	})
+}
+
+// SiteEntity is ProjectEntity for one site of the module: the actions on
+// project/{projectId}/site/{siteId}, then the project's sites_enabled flag, so a
+// site keeps its per-entity Deny statements and a closed module is closed for
+// all of them at once.
+func (g guards) SiteEntity(actions ...iam.Action) func(http.Handler) http.Handler {
+	auth := g.actions(httpmw.ProjectChildResource("projectId", "site", "siteId"), actions)
+	module := httpmw.RequireSiteModule(g.siteModules, "projectId")
+	return markGate(resSite, func(next http.Handler) http.Handler {
+		return auth(module(next))
+	})
 }
 
 // AgentUse requires the actions on one project agent:

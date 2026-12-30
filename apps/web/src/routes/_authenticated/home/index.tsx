@@ -36,6 +36,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,7 +52,9 @@ import { currentUserQueryOptions } from "@/lib/auth-api";
 import { assignedTasksQueryOptions } from "@/lib/interaction-api";
 import {
 	createProject,
+	PROJECT_TYPES,
 	type Project,
+	type ProjectType,
 	projectsInfiniteQueryOptions,
 	workspaceStatsQueryOptions,
 } from "@/lib/project-api";
@@ -88,10 +97,16 @@ export function CreateProjectDialog({
 }) {
 	const { t } = useTranslation("shared");
 	const queryClient = useQueryClient();
+	const { hasPermission } = usePermissions();
+	// Choosing a kind other than "standard" is the super admin's own call — the
+	// server answers 403 rather than quietly creating the ordinary project, so
+	// the row is offered only to someone it can succeed for.
+	const canChooseType = hasPermission("projects.access:write");
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
 	const [prefix, setPrefix] = useState("");
 	const [prefixTouched, setPrefixTouched] = useState(false);
+	const [type, setType] = useState<ProjectType>("standard");
 	const [nameError, setNameError] = useState<string | null>(null);
 	const [prefixError, setPrefixError] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -101,6 +116,7 @@ export function CreateProjectDialog({
 		setDescription("");
 		setPrefix("");
 		setPrefixTouched(false);
+		setType("standard");
 		setNameError(null);
 		setPrefixError(null);
 		setError(null);
@@ -114,6 +130,9 @@ export function CreateProjectDialog({
 				name: name.trim(),
 				description: description.trim() || undefined,
 				task_id_prefix: prefixTouched ? prefix.trim() || undefined : undefined,
+				// "standard" is what the server creates anyway; sending nothing keeps
+				// the request identical to what it was before the kind existed.
+				type: canChooseType && type !== "standard" ? type : undefined,
 			});
 		},
 		onSuccess: async () => {
@@ -250,6 +269,35 @@ export function CreateProjectDialog({
 							<p className="text-xs text-destructive">{prefixError}</p>
 						) : null}
 					</div>
+					{canChooseType ? (
+						<div className="space-y-1.5">
+							<Label htmlFor="project-kind">
+								{t("home.createDialog.typeLabel")}
+							</Label>
+							<div className="flex items-center gap-2">
+								<Select
+									value={type}
+									onValueChange={(value) => setType(value as ProjectType)}
+								>
+									<SelectTrigger id="project-kind" className="w-40 shrink-0">
+										<SelectValue>
+											{t(`home.createDialog.types.${type}`)}
+										</SelectValue>
+									</SelectTrigger>
+									<SelectContent>
+										{PROJECT_TYPES.map((value) => (
+											<SelectItem key={value} value={value}>
+												{t(`home.createDialog.types.${value}`)}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								<span className="text-xs text-muted-foreground">
+									{t(`home.createDialog.typeHints.${type}`)}
+								</span>
+							</div>
+						</div>
+					) : null}
 					<div className="space-y-1.5">
 						<Label htmlFor="project-description">
 							{t("home.createDialog.descriptionLabel")}{" "}

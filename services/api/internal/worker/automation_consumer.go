@@ -138,6 +138,26 @@ type automationTaskCreator interface {
 	CreateTask(ctx context.Context, in taskdom.CreateTaskInput) (*taskdom.Task, error)
 }
 
+// automationTaskSearcher is the slice of the task repository create_task needs
+// when its new task has no parent to be deduped among: a task created in another
+// project sits at that project's top level, so the repeat guard looks for the same
+// title across the whole destination instead of one parent's children. Discovered
+// by type assertion in NewAutomationConsumer, like automationTaskCreator, so the
+// existing reader fakes keep compiling.
+type automationTaskSearcher interface {
+	ListTasks(ctx context.Context, projectID uuid.UUID, filter taskdom.TaskFilter, limit int, sort taskdom.TaskSort) ([]*taskdom.Task, bool, error)
+}
+
+// automationCrossGate is the slice of the project domain a block asks before it
+// writes in a project other than its automation's: the super admin's allow-list
+// (migration 000155). CanCrossProject rather than EnsureCrossProject, because a
+// walk runs with the system's authority — no member's IAM rights back up the
+// answer, so the list has to bind the acting project itself, and a project outside
+// the site kind is granted nothing.
+type automationCrossGate interface {
+	CanCrossProject(ctx context.Context, projectID, targetProjectID uuid.UUID, op string) (bool, error)
+}
+
 // automationActivityRecorder posts the automation.applied activity entry.
 type automationActivityRecorder interface {
 	RecordActivity(ctx context.Context, in taskdom.RecordActivityInput) error
@@ -249,11 +269,15 @@ type automationSprintUpdater interface {
 // continue along their own edge(s). Every automation whose trigger matches
 // an event runs independently.
 type AutomationConsumer struct {
-	client         *redis.Client
-	repo           automationGraphReader
-	taskRepo       automationTaskReader
-	taskSvc        automationTaskUpdater
-	taskCreator    automationTaskCreator
+	client      *redis.Client
+	repo        automationGraphReader
+	taskRepo    automationTaskReader
+	taskSvc     automationTaskUpdater
+	taskCreator automationTaskCreator
+	// taskSearch backs create_task's repeat guard when the new task has no parent
+	// to be deduped among (a cross-project create). Unset, such a node refuses to
+	// file rather than risk duplicating a lead on a redelivered event.
+	taskSearch     automationTaskSearcher
 	linkCreator    automationLinkCreator
 	notifier       automationNotifier
 	userSetRec     automationUserSetRecorder
@@ -267,6 +291,10 @@ type AutomationConsumer struct {
 	sprintRepo     automationSprintReader
 	sprintSvc      automationSprintUpdater
 	projectSvc     projectSettingsReader
+	// crossProjects is the super admin's allow-list a block consults before it
+	// writes in another project. Unwired, every such write is refused — the walk
+	// has no second barrier, so a build that forgot the option must not be one.
+	crossProjects automationCrossGate
 	// secrets resolves the secret: references an outbound block's url, headers
 	// or body may hold. nil makes a reference a hard failure rather than a
 	// literal token on the wire.
@@ -379,6 +407,17 @@ func (c *AutomationConsumer) WithConsumerGroup(name string) *AutomationConsumer 
 	return c
 }
 
+// WithCrossProjectGate attaches the super admin's allow-list a block consults
+// before it writes a task in another project — create_task's destination project
+// and an action whose target resolved outside. Required for those two cases: an
+// unwired gate refuses the write instead of trusting the stored config, so a build
+// that forgets the option cannot open the hole the list exists to close. A walk
+// that stays inside its own project never asks it.
+func (c *AutomationConsumer) WithCrossProjectGate(gate automationCrossGate) *AutomationConsumer {
+	c.crossProjects = gate
+	return c
+}
+
 // NewAutomationConsumer creates a consumer that is ready to be started.
 func NewAutomationConsumer(
 	client *redis.Client,
@@ -395,12 +434,14 @@ func NewAutomationConsumer(
 	}
 	taskCreator, _ := taskSvc.(automationTaskCreator)
 	linkCreator, _ := taskSvc.(automationLinkCreator)
+	taskSearch, _ := taskRepo.(automationTaskSearcher)
 	return &AutomationConsumer{
 		client:       client,
 		repo:         repo,
 		taskRepo:     taskRepo,
 		taskSvc:      taskSvc,
 		taskCreator:  taskCreator,
+		taskSearch:   taskSearch,
 		linkCreator:  linkCreator,
 		activityRec:  activityRec,
 		publisher:    publisher,
@@ -2497,6 +2538,45 @@ func (c *AutomationConsumer) resolveSprintFor(ctx context.Context, task *taskdom
 	return c.sprintRepo.FindSprintByID(ctx, *task.SprintID)
 }
 
+// mayWriteAcross is the allow-list question a block asks before it writes in a
+// project other than its automation's. Writing at home is never gated; an unwired
+// gate or a failed lookup refuses, because the walk carries the system's authority
+// and a step that could not be checked must not be a step that ran.
+func (c *AutomationConsumer) mayWriteAcross(ctx context.Context, projectID, target uuid.UUID) (bool, error) {
+	if projectID == target {
+		return true, nil
+	}
+	if c.crossProjects == nil {
+		return false, nil
+	}
+	return c.crossProjects.CanCrossProject(ctx, projectID, target, projectdom.CrossOpTasks)
+}
+
+// requireWriteAccessAt checks every project the walk is about to write in. The
+// allow-list is asked again at run time rather than trusted from activation: a
+// grant revoked yesterday has to stop reaching into the receiver's board today, and
+// a node can be edited non-strictly while the automation stays active.
+func (c *AutomationConsumer) requireWriteAccessAt(ctx context.Context, projectID uuid.UUID, actionType automationdom.ActionType, targets []*taskdom.Task) error {
+	seen := make(map[uuid.UUID]bool, len(targets))
+	for _, t := range targets {
+		if t == nil || t.ProjectID == projectID || seen[t.ProjectID] {
+			continue
+		}
+		seen[t.ProjectID] = true
+		if !automationdom.CrossProjectReachableActions[actionType] {
+			return fmt.Errorf("%s: the target task lives in another project, which this block may not write in", actionType)
+		}
+		ok, err := c.mayWriteAcross(ctx, projectID, t.ProjectID)
+		if err != nil {
+			return fmt.Errorf("%s: cross-project check: %w", actionType, err)
+		}
+		if !ok {
+			return fmt.Errorf("%s: the allow-list does not let this automation write tasks in project %s", actionType, t.ProjectID)
+		}
+	}
+	return nil
+}
+
 // resolveTargetTasks returns the task(s) target actually resolves to,
 // relative to baseTask (the walk's own bound task): itself for nil/self,
 // its parent, its children, tasks linked to it by relation type, or an
@@ -3117,6 +3197,13 @@ func (c *AutomationConsumer) runAction(ctx context.Context, projectID uuid.UUID,
 	if len(targets) == 0 {
 		return false, nil, nil
 	}
+	// A target that resolved into another project is a cross-project write. The
+	// allow-list is the block's only barrier — the walk runs with the system's
+	// authority, so no member's IAM rights are asked — and it is consulted here as
+	// well as at save time, because a grant can be revoked between the two.
+	if err := c.requireWriteAccessAt(ctx, projectID, actionType, targets); err != nil {
+		return false, nil, err
+	}
 	type targetResult struct {
 		TaskID  string `json:"task_id"`
 		Applied bool   `json:"applied"`
@@ -3596,6 +3683,12 @@ func driveFileNames(files []drivedom.AttachedFile) []string {
 // has a child with exactly the rendered title, nothing is created
 // (applied=false), so a redelivered event or a re-run can't duplicate the
 // subtask.
+//
+// cfg.ProjectID files the task in another project — the cross-project hand-off a
+// site's automation uses to turn an intake into a receiver's task. The allow-list
+// is the only thing that lets that happen (see mayWriteAcross), and a foreign
+// destination also drops the parent: a task cannot be a child across projects, so
+// the new one lands at the destination's top level.
 func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid.UUID, walkTask, parent *taskdom.Task, cfg *automationdom.TaskCreate, automationName string, vars map[string]string) (bool, error) {
 	if cfg == nil {
 		return false, fmt.Errorf("create_task: missing create config")
@@ -3607,14 +3700,28 @@ func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid
 	if title == "" {
 		return false, fmt.Errorf("create_task: title is empty after rendering")
 	}
-	existing, err := c.taskRepo.ListChildTasks(ctx, projectID, parent.ID)
-	if err != nil {
-		return false, fmt.Errorf("create_task: list existing children: %w", err)
+	dest := projectID
+	if cfg.ProjectID != nil {
+		dest = *cfg.ProjectID
 	}
-	for _, ch := range existing {
-		if ch.Title == title {
-			return false, nil
+	if dest != projectID {
+		ok, err := c.mayWriteAcross(ctx, projectID, dest)
+		if err != nil {
+			return false, fmt.Errorf("create_task: cross-project check: %w", err)
 		}
+		if !ok {
+			return false, fmt.Errorf("create_task: the allow-list does not let this automation write tasks in project %s", dest)
+		}
+		if parent != nil && parent.ProjectID != dest {
+			parent = nil
+		}
+	}
+	seen, err := c.createdTaskExists(ctx, dest, parent, title)
+	if err != nil {
+		return false, err
+	}
+	if seen {
+		return false, nil
 	}
 	fu, err := c.materializeFields(ctx, walkTask, nil, &automationdom.TaskFieldUpdate{
 		TaskTypeID: cfg.TaskTypeID, StatusID: cfg.StatusID, SprintID: cfg.SprintID,
@@ -3626,8 +3733,8 @@ func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid
 		return false, fmt.Errorf("create_task: %w", err)
 	}
 	in := taskdom.CreateTaskInput{
-		ProjectID:    projectID,
-		ParentTaskID: &parent.ID,
+		ProjectID:    dest,
+		ParentTaskID: parentIDOf(parent),
 		TaskTypeID:   fu.TaskTypeID,
 		StatusID:     fu.StatusID,
 		SprintID:     fu.SprintID,
@@ -3656,7 +3763,7 @@ func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid
 		content, _ := json.Marshal(map[string]any{"title": created.Title})
 		_ = c.activityRec.RecordActivity(ctx, taskdom.RecordActivityInput{
 			TaskID:       created.ID,
-			ProjectID:    projectID,
+			ProjectID:    dest,
 			Origin:       taskdom.OriginAutomation,
 			ActivityType: taskdom.ActivityTypeTaskCreated,
 			Content:      content,
@@ -3666,7 +3773,7 @@ func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid
 	// explicitly must not be overwritten by Jev autofill, and each assignee
 	// is announced so they are notified (and an agent assignee is started).
 	if c.userSetRec != nil {
-		if keys := createdUserSetKeys(fu); len(keys) > 0 {
+		if keys := createdUserSetKeys(fu, parent != nil); len(keys) > 0 {
 			if err := c.userSetRec.RecordUserSetFields(ctx, created.ID, keys); err != nil {
 				c.log.Warn("automation consumer: failed to record user-set fields", "task_id", created.ID, "err", err)
 			}
@@ -3674,21 +3781,84 @@ func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid
 	}
 	for _, memberID := range fu.AssigneeIDs {
 		extra := map[string]any{"automation_name": automationName}
-		_ = events.PublishAssignmentChanged(ctx, c.publisher, created.ID, projectID, memberID, nil, userdom.SystemActorUserID, extra)
+		_ = events.PublishAssignmentChanged(ctx, c.publisher, created.ID, dest, memberID, nil, userdom.SystemActorUserID, extra)
 	}
-	c.recordAppliedActivity(ctx, projectID, parent.ID, automationName, map[string]any{"created_task_id": created.ID, "created_task_title": created.Title})
-	if cfg.Link != "" {
-		if _, err := c.linkTasks(ctx, projectID, created.ID, parent.ID, cfg.Link); err != nil {
+	// The run's own mark stays in the project that owns the task the walk was
+	// bound to: a task filed into another project reports its creation there (see
+	// above), while the automation's board is where "what did this run do" is read.
+	trail := parent
+	if trail == nil {
+		trail = walkTask
+	}
+	if trail != nil {
+		c.recordAppliedActivity(ctx, projectID, trail.ID, automationName, map[string]any{"created_task_id": created.ID, "created_task_title": created.Title})
+	}
+	if cfg.Link != "" && parent != nil {
+		if _, err := c.linkTasks(ctx, dest, created.ID, parent.ID, cfg.Link); err != nil {
 			return true, fmt.Errorf("create_task: created %s but linking failed: %w", created.ID, err)
 		}
 	}
 	return true, nil
 }
 
-// createdUserSetKeys lists the autofill-managed fields a create_task action
-// set explicitly. parent_task_id is always set (the new task's parent).
-func createdUserSetKeys(fu *automationdom.TaskFieldUpdate) []string {
-	keys := []string{"parent_task_id"}
+// parentIDOf is create_task's parent pointer: nil for the task a cross-project
+// hand-off files at the destination's top level.
+func parentIDOf(parent *taskdom.Task) *uuid.UUID {
+	if parent == nil {
+		return nil
+	}
+	return &parent.ID
+}
+
+// createdTaskExists is create_task's repeat guard: the same title under the same
+// parent means an earlier delivery already filed this task. A parentless create (a
+// cross-project hand-off) has no children to look through, so the destination
+// project itself is searched for the exact title — broader on purpose, since a
+// redelivered event would otherwise file the same lead twice with nothing but the
+// title to tell them apart.
+func (c *AutomationConsumer) createdTaskExists(ctx context.Context, projectID uuid.UUID, parent *taskdom.Task, title string) (bool, error) {
+	if parent != nil {
+		existing, err := c.taskRepo.ListChildTasks(ctx, projectID, parent.ID)
+		if err != nil {
+			return false, fmt.Errorf("create_task: list existing children: %w", err)
+		}
+		for _, ch := range existing {
+			if ch.Title == title {
+				return true, nil
+			}
+		}
+		return false, nil
+	}
+	if c.taskSearch == nil {
+		return false, fmt.Errorf("create_task: the task search is not configured, so a parentless task cannot be guarded against duplicates")
+	}
+	needle := title
+	// The filter matches a title fragment, so the exact comparison happens here.
+	found, _, err := c.taskSearch.ListTasks(ctx, projectID, taskdom.TaskFilter{Search: &needle}, crossCreateDedupLimit, taskdom.TaskSort{})
+	if err != nil {
+		return false, fmt.Errorf("create_task: search existing tasks: %w", err)
+	}
+	for _, t := range found {
+		if t.Title == title {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// crossCreateDedupLimit caps how many title matches one create step reads. A
+// destination holding this many tasks of the same rendered title is not a duplicate
+// guard problem any more, and the create proceeds rather than paging a board.
+const crossCreateDedupLimit = 20
+
+// createdUserSetKeys lists the autofill-managed fields a create_task action set
+// explicitly. parent_task_id is one of them only while the new task has a parent —
+// a task filed into another project has none, and autofill is free to place it.
+func createdUserSetKeys(fu *automationdom.TaskFieldUpdate, hasParent bool) []string {
+	var keys []string
+	if hasParent {
+		keys = append(keys, "parent_task_id")
+	}
 	if fu.Importance != nil {
 		keys = append(keys, "importance")
 	}

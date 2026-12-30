@@ -905,6 +905,25 @@ func SitePageSourceFromEntity(src *sitedom.SitePageSource) SitePageSourceRespons
 	}
 }
 
+// SitePageDeletionResponse is what DELETE .../pages answers with: the file the
+// workspace lost, the kind of page it was and the route that stopped answering.
+// The route is the script's own spelling rather than a re-derived one, because
+// 'home' addresses the site root and an index collapses into its folder.
+type SitePageDeletionResponse struct {
+	File  string `json:"file"`
+	Kind  string `json:"kind"`
+	Route string `json:"route"`
+}
+
+// SitePageDeletionFromEntity maps one removal to its response view.
+func SitePageDeletionFromEntity(gone *sitedom.SitePageDeletion) SitePageDeletionResponse {
+	return SitePageDeletionResponse{
+		File:  gone.File,
+		Kind:  gone.Kind,
+		Route: gone.Route,
+	}
+}
+
 // KitManifestResponse is what GET .../kit/manifest answers with: the kit's
 // editable-field contract, keyed by the same field path the preview marks with
 // data-paca-field. version 0 with no fields is not an error — it is a site whose
